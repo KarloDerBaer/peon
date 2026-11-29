@@ -10,6 +10,10 @@ Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, 
 - **Im Manager beim Aufräumen statt beim Einlesen** (Claude, beim Bau): Der Zwischenspeicher nimmt beim Einlesen nur neue Zeilen dazu. Würde das Einlesen Zeilen löschen, müsste er jedes Mal alles neu lesen (mit echten Daten 12 bis 27 Sek.). Das Diagramm fasst die laufende Stunde selbst zusammen.
 - **Vorhandene Abfragen einmalig zusammengefasst** (KarloDerBaer): Die Nummern bleiben 7 Tage bekannt, damit die Bridge sie nicht erneut schickt.
 
+## 29.11.2026: Gesamtpreis passt zum Kaufknopf (Broker 0.176.0)
+
+- **Gesamtpreis nur bei möglichem Kauf, sonst der Grund** (Vorschlag Claude, KarloDerBaer einverstanden): Gesamtpreis und Kaufknopf liefen auseinander, weil der Gesamtpreis alles unter dem Limit zählte, der Knopf aber Band, Lockangebot ignorieren und Min. Menge beachtet. Der Grund steht grau an der Stelle des Gesamtpreises, damit man trotzdem sieht, was unter dem Limit liegt.
+
 ## 28.11.2026: Lockpreis wie der Auslöser (Broker 0.174.0)
 
 - **Aufbau wie der Auslöser** (KarloDerBaer): Quelle Fest, Auslöser oder Limit, dahinter Feld oder Prozent. 0 % ist erlaubt, damit der Lockpreis genau auf dem Auslöser liegen kann. Vorgabe Auslöser 25 %.

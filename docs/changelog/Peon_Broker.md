@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.176.0
+
+Kurz: Der Gesamtpreis passt jetzt zum Kaufknopf. Er zeigt nur, was ein Klick gerade kaufen würde.
+Kurz: Ist der Knopf gesperrt, steht dort grau der Grund, zum Beispiel „wartet auf Auslöser, 82 Stück bis Limit“ oder „nur ein Lockangebot“.
+
+- 0.176.0 (29.11.2026, Meldung KarloDerBaer):
+  - **Geändert, Gesamtpreis** (`Focus.MaxText`): Bisher stand dort alles unter dem Limit, auch wenn der Knopf grau blieb. Jetzt im Limitkauf grau der Grund: Min. Menge nicht erreicht (mit der Stückzahl bis zum Limit, bisher eine orange zweite Zeile), nur ein Lockangebot (Haken Lockangebot ignorieren), Band wartet auf den Auslöser.
+  - **Behoben:** Mit fester Max. Menge stand ohne Angebote unter dem Limit trotzdem Menge mal Limit, jetzt „keine Angebote“.
+  - Tests: Band wartet, nur ein Lockangebot, ausgelöst, feste Max. Menge ohne Angebote (`test_broker.lua`).
+
 ## 0.175.1
 
 Kurz: Bei gleitendem Limit kommen Ton und Meldung für Lockangebote wieder. Sie wurden fälschlich mit dem festen Wert im Limitfeld verglichen und galten deshalb oft als zu teuer.

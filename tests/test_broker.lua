@@ -7941,4 +7941,44 @@ end)()
   F.key, F.manualLimit = keepKey, keepLim
 end)()
 
+-- 0.176: Gesamtpreis nur, wenn ein Klick kaufen wuerde, sonst grau der Grund
+;(function()
+  local F, Q = ns.Focus, ns.Quick
+  local keepOpen, keepMoney = ns.Scan.ahOpen, GetMoney
+  GetMoney = function() return 10000000 end
+  ns.Scan.ahOpen = true
+  local K = 7864
+  mod.acc.commodity[K] = true
+  market.items[K] = { m = 100, md = 150, q = 25, n = 3, t = clock, nm = "Wartestein", ql = 1 }
+  Q.SetMode("quick")
+  F.Set(K)
+  Q.tab[K], Q.glide[K], Q.trig[K], Q.trigPct[K] = "limit", false, "limit", 10
+  F.SetLimit(120)   -- Band 108 bis 120
+  ns.Buy.live[K] = { rows = { { price = 115, qty = 5, own = 0 }, { price = 118, qty = 3, own = 0 }, { price = 150, qty = 10, own = 0 }, commodity = true }, t = clock, commodity = true }
+  Q.armed[K] = nil
+  F.Update()
+  check(not F.buyButton.enabled and plain(F.quick.maxValue.text) == "wartet auf Auslöser, 8 Stück bis Limit",
+    "0.176: Band wartet, Gesamtpreis nennt den Grund: " .. plain(F.quick.maxValue.text))
+  ns.Buy.live[K] = { rows = { { price = 100, qty = 1, own = 0 }, { price = 150, qty = 10, own = 0 }, commodity = true }, t = clock + 1, commodity = true }
+  Q.skip[K] = true
+  F.Update()
+  check(not F.buyButton.enabled and plain(F.quick.maxValue.text) == "nur ein Lockangebot",
+    "0.176: nur ein einzelnes Stueck: " .. plain(F.quick.maxValue.text))
+  Q.skip[K] = nil
+  ns.Buy.live[K] = { rows = { { price = 100, qty = 5, own = 0 }, { price = 150, qty = 10, own = 0 }, commodity = true }, t = clock + 2, commodity = true }
+  F.Update()
+  check(plain(F.quick.maxValue.text):find("(5 x", 1, true) and F.Plan().best.qty == 5,
+    "0.176: ausgeloest: Gesamtpreis wie bisher: " .. plain(F.quick.maxValue.text) .. " / " .. plain(F.buyButton.text))
+  Q.SetQty(4)
+  ns.Buy.live[K] = { rows = { { price = 150, qty = 10, own = 0 }, commodity = true }, t = clock + 3, commodity = true }
+  Q.armed[K] = nil
+  F.Update()
+  check(plain(F.quick.maxValue.text) == "keine Angebote", "0.176: feste Max. Menge ohne Angebote: " .. plain(F.quick.maxValue.text))
+  Q.SetQty(nil)
+  Q.tab[K], Q.glide[K], Q.trig[K], Q.trigPct[K], Q.armed[K], Q.skip[K] = nil, nil, nil, nil, nil, nil
+  F.manualLimit = nil
+  mod.acc.commodity[K] = nil
+  ns.Scan.ahOpen, GetMoney = keepOpen, keepMoney
+end)()
+
 print("ALLE TESTS OK")

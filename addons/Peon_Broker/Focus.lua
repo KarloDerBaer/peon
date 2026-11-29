@@ -2089,13 +2089,23 @@ function F.MaxText(d, live)
         end
     end
     local function Avg(c, k) return k > 0 and math.floor(c / k + 0.5) or 0 end
+    -- ab 0.176 (KarloDerBaer 29.11.2026): Gesamtpreis nur, wenn ein Klick jetzt kaufen wuerde. Sonst grau der Grund,
+    -- warum der Kaufknopf gesperrt ist (Min. Menge, nur ein Lockangebot, Band wartet). Bis 0.175 stand hier alles
+    -- unter dem Limit, auch wenn der Knopf grau blieb.
+    if plan and kind ~= "normal" and n > 0 then
+        if plan.minShort then
+            return GREY .. L.QUICK_MIN_SHORT:format(plan.minShort) .. ", " .. L.QUICK_MAX_UNDER:format(n) .. "|r"
+        end
+        if plan.baitOnly then return GREY .. L.QUICK_MAX_BAIT .. "|r" end
+        if plan.waitTrig then return GREY .. L.QUICK_MAX_WAIT:format(n) .. "|r" end
+    end
     local short = plan and plan.reserveShort
     if short or (plan and plan.portion) then   -- ab 0.167 auch mit Portion des Smart-Teilkaufs
         local best = plan.best or {}
         local got = Num(best.qty) and best.qty or 0
         local c = Num(best.cost) and best.cost or 0
         text = L.QUICK_MAX_FIXED:format(Money(c), got, Money(Avg(c, got)))
-    elseif kind ~= "normal" and want then
+    elseif kind ~= "normal" and want and n > 0 then   -- ab 0.176 ohne Angebote "keine Angebote"
         text = L.QUICK_MAX_FIXED:format(Money(want * limit), want, Money(limit))
     elseif n <= 0 then
         return GREY .. L.QUICK_MAX_NONE .. "|r"
@@ -2106,7 +2116,6 @@ function F.MaxText(d, live)
     if short then
         second[#second + 1] = ORANGE .. L.QUICK_MAX_RESERVE:format(Money((tonumber(mod.db.radarReserve) or 0) * 10000)) .. "|r"
     end
-    if plan and plan.minShort then second[#second + 1] = ORANGE .. L.QUICK_MIN_SHORT:format(plan.minShort) .. "|r" end   -- ab 0.167
     if plan and plan.portion then second[#second + 1] = GREY .. L.QUICK_PORTION_LINE:format(plan.portion, plan.portionAll or 0) .. "|r" end
     if Num(top) then
         local ok, ctx = pcall(ns.Buyout.Context, nil, key)
