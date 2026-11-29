@@ -7913,4 +7913,32 @@ end)()
   F.key, F.manualLimit = keepKey, keepLim
 end)()
 
+-- 0.175.1: Lockangebote bei Gleitend gegen das gleitende Limit, nicht gegen den Standard im Feld
+;(function()
+  local Q, F = ns.Quick, ns.Focus
+  local keepKey, keepLim, keepGV = F.key, F.manualLimit, Q.GlideValue
+  local K = 7863
+  F.key, F.manualLimit = K, { key = K, price = 50 }   -- alter Standard weit unter dem gleitenden Limit
+  Q.tab[K], Q.glide[K], Q.trig[K], Q.trigPct[K] = "limit", true, "limit", 5
+  Q.GlideValue = function(key) if key == K then return 150 end return keepGV(key) end   -- Band 142 bis 150
+  Q.baits[K], Q.baitNote[K], Q.baitPing = nil, nil, nil
+  local p0 = { t = 100, min = 170, lv = { { price = 170, qty = 10 } } }
+  local s1 = { t = 105, min = 145, lv = { { price = 145, qty = 1 }, { price = 170, qty = 10 } } }
+  Q.OnSample(K, p0, s1)
+  check(Q.baits[K] and not Q.baits[K][1].above, "0.175.1: unter dem gleitenden Limit zaehlt das Lockangebot")
+  check(Q.baitPing == nil and Q.BaitNote(K) == 145, "0.175.1: ueber dem Ausloeser still mit Meldung")
+  Q.baits[K], Q.baitNote[K] = nil, nil
+  local s2 = { t = 105, min = 140, lv = { { price = 140, qty = 1 }, { price = 170, qty = 10 } } }
+  Q.OnSample(K, p0, s2)
+  check(Q.baitPing == K, "0.175.1: am Ausloeser Ton, auch wenn der Standard darunter liegt")
+  Q.baits[K], Q.baitPing = nil, nil
+  local s3 = { t = 105, min = 160, lv = { { price = 160, qty = 1 }, { price = 170, qty = 10 } } }
+  Q.OnSample(K, p0, s3)
+  check(Q.baits[K] and Q.baits[K][1].above and Q.baitPing == nil and Q.BaitNote(K) == nil, "0.175.1: ueber dem gleitenden Limit wie bisher nur fuer Auto")
+  Q.GlideValue = keepGV
+  Q.tab[K], Q.glide[K], Q.trig[K], Q.trigPct[K], Q.baits[K], Q.baitNote[K], Q.baitPing = nil, nil, nil, nil, nil, nil, nil
+  Q.lastGlide[K] = nil
+  F.key, F.manualLimit = keepKey, keepLim
+end)()
+
 print("ALLE TESTS OK")

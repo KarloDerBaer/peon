@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.175.1
+
+Kurz: Bei gleitendem Limit kommen Ton und Meldung für Lockangebote wieder. Sie wurden fälschlich mit dem festen Wert im Limitfeld verglichen und galten deshalb oft als zu teuer.
+
+- 0.175.1 (29.11.2026, Meldung KarloDerBaer):
+  - **Behoben:** Ob ein fremdes Lockangebot über dem Limit liegt, prüft Broker jetzt am wirksamen Limit aus dem Band (`Quick.BandFor`), bei Gleitend also am gleitenden Wert. Bisher galt der feste Standard im Feld (`Focus.ManualLimit`), der bei Gleitend stehen bleibt. Lag er darunter, gab es keinen Ton, keine Meldung, und die Zeile Lockangebote zeigte keine an, obwohl das Diagramm sie zeigte. Im Direktkauf bleibt es beim Feld.
+  - Tests: Gleitend mit niedrigerem Standard, unter dem Auslöser, darüber und über dem Limit (`test_broker.lua`).
+
 ## 0.175.0
 
 Kurz: In der Legende des Diagramms steht der Auslöser jetzt direkt hinter dem Limit und ist blau gestrichelt wie seine Linie.

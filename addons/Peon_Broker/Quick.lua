@@ -1851,14 +1851,19 @@ function Q.OnSample(key, prev, s)
     -- nicht). Ohne Kaufen bis alle. Ab 0.123 (Wunsch KarloDerBaer 19.11.2026) erkannt werden alle, die darueber mit
     -- above, damit der Knopf Auto Kaufen bis auch anheben kann (Q.AutoLimit).
     local F = ns.Focus
-    local limit = F and F.key == key and F.ManualLimit and F.ManualLimit(key) or nil
     -- ab 0.173 (KarloDerBaer 28.11.2026): Ton nur, wenn das Lockangebot den Ausloeser erreicht (gleich koennte
     -- gekauft werden). Darueber still mit kurzer Meldung ueber dem Kaufknopf (Q.BaitNoteText). Erkannt und gezaehlt
     -- werden die Lockangebote wie bisher.
-    local trig
+    -- ab 0.175.1: Grenze ist das wirksame Limit aus dem Band. Bis 0.175.0 galt auch bei Gleitend der feste Standard
+    -- im Feld, lag der darunter, zaehlte jedes Lockangebot als darueber (kein Ton, keine Meldung, nicht gezaehlt).
+    local limit, trig
     if F and F.key == key then
-        local _, t = Q.BandFor(key)
-        trig = t
+        local bl, bt, kind = Q.BandFor(key)
+        if kind == "direct" then
+            limit = F.ManualLimit and F.ManualLimit(key) or nil
+        else
+            limit, trig = bl, bt
+        end
     end
     for _, l in ipairs(Q.NewBaits(prev, s, nil)) do
         local above = Num(limit) and l.price > limit
