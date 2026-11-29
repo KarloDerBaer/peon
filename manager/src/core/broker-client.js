@@ -126,11 +126,12 @@ class BrokerClient {
     const accts = this.acctsForGame();
     const aliases = this.aliases();
     const tipWant = this.tipWants();
-    const hash = crypto.createHash('md5').update(JSON.stringify([markets.values, accts, aliases, tipWant])).digest('hex');
+    const forGame = this.marketsForGame(markets.lua);
+    const hash = crypto.createHash('md5').update(JSON.stringify([markets.values, accts, aliases, tipWant, Object.keys(forGame)])).digest('hex');
     const marks = this.host.reports.marks();
     if (same && prev.t && prev.hash === hash && dataMatches(wow, this.host.channels(), marks)) return false;
     try {
-      const w = writeData(wow, { ack: known, markets: markets.lua, channels: this.host.channels(), version: this.version, now: this.now(), aliases, accts, tipWant, ...marks });
+      const w = writeData(wow, { ack: known, markets: forGame, channels: this.host.channels(), version: this.version, now: this.now(), aliases, accts, tipWant, ...marks });
       sum.ack = { t: this.now(), count: known.length, file: w.file, items: markets.count, bytes: w.bytes };
       this.meta('ack', { ids: known, t: this.now(), file: w.file, hash, items: markets.count, sales: markets.salesCount, bytes: w.bytes, day: markets.day });
       return true;
@@ -700,6 +701,27 @@ class BrokerClient {
     return out;
   }
 
+  // ab 0.59.0: Maerkte, aus denen das Spiel je etwas geschickt hat (Scan oder Live-Abfrage, nicht die Blizzard-API).
+  // Nur sie kommen in Data.lua. Die gegnerische Fraktion kennt der Manager oft nur aus der API, im Spiel braucht sie
+  // niemand, und sie machte Data.lua um ein Drittel groesser. Gemerkt in meta.gameMarkets, damit ein Markt nicht
+  // wieder verschwindet, wenn das Aufraeumen seine alten Scans loescht.
+  gameMarketKeys() {
+    const keep = new Set(this.meta('gameMarkets') || []);
+    const n = keep.size;
+    for (const m of this.db.prepare(`SELECT m.key FROM markets m WHERE EXISTS
+        (SELECT 1 FROM snapshots s WHERE s.market_id = m.id AND s.art <> 'api')`).all()) keep.add(m.key);
+    if (keep.size !== n) this.meta('gameMarkets', [...keep].sort());
+    return keep;
+  }
+
+  // Nur die Maerkte aus dem Spiel (gameMarketKeys)
+  marketsForGame(lua) {
+    const keep = this.gameMarketKeys();
+    const out = {};
+    for (const [k, v] of Object.entries(lua || {})) if (keep.has(k)) out[k] = v;
+    return out;
+  }
+
   // Andere interne Namen eines Markts fuer Data.lua
   aliases() {
     const out = {};
@@ -860,7 +882,8 @@ class BrokerClient {
     const lua = this.marketsForBridge();
     try {
       const marks = this.host.reports.marks();
-      const w = writeData(this.settings.wowDir, { ack: ack ? ack.ids : [], markets: lua, channels: this.host.channels(), version: this.version, now: this.now(), aliases: this.aliases(), accts: this.acctsForGame(), tipWant: this.lastWant, ...marks });
+      // Maerkte aus der vorhandenen Data.lua sind schon die fuers Spiel
+      const w = writeData(this.settings.wowDir, { ack: ack ? ack.ids : [], markets: this.lastLua ? this.marketsForGame(lua) : lua, channels: this.host.channels(), version: this.version, now: this.now(), aliases: this.aliases(), accts: this.acctsForGame(), tipWant: this.lastWant, ...marks });
       // Der Vergleich beim naechsten Einlesen schreibt sonst noch einmal, das schadet nicht
       if (ack) this.meta('ack', { ...ack, t: this.now(), bytes: w.bytes, hash: null });
       return true;

@@ -2,6 +2,18 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.59.0
+
+Kurz: Behoben: Mit vielen Marktdaten konnte das Spiel die Werte des Managers nicht mehr laden (Meldung „constant table overflow“). Broker bekommt seine Werte jetzt wieder.
+Kurz: Ins Spiel gehen nur noch die Märkte, die du dort selbst nutzt. Die gegnerische Fraktion aus der Blizzard-API bleibt im Manager.
+
+- 0.59.0 (29.11.2026, Fehlerbehebung):
+  - **Ursache:** Lua 5.1 erlaubt in einer Funktion höchstens 262.143 verschiedene Werte, und eine Datei ist eine Funktion. Mit drei Fraktionen und rund 20 MB lag die echte Data.lua bei etwa 266.000 Werten. Das Spiel brach das Laden ab, Broker lief ohne Werte des Managers.
+  - **Behoben, Data.lua in Teilen** (`datalua.js`): Tabellen mit mehr als 1.000 Einträgen stehen leer in `PeonBridgeData` und werden danach in Teilen zu höchstens 20.000 Einträgen gefüllt, jeder Teil in einer eigenen Funktion (`do local t = PeonBridgeData[...]; (function() t[25] = ... end)() end`). Die Teile brauchen keine globalen Funktionen. Für Bridge und Broker ändert sich nichts.
+  - **Geändert, Lesen** (`lua.js`, `parseLua`): versteht diese Teile, damit der Manager seine eigene Data.lua weiter lesen kann.
+  - **Geändert, nur Märkte aus dem Spiel** (`broker-client.js`, `gameMarketKeys`, `marketsForGame`, Wunsch KarloDerBaer): In Data.lua stehen nur Märkte, aus denen das Spiel je einen Scan oder eine Live-Abfrage geschickt hat. Ein Markt nur aus der Blizzard-API (meist die gegnerische Fraktion) bleibt für Auswertungen im Manager. Die Märkte werden in `meta.gameMarkets` gemerkt, damit keiner wegfällt, wenn das Aufräumen alte Scans löscht. Scannt man später mit einem Charakter der anderen Fraktion, kommt ihr Markt dazu. Mit echten Daten: 13,7 statt 20,6 MB, etwa 216.000 statt 266.000 Werte.
+  - Mit einer Kopie der echten Data.lua geprüft: Lua 5.1 lädt sie, der Inhalt ist gleich. Tests: `datalua-teile.test.js`.
+
 ## 0.58.0
 
 Kurz: Addons und Mehr stehen jetzt unten in der Seitenleiste, direkt über „Peon unterstützen“.

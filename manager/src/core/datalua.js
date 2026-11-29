@@ -11,10 +11,28 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { toLua, parseLua } = require('./lua');
+const { toLua, parseLua, luaKey } = require('./lua');
 
 const FMT = 2;
 const ADDON = 'Peon_Bridge';
+
+// Ab 0.59.0: Lua 5.1 erlaubt je Funktion hoechstens 262143 verschiedene Werte (Texte, Zahlen). Eine Datei ist eine
+// Funktion, mit vielen Maerkten wurde das zu viel ("constant table overflow", das Spiel lud Data.lua gar nicht).
+// Grosse Tabellen (mehr als LIFT Eintraege) stehen darum leer in PeonBridgeData und werden danach in Teilen von
+// hoechstens PART Eintraegen gefuellt, jeder Teil in einer eigenen Funktion. Die Teile brauchen keine globalen
+// Funktionen (auch nicht pairs). parseLua (lua.js) liest diese Form auch.
+const LIFT = 1000;
+const PART = 20000;
+
+// Kopie von v, in der grosse Tabellen leer sind. Sie landen mit ihrem Pfad in parts.
+function lift(v, pathKeys, parts) {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return v;
+  const keys = Object.keys(v);
+  if (pathKeys.length && keys.length > LIFT) { parts.push({ path: pathKeys, obj: v }); return {}; }
+  const out = {};
+  for (const k of keys) out[k] = lift(v[k], [...pathKeys, k], parts);
+  return out;
+}
 
 function addonDir(wowDir) {
   return path.join(wowDir, 'Interface', 'AddOns', ADDON);
@@ -35,9 +53,20 @@ function writeData(wowDir, { ack = [], markets = {}, channels = { broker: true }
   if (aliases && Object.keys(aliases).length) data.aliases = aliases;
   if (accts) data.accts = accts;   // ab 0.29.0 je Konto (Peon_Manager_Angleichung.md 3.1)
   if (tipWant && Object.keys(tipWant).length) data.tipWant = tipWant;
-  const text = '-- Peon_Bridge - Data.lua\n'
+  const parts = [];
+  const main = lift(data, [], parts);
+  let text = '-- Peon_Bridge - Data.lua\n'
     + '-- Geschrieben vom Peon Manager. Nicht von Hand aendern, nie mit ausliefern.\n'
-    + 'PeonBridgeData = ' + toLua(data) + '\n';
+    + 'PeonBridgeData = ' + toLua(main) + '\n';
+  for (const p of parts) {
+    const keys = Object.keys(p.obj);
+    const at = 'PeonBridgeData' + p.path.map(luaKey).join('');
+    for (let a = 0; a < keys.length; a += PART) {
+      text += `do local t = ${at}; (function()\n`
+        + keys.slice(a, a + PART).map((k) => `  t${luaKey(k)} = ${toLua(p.obj[k], '  ')}\n`).join('')
+        + 'end)() end\n';
+    }
+  }
   const file = path.join(dir, 'Data.lua');
   const tmp = file + '.neu';
   fs.writeFileSync(tmp, text, 'utf8');

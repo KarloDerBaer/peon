@@ -168,11 +168,49 @@ function parseLua(input) {
     return obj;
   }
 
+  function expect(...toks) {
+    for (const t of toks) {
+      skip();
+      if (!s.startsWith(t, i)) fail(`${t} erwartet`);
+      i += t.length;
+    }
+  }
+
+  // Teil einer grossen Tabelle (ab Manager 0.59.0, datalua.js), genau in dieser Form:
+  // do local t = Name["a"]["b"]; (function() t[1] = Wert t["x"] = Wert ... end)() end
+  function part() {
+    expect('local', 't', '=');
+    skip();
+    let target = globals[ident()];
+    for (;;) {
+      skip();
+      if (s[i] !== '[') break;
+      i++;
+      const key = value();
+      expect(']');
+      if (target === null || typeof target !== 'object') fail('Ziel fuer Teil fehlt');
+      target = target[key];
+    }
+    if (target === null || typeof target !== 'object' || Array.isArray(target)) fail('Ziel fuer Teil fehlt');
+    expect(';', '(', 'function', '(', ')');
+    for (;;) {
+      skip();
+      if (s[i] !== 't') break;
+      expect('t', '[');
+      const key = value();
+      expect(']', '=');
+      const v = value();
+      if (v !== null) target[key] = v;
+    }
+    expect('end', ')', '(', ')', 'end');
+  }
+
   const globals = {};
   for (;;) {
     skip();
     if (i >= n) break;
     const name = ident();
+    if (name === 'do') { part(); continue; }
     skip();
     if (s[i] !== '=') fail('= erwartet');
     i++;
@@ -198,12 +236,16 @@ function toLua(v, indent = '') {
     for (const x of v) parts.push(inner + toLua(x, inner) + ',');
   } else {
     for (const k of Object.keys(v)) {
-      const key = /^\d+$/.test(k) && String(Number(k)) === k ? `[${k}]` : `[${quote(k)}]`;
-      parts.push(`${inner}${key} = ${toLua(v[k], inner)},`);
+      parts.push(`${inner}${luaKey(k)} = ${toLua(v[k], inner)},`);
     }
   }
   if (parts.length === 0) return '{}';
   return '{\n' + parts.join('\n') + '\n' + indent + '}';
+}
+
+// Schluessel in eckigen Klammern: ganze Zahlen als Zahl, sonst als Text
+function luaKey(k) {
+  return /^\d+$/.test(k) && String(Number(k)) === k ? `[${k}]` : `[${quote(k)}]`;
 }
 
 function quote(str) {
@@ -211,4 +253,4 @@ function quote(str) {
   return '"' + String(str).replace(/[\\"\n\r\0]/g, (c) => ({ '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r', '\0': '\\0' }[c])) + '"';
 }
 
-module.exports = { parseLua, toLua, LuaError };
+module.exports = { parseLua, toLua, luaKey, LuaError };
