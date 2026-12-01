@@ -212,7 +212,7 @@ function ns.InitBank()
     local C = ns.C()
     if type(C.SortBankBags) == "function" then
         w:AddButton(L.BTN_SORT, 80, L.BTN_SORT_TIP, function()
-            if not InCombatLockdown() then pcall(C.SortBankBags) end
+            if not InCombatLockdown() then w:SortStarted() pcall(C.SortBankBags) end   -- ab 0.16.1 frisch ordnen
         end)
     end
     w:AddButton(L.BTN_BLIZZARD, 80, L.BTN_BLIZZARD_TIP, function()

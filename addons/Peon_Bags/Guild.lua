@@ -62,7 +62,7 @@ end
 local function UpdateGuildSlot(b)
     local info = SlotInfo(b)
     b.peonInfo = info
-    b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil
+    b.peonMerged, b.peonStacks, b.peonMergedWith, b.peonHoldKey = nil, nil, nil, nil
     b.hasItem = info and true or nil
     local SIT, SIC, SID = rawget(_G, "SetItemButtonTexture"), rawget(_G, "SetItemButtonCount"), rawget(_G, "SetItemButtonDesaturated")
     if not info then ns.EmptyLook(b)   -- ab 0.13 wie die leeren Plaetze der Taschen

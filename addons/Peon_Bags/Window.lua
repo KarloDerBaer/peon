@@ -472,6 +472,14 @@ function Window:MouseInside()
     return ok and v and true or false
 end
 
+-- Knopf Sortieren (ab 0.16.1): Das Spiel tauscht beim Sortieren fast alle Plaetze. Festgehalten wuerden die Plaetze an
+-- ihrer alten Stelle bleiben, gegangene als Luecken, neue hinten, das sieht zufaellig aus. Darum wird bis kurz nach
+-- dem letzten Umraeumen nicht festgehalten, jede Anzeige ordnet frisch.
+function Window:SortStarted()
+    self.frozen, self.heldDirty = nil, nil
+    self.noHoldUntil = (GetTime and GetTime() or 0) + 2
+end
+
 -- Aus OnUpdate: Verlaesst die Maus das Fenster, nachdem waehrend des Festhaltens umgeraeumt wurde, wird nach etwa
 -- einer Sekunde neu geordnet. Haengt ein Gegenstand am Mauszeiger, wird gewartet.
 function Window:WatchMouse(elapsed)
@@ -1409,41 +1417,79 @@ function ns.FreezePlan(blocks, plan, cols)
         local p = plan[i]
         if bl.key and p then
             local n = bl.folded and 0 or (bl.n or 0)
-            local items
+            local items, ids
             if type(bl.items) == "table" then
-                items = {}
-                for k, b in ipairs(bl.items) do items[k] = b end
+                items, ids = {}, {}
+                for k, b in ipairs(bl.items) do items[k], ids[k] = b, ns.HoldKey(b) end
             end
             fr.blocks[bl.key] = { line = p.line, x = p.x, c = p.c, width = p.width, alone = p.alone, dy = p.dy or 0,
-                                  rows = n > 0 and math.ceil(n / math.max(1, p.c)) or 0, items = items }
+                                  rows = n > 0 and math.ceil(n / math.max(1, p.c)) or 0, items = items, ids = ids }
         end
         if p and p.line and p.line > fr.n then fr.n = p.line end
     end
     return fr
 end
 
+-- Kennung eines Platzes fuers Festhalten (ab 0.16.1): Ein zusammengefasster Gegenstand (ns.MergeSame setzt peonHoldKey)
+-- wird ueber den Gegenstand erkannt, nicht ueber den Platz. Verschwindet der sichtbare Stapel (verkauft, verbraucht),
+-- zeigt ein anderer Platz denselben Gegenstand und bleibt an derselben Stelle. Sonst false (Erkennung ueber den Platz).
+function ns.HoldKey(b)
+    if type(b) == "table" and b.peonHoldKey ~= nil then return b.peonHoldKey end
+    return false
+end
+
+-- Neu hinzugekommener leerer Taschenplatz (ab 0.16.1): Waehrend des Festhaltens nicht hinten anhaengen, sonst waechst
+-- das Raster bei jedem Verkauf aus einem zusammengefassten Stapel oder aus einem anderen Abschnitt. Beim naechsten
+-- Neuordnen erscheint er wieder. Ablage-Plaetze und zusammengefasste freie Plaetze (peonFree) bleiben sichtbar.
+local function NewEmptySlot(b)
+    return type(b) == "table" and b.peonBag ~= nil and b.peonInfo == nil and not b.peonFree
+end
+
 -- Luecken einsetzen: Reihenfolge wie festgehalten, Gegangene als false, Neue hinten.
--- Rueckgabe: Liste mit Luecken, Reihenfolge fuer das naechste Mal (ohne Luecken: Wer zurueckkommt, nimmt seinen Platz)
-local function WithGaps(old, now)
-    local present, used, list, order = {}, {}, {}, {}
-    for _, b in ipairs(now) do if b then present[b] = true end end
-    for _, b in ipairs(old) do
-        if b then order[#order + 1] = b end
-        if b and present[b] and not used[b] then
-            list[#list + 1] = b
-            used[b] = true
-        else
-            list[#list + 1] = false
+-- old = festgehaltene Plaetze, now = Plaetze jetzt, ids = Kennungen zu old (ns.HoldKey beim Festhalten)
+-- Rueckgabe: Liste mit Luecken, Reihenfolge fuer das naechste Mal (ohne Luecken: Wer zurueckkommt, nimmt seinen
+-- Platz) und die Kennungen dazu
+local function WithGaps(old, now, ids)
+    ids = ids or {}
+    local present, used, byKey, pick = {}, {}, {}, {}
+    for _, b in ipairs(now) do
+        if b then
+            present[b] = true
+            local k = ns.HoldKey(b)
+            if k ~= false and byKey[k] == nil then byKey[k] = b end
+        end
+    end
+    -- 1. zusammengefasste Gegenstaende ueber ihre Kennung
+    for i in ipairs(old) do
+        local k = ids[i]
+        local b = k ~= nil and k ~= false and byKey[k] or nil
+        if b and not used[b] then pick[i], used[b] = b, true end
+    end
+    -- 2. alle anderen ueber den Platz
+    for i, b in ipairs(old) do
+        if not pick[i] and b and present[b] and not used[b] then pick[i], used[b] = b, true end
+    end
+    local list, order, orderIds = {}, {}, {}
+    for i, b in ipairs(old) do
+        local cur = pick[i]
+        list[#list + 1] = cur or false
+        if cur then
+            order[#order + 1] = cur
+            orderIds[#order] = ns.HoldKey(cur)
+        elseif b then
+            order[#order + 1] = b
+            orderIds[#order] = ids[i] or false
         end
     end
     for _, b in ipairs(now) do
-        if b and not used[b] then
+        if b and not used[b] and not NewEmptySlot(b) then
             list[#list + 1] = b
             order[#order + 1] = b
+            orderIds[#order] = ns.HoldKey(b)
         end
     end
     while #list > 0 and list[#list] == false do list[#list] = nil end
-    return list, order
+    return list, order, orderIds
 end
 ns.WithGaps = WithGaps
 
@@ -1456,9 +1502,9 @@ function ns.HoldLayout(blocks, frozen, o)
         local f = bl.key and frozen.blocks[bl.key]
         if f then
             firstFrozen = firstFrozen or i
-            local items, n, order = bl.items, bl.folded and 0 or bl.n, nil
+            local items, n, order, orderIds = bl.items, bl.folded and 0 or bl.n, nil, nil
             if f.items and type(bl.items) == "table" and not bl.folded then
-                items, order = WithGaps(f.items, bl.items)
+                items, order, orderIds = WithGaps(f.items, bl.items, f.ids)
                 n = #items
             end
             -- in die festgehaltene Breite hinein wachsen (sie kann wegen der Ueberschrift breiter sein)
@@ -1466,7 +1512,7 @@ function ns.HoldLayout(blocks, frozen, o)
             c = math.max(1, math.min(c, o.cols))
             local rows = n > 0 and math.ceil(n / c) or 0
             if f.rows and rows > f.rows + MAX_GROW then return nil end   -- Notbremse (ab 0.12)
-            gapped[i] = { items, order }
+            gapped[i] = { items, order, orderIds }
             local p = { c = c, x = f.x, width = f.width, alone = f.alone, line = f.line, order = f.dy or 0,
                         height = (bl.titled and HDR_H or 0) + rows * step }
             res[i] = p
@@ -1482,7 +1528,7 @@ function ns.HoldLayout(blocks, frozen, o)
         local bl = blocks[i]
         if g[2] then
             bl.items, bl.n = g[1], #g[1]
-            frozen.blocks[bl.key].items = g[2]
+            frozen.blocks[bl.key].items, frozen.blocks[bl.key].ids = g[2], g[3]
         end
     end
     local top, bottom = {}, {}
@@ -1813,6 +1859,16 @@ function Window:Arrange(sections, allButtons)
     -- Ab 0.10 bleibt die Anordnung beim Umraeumen fest, ab 0.12 nur solange die Maus im Fenster ist (Standard).
     local mode = ns.HoldMode()
     local useHold = mode == "close" or (mode == "mouse" and self:MouseInside())
+    -- ab 0.16.1: waehrend das Spiel sortiert, nicht festhalten (siehe Window:SortStarted)
+    if self.noHoldUntil then
+        local now = GetTime and GetTime() or 0
+        if now < self.noHoldUntil then
+            useHold = false
+            self.noHoldUntil = math.max(self.noHoldUntil, now + 1)
+        else
+            self.noHoldUntil = nil
+        end
+    end
     local frozen = useHold and self.frozen or nil
     local sig = SegSig(segs)
     if frozen and (frozen.skey ~= self:SKey() or frozen.sig ~= sig or not frozen.segs) then frozen = nil end

@@ -47,9 +47,11 @@ ns.IsNewSlot = IsNew
 -- Gleiche Gegenstaende zusammenfassen (ab 0.12, Einstellung <Fenster>Merge): Mehrere Stapel desselben Gegenstands
 -- (gleiche Nummer, bei Varianten gleicher Name) erscheinen als ein Platz mit der Gesamtzahl. Der erste Stapel
 -- bleibt sichtbar, Klick, Ziehen und Ablegen wirken auf ihn. Die anderen merkt er sich in peonMergedWith.
+-- Ab 0.16.1 traegt er peonHoldKey: Beim Festhalten bleibt der Gegenstand an seiner Stelle, auch wenn ein anderer
+-- Stapel ihn jetzt zeigt (ns.HoldKey in Window.lua).
 local function MergeSame(sec)
     local keep, byKey = {}, {}
-    for _, b in ipairs(sec.items) do b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil end
+    for _, b in ipairs(sec.items) do b.peonMerged, b.peonStacks, b.peonMergedWith, b.peonHoldKey = nil, nil, nil, nil end
     for _, b in ipairs(sec.items) do
         local info = b.peonInfo
         local k = info and ns.ItemKey(info.itemID, info.hyperlink)
@@ -60,7 +62,7 @@ local function MergeSame(sec)
             rep.peonMergedWith = rep.peonMergedWith or {}
             table.insert(rep.peonMergedWith, b)
         else
-            if k ~= nil then byKey[k] = b end
+            if k ~= nil then byKey[k], b.peonHoldKey = b, "m:" .. tostring(k) end
             keep[#keep + 1] = b
         end
     end
@@ -606,7 +608,7 @@ function ns.InitInventory()
     local C = ns.C()
     if type(C.SortBags) == "function" then
         w.sortBtn = w:AddButton(L.BTN_SORT, 80, L.BTN_SORT_TIP, function()
-            if not InCombatLockdown() then pcall(C.SortBags) end
+            if not InCombatLockdown() then w:SortStarted() pcall(C.SortBags) end   -- ab 0.16.1 frisch ordnen
         end)
     end
     w:AddSetupButton()

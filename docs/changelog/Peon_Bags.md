@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.16.1
+
+Kurz: Zusammengefasste Gegenstände bleiben beim Verkaufen an ihrer Stelle, und das Raster wird dabei nicht größer.
+Kurz: Nach „Sortieren“ stehen die Gegenstände wieder ordentlich ohne Lücken.
+
+- 0.16.1 (01.12.2026, Fehlermeldung KarloDerBaer):
+  - **Behoben, zusammengefasste Gegenstände wanderten:** Mit „Gleiche Gegenstände zusammenfassen“ zeigt ein Platz alle Stapel eines Gegenstands. Wurde dieser Stapel verkauft, zeigte ein anderer Platz den Gegenstand, und das Festhalten der Anordnung hängte ihn hinten an. Jetzt erkennt das Festhalten den Gegenstand selbst (`peonHoldKey`, `ns.HoldKey`), er bleibt an seiner Stelle.
+  - **Behoben, Raster wuchs beim Verkaufen:** Frei gewordene Plätze kamen während des Festhaltens hinten dazu. Jetzt erscheinen sie erst beim nächsten Neuordnen (Maus verlässt das Fenster), die Zahl der Plätze bleibt gleich.
+  - **Behoben, „Sortieren“ sah zufällig aus:** Das Spiel tauscht beim Sortieren fast alle Plätze. Festgehalten blieben die alten Plätze stehen, mit Lücken und neuen Plätzen hinten. Jetzt setzt „Sortieren“ in Taschen und Bank das Festhalten aus, bis das Spiel fertig ist (`Window:SortStarted`), die Anzeige ordnet frisch und lückenlos.
+  - Tests: `test_bags.lua`.
+
 ## 0.16.0
 
 Kurz: Neben „Sortieren“ steht das Häkchen „Kategorien“. Nimmst du es heraus, stehen die Gegenstände jedes Bereichs ohne Überschriften hintereinander. Ziehst du einen Gegenstand, erscheinen die Kategorien wieder.

@@ -290,7 +290,7 @@ local EMPTY_TEX = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local function FillButton(b, info, bag, slot, fam)
     b.peonInfo, b.peonBag, b.peonSlot, b.peonFam = info, bag, slot, fam or 0
     b.peonQuest, b.peonIsNew, b.peonFree = false, false, nil
-    b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil
+    b.peonMerged, b.peonStacks, b.peonMergedWith, b.peonHoldKey = nil, nil, nil, nil
     local f = rawget(_G, "SetItemButtonTexture")
     if not info then ns.EmptyLook(b)   -- ab 0.13 wie die echten leeren Plaetze
     elseif f then pcall(f, b, info.iconFileID) elseif b.icon then b.icon:SetTexture(info.iconFileID) end

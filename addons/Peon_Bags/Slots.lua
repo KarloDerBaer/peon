@@ -109,7 +109,7 @@ function ns.UpdateSlot(b)
     local bag, slot = b.peonBag, b.peonSlot
     local info = ns.ItemInfo(bag, slot)
     b.peonInfo = info
-    b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil   -- ab 0.12, setzt ns.MergeSame neu
+    b.peonMerged, b.peonStacks, b.peonMergedWith, b.peonHoldKey = nil, nil, nil, nil   -- ab 0.12, setzt ns.MergeSame neu
     b.hasItem = info and true or nil        -- fuer Blizzards Vorlage
     b.readable = info and info.isReadable or nil
 

@@ -367,6 +367,8 @@ check(ns.slots[0][3].alpha == 1 and ns.slots[0][1].alpha == 1, "Suche leer")
 check(w.sortBtn, "Sortieren-Knopf (Spiel hat SortBags)")
 w.sortBtn.scripts.OnClick(w.sortBtn)
 check(sorted == 1, "Sortieren ruft das Spiel")
+check(w.noHoldUntil ~= nil, "0.16.1: Sortieren haelt die Anordnung kurz nicht fest")
+w.noHoldUntil = nil
 
 -- ===== Taschen aendern =====
 bags[0].items[4] = Item(2589, "Leinenstoff", 1, 3)
@@ -890,6 +892,44 @@ do
   local gb2 = B(2, { key = "g", items = { x1, x2 } })
   ns.HoldLayout({ gb2 }, fr2, o)
   check(gb2.items[2] == x2 and #gb2.items == 2, "0.12: zurueckgelegt fuellt die Luecke, Luecken am Ende fallen weg")
+
+  -- ab 0.16.1: zusammengefasste Stapel bleiben an ihrer Stelle, das Raster waechst nicht
+  local function Slot(bag, slot, id, count) return { peonBag = bag, peonSlot = slot, peonInfo = id and { itemID = id, stackCount = count } or nil } end
+  local a1, e1, a2, s1, a3, e2 = Slot(0, 1, 50, 1), Slot(0, 2), Slot(0, 3, 50, 1), Slot(0, 4, 60, 5), Slot(0, 5, 50, 1), Slot(0, 6)
+  local sec = { items = { a1, e1, a2, s1, a3, e2 } }
+  ns.MergeSame(sec)
+  check(#sec.items == 4 and sec.items[1] == a1 and a1.peonMerged == 3 and a1.peonHoldKey ~= nil and s1.peonHoldKey ~= nil
+        and a2.peonHoldKey == nil and e1.peonHoldKey == nil, "0.16.1: zusammengefasst, der sichtbare Stapel traegt die Kennung")
+  local frm = ns.FreezePlan({ B(4, { key = "u", items = sec.items }) }, P({ B(4, { key = "u" }) }, o), 10)
+  -- der sichtbare Stapel wird verkauft: Platz 1 ist leer, Platz 3 zeigt den Gegenstand jetzt
+  a1.peonInfo = nil
+  local sec2 = { items = { a1, e1, a2, s1, a3, e2 } }
+  ns.MergeSame(sec2)
+  check(sec2.items[3] == a2 and a2.peonMerged == 2 and a2.peonHoldKey == "m:50" and a1.peonHoldKey == nil, "0.16.1: anderer Stapel zeigt den Gegenstand")
+  local gm = B(5, { key = "u", items = sec2.items })
+  ns.HoldLayout({ gm }, frm, o)
+  check(gm.items[1] == a2 and gm.items[2] == e1 and gm.items[3] == s1 and gm.items[4] == e2, "0.16.1: Stapel bleibt an seiner Stelle")
+  check(#gm.items == 4 and gm.n == 4, "0.16.1: frei gewordener Platz kommt nicht hinten dazu, gleich viele Plaetze")
+  -- noch ein Stapel weg: weiter an derselben Stelle
+  a2.peonInfo = nil
+  local sec3 = { items = { a1, e1, a2, s1, a3, e2 } }
+  ns.MergeSame(sec3)
+  local gm2 = B(6, { key = "u", items = sec3.items })
+  ns.HoldLayout({ gm2 }, frm, o)
+  check(gm2.items[1] == a3 and a3.peonMerged == nil and #gm2.items == 4, "0.16.1: auch der letzte Stapel bleibt vorne, Raster gleich gross")
+  -- ohne Zusammenfassen bleibt ein verkaufter Platz leer an seiner Stelle
+  local p1, p2 = Slot(1, 1, 70, 1), Slot(1, 2, 80, 1)
+  local frp = ns.FreezePlan({ B(2, { key = "v", items = { p1, p2 } }) }, P({ B(2, { key = "v" }) }, o), 10)
+  p1.peonInfo = nil
+  local gp = B(2, { key = "v", items = { p1, p2 } })
+  ns.HoldLayout({ gp }, frp, o)
+  check(gp.items[1] == p1 and gp.items[2] == p2, "0.16.1: ohne Zusammenfassen bleibt der leere Platz an seiner Stelle")
+  -- Ablage-Platz und neue Gegenstaende kommen weiter hinten dazu
+  local frq = ns.FreezePlan({ B(1, { key = "q", items = { p2 } }) }, P({ B(1, { key = "q" }) }, o), 10)
+  local p3 = Slot(1, 3, 90, 1)
+  local gq = B(3, { key = "q", items = { p2, Slot(1, 4), p3 } })
+  ns.HoldLayout({ gq }, frq, o)
+  check(#gq.items == 2 and gq.items[2] == p3, "0.16.1: neuer leerer Platz nicht angehaengt, neuer Gegenstand schon")
 end
 
 -- ===== Zeilen ausgleichen und Stapeln (ab 0.11) =====
@@ -1297,6 +1337,24 @@ do
   ns.RefreshBags()
   check(w.frozen == nil, "0.12: nie festhalten")
   mod.db.holdLayout = "mouse"
+  -- ab 0.16.1: Sortieren ordnet frisch, solange das Spiel umraeumt, danach wird wieder festgehalten
+  inside = true
+  ns.RefreshBags()
+  local frs = w.frozen
+  check(frs, "0.16.1: vor dem Sortieren festgehalten")
+  w.sortBtn.scripts.OnClick(w.sortBtn)
+  check(w.frozen == nil and w.noHoldUntil == now + 2, "0.16.1: Sortieren vergisst die Anordnung")
+  bags[0].items[1] = nil
+  fire("BAG_UPDATE", 0); fire("BAG_UPDATE_DELAYED")
+  check(cu.points[1][4] ~= before[1] or cu.points[1][5] ~= before[2], "0.16.1: waehrend des Sortierens frisch geordnet, ohne Luecken")
+  check(not w.heldDirty and w.noHoldUntil and w.noHoldUntil >= now + 1, "0.16.1: jede Aenderung verlaengert die Zeit ohne Festhalten")
+  now = now + 3
+  bags[0].items[1] = keepLinen
+  fire("BAG_UPDATE", 0); fire("BAG_UPDATE_DELAYED")
+  check(w.noHoldUntil == nil and w.heldDirty, "0.16.1: nach dem Sortieren wird wieder festgehalten")
+  inside = false
+  w.frozen, w.heldDirty = nil, nil
+  ns.RefreshBags()
   w.frame.IsMouseOver = nil
   ns.HideBags()
   -- Uebernahme der alten Einstellung
