@@ -22,12 +22,12 @@ const SLIDERS = {
     { key: 'rise', label: 'Erwarteter Anstieg nach Gebühr mindestens', unit: '%', min: 0.05, max: 1, step: 0.05 },
     { key: 'maxDays', label: 'Zeitraum der Prognose höchstens', unit: 'Tage', min: 1, max: 30, step: 1 },
   ],
-  v: [{ key: 'minGain', label: 'Mindestgewinn', unit: 'gold' }],
+  b: [{ key: 'minGain', label: 'Mindestgewinn', unit: 'gold' }],   // ab 0.60.0 Aufkauf (vorher v ohne Wirkung)
 };
-const KIND = { s: 'Spekulation schnell', l: 'Spekulation langfristig' };
+const KIND = { s: 'Spekulation schnell (nur Einzelstücke)', l: 'Spekulation langfristig', b: 'Aufkauf' };
 const SIGNALS = { scarce: 'Knappheit', glut: 'Schwemme', level: 'Stufenbereich', fest: 'Fest', week: 'Wochenrhythmus' };
 const rules = ref(null);
-const draft = reactive({ s: {}, l: {}, v: {} });
+const draft = reactive({ s: {}, l: {}, b: {} });
 const probes = reactive({});
 const over = ref([]);
 const events = ref([]);

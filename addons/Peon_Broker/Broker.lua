@@ -56,6 +56,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         quickMinMax = 100,      -- ab 0.167: Min. Menge im Einkaufen, so weit reicht der Regler
         quickPortion = "smart", -- ab 0.167: Teilkauf im Einkaufen ("smart" oder "off")
         quickChartPad = 10,     -- ab 0.167: Luft ueber und unter den Werten im Diagramm des Einkaufens, Prozent der Spanne
+        quickLeaveOne = false,  -- ab 0.177: Limitkauf laesst auf der letzten Preisstufe 1 Stueck als Lockangebot stehen
+        quickLeaveOneN = false, -- ab 0.177: dasselbe am neutralen Auktionshaus
         quickAvg = true,        -- ab 0.143: Durchschnitt zaehlt fuer alle Gegenstaende (vorher je Gegenstand)
         chartSuggest = true,    -- ab 0.140: Linie Vorschlag im Diagramm
         foldStats = true,       -- ab 0.140: Statistik im Einkaufen aufgeklappt
@@ -115,7 +117,15 @@ local mod = Peon:NewModule(ADDON_NAME, {
         -- ab 0.96: Reiter Chancen (Chances.lua) statt Art Spekulation im Radar (radarSpecOn entfaellt)
         chancesShowS = true, chancesShowL = true, chancesShowB = true, chancesShowM = true,
         chancesAhNote = true,   -- beim Oeffnen des Auktionshauses sagen, wie viele Chancen warten
-        chancesNotify = true,   -- Meldung, wenn ein guenstiges Zeitfenster beginnt (Muster)
+        chancesNotify = false,  -- Meldung, wenn ein guenstiges Zeitfenster beginnt (Muster), ab 0.177 Vorgabe aus
+        watchList    = "limit", -- ab 0.177: Unterreiter in Beobachten (limit, direct)
+        sideWatchList = "limit", -- ab 0.177: Liste Beobachten in der Seitenleiste
+        chatBuy      = true,    -- ab 0.177: Chatmeldungen je Gruppe (ns.Say), Fehler kommen immer
+        chatBait     = true,
+        chatSell     = true,
+        chatWatch    = true,
+        chatLists    = true,
+        chatScan     = true,
         chancesScan  = "mgr",   -- ab 0.105: Auswahl des Scans im Reiter Chancen (mgr, watch, mass, all)
         chancesTab   = "quick", -- ab 0.119 (ab 0.140 Vorgabe Schnellkauf): zuletzt offener Unterreiter in Chancen (spec, buyout, quick)
         watchTab     = "buyout", -- ab 0.119: zuletzt offener Unterreiter in Beobachten (buyout, quick)
@@ -126,7 +136,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         -- ab 0.128.2: Markttausch in Chancen und Beobachten (Trade.lua), erst nach Einschalten (KarloDerBaer)
         chancesTradeNote = true,   -- ab 0.127: Hinweis am Zielhaus auf Ware aus dem Markttausch
         qcCount      = 10,      -- ab 0.119: so viele Vorschlaege fuer den Schnellkauf
-        qcMinPrice   = 100,     -- ab 0.119: guenstigster Preis je Stueck mindestens (Kupfer, 1 Silber)
+        qcMinPrice   = 300,     -- ab 0.119: guenstigster Preis je Stueck mindestens (Kupfer), ab 0.177 Vorgabe 3 Silber
         qcProbes     = 5,       -- ab 0.119: Abfragen je Pruefung eines Gegenstands
         watchProbes  = 3,       -- ab 0.140: Abfragen je Gegenstand in Beobachten (1 bis 5, Regler oben rechts)
         qcWaitMax    = 10,      -- ab 0.120: ruhige Vorschlaege hoechstens alle so viele Minuten pruefen (maessige gleitend oefter)
@@ -207,6 +217,13 @@ local mod = Peon:NewModule(ADDON_NAME, {
             if acc.quickBaitPct == nil or acc.quickBaitPct == 20 then acc.quickBaitPct = 50 end
             acc.quickBaitPct50 = true
         end
+        -- ab 0.177: Mindestpreis der Limitkauf-Vorschlaege einmal von 1 auf 3 Silber (bei geaenderten Werten bleibt es)
+        if not acc.qcMin177 then
+            if acc.qcMinPrice == nil or acc.qcMinPrice == 100 then acc.qcMinPrice = 300 end
+            acc.qcMin177 = true
+        end
+        -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Meldung "guenstige Zeit beginnt" einmal aus
+        if not acc.chancesNotify177 then acc.chancesNotify = false; acc.chancesNotify177 = true end
         if ns.Data then ns.Data.Migrate(acc) end
         if ns.Sales then ns.Sales.Migrate(acc) end
     end,
@@ -358,6 +375,20 @@ end
 
 -- Neutrales Auktionshaus (ab 0.40, KarloDerBaer 09.11.2026): Der Auktionator hat keine Fraktion.
 -- Geprueft in Beutebucht: UnitFactionGroup gibt fuer "Auktionator O'reely" nil.
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Chatmeldungen je Gruppe abschaltbar (Optionen, Anzeige). Fehler und
+-- Rueckfragen des Spiels gehen weiter direkt ueber mod:Print.
+--   buy = Kauf fertig, bait = Lockangebot steht, sell = eingestellt und zurueckgezogen, chances = Hinweise zu Chancen,
+--   window = guenstige Zeit beginnt, watch = Beobachten und Speichern, lists = Einkaufslisten, scan = Scan
+ns.SAY_KEYS = { buy = "chatBuy", bait = "chatBait", sell = "chatSell", chances = "chancesAhNote", window = "chancesNotify",
+                watch = "chatWatch", lists = "chatLists", scan = "chatScan" }
+function ns.SayOn(group)
+    local k = ns.SAY_KEYS[group]
+    return not (k and ns.mod.db[k] == false)
+end
+function ns.Say(group, msg)
+    if ns.SayOn(group) then ns.mod:Print(msg) end
+end
+
 function ns.AtNeutralAH()
     if not AHOpenNow() then return false end
     if not (UnitExists and UnitExists("npc")) then return false end

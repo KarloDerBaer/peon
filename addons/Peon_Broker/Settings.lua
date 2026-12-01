@@ -56,7 +56,7 @@ local function FailAlarmOff() return S.Get("focus", "quickFailAlarm") == false e
 
 -- Fokus: Abfragen je Minute und die Grenzen fuer das Urteil (Measure.lua)
 S.SPECS.focus = {
-    title = "SET_FOCUS_TITLE", height = 960,   -- ab 0.140 Vorschlag, ab 0.108 hoeher (Marktbewegung), ab 0.109 noch ein Regler, ab 0.111 Ton fuer Lockangebote, ab 0.120 Vorgaben
+    title = "SET_FOCUS_TITLE", height = 1010,   -- ab 0.177 zwei Haken mehr, ab 0.140 Vorschlag, ab 0.108 hoeher (Marktbewegung), ab 0.109 noch ein Regler, ab 0.111 Ton fuer Lockangebote, ab 0.120 Vorgaben
     { "head", "SET_FOCUS_QUERY" },
     { "slider", "focusRate", "SET_FOCUS_RATE", 2, 90, 1, function(v) return L.SET_RATE_FMT:format(v, Dec(60 / v)) end },
     { "note", "SET_FOCUS_RATE_NOTE" },
@@ -86,6 +86,8 @@ S.SPECS.focus = {
     { "head", "SET_FOCUS_ADV" },   -- ab 0.133 (U1, Konzept 4.5): Aufkauf ruht und laesst sich hier wieder einschalten
     { "check", "focusBuyout", "SET_FOCUS_BUYOUT", "SET_FOCUS_BUYOUT_TIP" },
     { "check", "quickAvg", "QUICK_AVG", "QUICK_AVG_TIP" },   -- ab 0.143 fuer alle Gegenstaende
+    { "check", "quickLeaveOne", "SET_QUICK_LEAVE", "SET_QUICK_LEAVE_TIP" },     -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026)
+    { "check", "quickLeaveOneN", "SET_QUICK_LEAVE_N", "SET_QUICK_LEAVE_TIP" },
     { "col" },
     { "head", "SET_FOCUS_VERDICT" },
     { "slider", "focusWindow", "SET_FOCUS_WINDOW", 2, 30, 1, function(v) return L.SET_MIN_FMT:format(v) end },

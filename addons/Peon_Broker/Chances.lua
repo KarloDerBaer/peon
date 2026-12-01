@@ -558,11 +558,21 @@ function C.Build(c)
         },
         sortKey = "gain", sortDesc = true, icon = true, empty = L.CH_EMPTY,
         onClick = function(r, button)
+            -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Aufkauf-Chancen oeffnen das Einkaufen im Tab Aufkauf
+            -- Mit dem alten Modus Aufkauf (focusBuyout, Einstellungen Erweitert) bleibt es beim bisherigen Sprung.
+            local auf = C.Tab() == "buyout" and not (ns.Quick and ns.Quick.BuyoutOn())
             if r.radar then
-                if button == "RightButton" then ns.Go.Menu(r.d, C.panel) else mod:Call("Sprung", ns.Go.Focus, r.d) end
+                if button == "RightButton" then ns.Go.Menu(r.d, C.panel); return end
+                local d = r.d
+                if auf and type(d) == "table" then
+                    d = {}
+                    for k, v in pairs(r.d) do d[k] = v end
+                    d.tab, d.mode = "buyout", "quick"
+                end
+                mod:Call("Sprung", ns.Go.Focus, d)
                 return
             end
-            mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "chances" })
+            mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "chances", tab = auf and "buyout" or nil, mode = auf and "quick" or nil })
         end,
         onEnter = function(row, r)
             if not r then return end
@@ -798,7 +808,7 @@ function C.Tick()
         if x.mk == "m" and x.buyWin and C.InWindow(x.buyWin) and not C.notified[tostring(key) .. stamp] then
             C.notified[tostring(key) .. stamp] = true
             local name = D.ItemName(key, D.Market() and D.Market().items[key]) or tostring(key)
-            mod:Print(L.CH_WINDOW_NOTE:format(name, Money(x.limit or 0), C.WindowText(x.sellWin)))
+            ns.Say("window", L.CH_WINDOW_NOTE:format(name, Money(x.limit or 0), C.WindowText(x.sellWin)))
         end
     end
 end

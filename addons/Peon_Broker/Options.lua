@@ -60,7 +60,12 @@ function ns.CreateOptions()
     local lookRight = page:Column(330, -96, "display")
     page:Add(lookRight, page:Header(L.HDR_DEALS), 6)
     page:Add(lookRight, page:Dropdown("radarSoundKey", L.OPT_RADAR_SOUND_KEY, ns.Radar.SoundChoices(), L.OPT_RADAR_SOUND_KEY_HINT))
-    page:Add(lookRight, page:Slider("radarFlash", L.OPT_RADAR_FLASH, L.OPT_RADAR_FLASH_HINT, L.OPT_SEC_SUFFIX))
+    page:Add(lookRight, page:Slider("radarFlash", L.OPT_RADAR_FLASH, L.OPT_RADAR_FLASH_HINT, L.OPT_SEC_SUFFIX), 16)
+    -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Chatmeldungen je Gruppe, Fehler kommen immer (ns.Say)
+    page:Add(lookRight, page:Header(L.HDR_CHAT), 6)
+    for _, g in ipairs({ "buy", "bait", "sell", "watch", "lists", "chances", "window", "scan" }) do
+        page:Add(lookRight, page:Check(ns.SAY_KEYS[g], L["OPT_CHAT_" .. g:upper()], L["OPT_CHAT_" .. g:upper() .. "_HINT"]))
+    end
 
     -- Erweitert
     local adv = page:Column(16, -96, "advanced")

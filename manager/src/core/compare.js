@@ -126,7 +126,12 @@ function daySales(db, mid, fromDay) {
 // Kurzfristig (Zeitraum der Regeln): Preise, Absatz, Bestaendigkeit. Langfristig (LONG Tage, ab 0.51.0): Bestaendigkeit ueber
 // alle Tage (cons14), wie gleichmaessig im Ziel verkauft wird (even = Anteil der Tage mit Verkaeufen) und ob der Unterschied
 // waechst oder schrumpft (trend = Gewinn der juengeren Haelfte geteilt durch die aeltere, begrenzt).
-function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null) {
+// ab 0.60.0 (Obsidian KarloDerBaer 01.12.2026): enemy = { prices, has } des gegnerischen Fraktionshauses. Im neutralen
+// Haus kauft nur, wer es dort guenstiger bekommt als im eigenen Haus. Wer bei uns gekauft hat und neutral teurer
+// einstellt, verkauft also nur an die andere Fraktion, und die zahlt hoechstens knapp unter ihrem eigenen Preis.
+// Mit enemy deckelt direction den Verkaufspreis im Ziel bei (Median des guenstigsten Preises dort) - 1. Ohne Angebote
+// des Gegenstands im gegnerischen Haus gibt es keinen Deckel (dort kann niemand kaufen).
+function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null, enemy = null) {
   const spAll = src.prices.get(key);
   const dpAll = dst.prices.get(key) || new Map();
   if (!spAll) return null;
@@ -150,6 +155,12 @@ function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null) {
   if (dsAll) for (const [d, x] of dsAll) if (d > from) { sold += x.sold; expired += x.expired; if (x.px) pxs.push(x.px); }
   const soldPx = gap ? median(pxLong) : median(pxs);
   let sell = soldPx ? (gap || !dstMin ? soldPx : Math.min(soldPx, dstMin)) : dstMin;
+  let enemyMin = null;
+  if (enemy) {
+    const ep = enemy.prices.get(key);
+    const er = ep ? [...ep].filter(([d]) => d > from).map(([, x]) => x.min) : [];
+    if (er.length) { enemyMin = median(er); sell = Math.min(sell, enemyMin - 1); }
+  }
   if (!(sell > 0)) return null;
   const salesDays = [...dst.sales.daySet].filter((d) => d > from).length;
   let perDay = salesDays ? sold / salesDays : 0;
@@ -171,6 +182,7 @@ function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null) {
     if (t) px = dx && dx.px ? Math.min(dx.px, t.min) : t.min;
     else if (dx && dx.px) px = dx.px;
     if (px == null) continue;
+    if (enemyMin != null) px = Math.min(px, enemyMin - 1);   // ab 0.60.0
     dayNet.set(d, (px * (1 - cutDst) - s.min - depLoss) / s.min);
   }
   let both = 0, plus = 0;
@@ -214,6 +226,7 @@ function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null) {
   return { buy: Math.round(buy), sell: Math.round(sell), soldPx: soldPx ? Math.round(soldPx) : null, net: Math.round(net), pct,
     perDay, rate, stock, supply: Number.isFinite(supply) ? supply : null, cons, days: both, plus, qty, gainDay: Math.round(gainDay),
     cons14, days14: both14, plus14, even, trend, longF, gap, depLoss: Math.round(depLoss),
+    enemyMin: enemyMin != null ? Math.round(enemyMin) : null,
     score: Math.round(score), ok, light, why, dstMin: dstMin != null ? Math.round(dstMin) : null, srcNow: (src.last.items.get(key) || {}).min ?? null, dstNow: last ? last.min : null };
 }
 
@@ -295,6 +308,11 @@ function computePair(db, homeId, neutralId, opts = {}) {
     return { prices, sales: daySales(db, mid, fromDay + 1), last };
   };
   const H = side(homeId), N = side(neutralId);
+  // ab 0.60.0: Verkauf im neutralen Haus nur mit Preisen des gegnerischen Hauses (opts.enemyId). Ohne sie keine Chance
+  // dieser Richtung, der Kauf im neutralen Haus mit Verkauf daheim bleibt.
+  // Ohne opts.enemyId (undefined, Aufrufe in Tests und Werkzeugen) rechnet computePair wie bis 0.59.x.
+  const E = opts.enemyId != null ? { prices: opts.snaps ? opts.snaps.dayMins(opts.enemyId, now, span) : dayPrices(db, opts.enemyId, fromDay + 1) } : null;
+  const enemyOk = opts.enemyId === undefined || !!(E && E.prices && E.prices.size);
   const vendor = opts.vendor || new Map();   // ab 0.52.0: Haendlerpreis je Gegenstand (Einstellgebuehr)
   const items = [], chances = [];
   let both = 0;
@@ -304,7 +322,7 @@ function computePair(db, homeId, neutralId, opts = {}) {
   for (const key of keys) {
     if (H.prices.has(key) && N.prices.has(key)) both++;
     const v = vendor.get(key) ?? vendor.get(String(key).split(':')[0]) ?? null;
-    const n = direction(key, H, N, cutN, ru, minDays, today, v);   // Fraktion kaufen, Neutral verkaufen
+    const n = enemyOk ? direction(key, H, N, cutN, ru, minDays, today, v, E) : null;   // Fraktion kaufen, Neutral verkaufen
     const h = direction(key, N, H, CUT_HOME, ru, minDays, today, v); // Neutral kaufen, Fraktion verkaufen
     if (!n && !h) continue;
     let best = 'h';
@@ -325,7 +343,7 @@ function computePair(db, homeId, neutralId, opts = {}) {
   }
   // ab 0.51.0: die besten rules.top (beide Richtungen zusammen, je Gegenstand die bessere) sind die Auswahl fuer Broker
   sum.picked = pickTop(chances, ru.top);
-  return { t: now, rules: ru, cutN, cutSure, cutH: CUT_HOME, days: { home: H.sales.days, neutral: N.sales.days },
+  return { t: now, rules: ru, cutN, cutSure, cutH: CUT_HOME, enemy: opts.enemyId === undefined ? null : enemyOk, days: { home: H.sales.days, neutral: N.sales.days },
     stand: { home: H.last.t, neutral: N.last.t }, sum, chances, items };
 }
 

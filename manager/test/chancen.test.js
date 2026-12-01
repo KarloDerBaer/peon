@@ -90,6 +90,16 @@ test('Spekulation schnell: belegter Preis, Zielpreis unter dem naechsten Angebot
   assert.ok(!n.ok && n.checks.some((k) => k.id === 'never'));
 });
 
+test('ab 0.60.0: Spekulation nur Einzelstuecke, Mindestgewinn Aufkauf im Manager, alte Vorgabe gehoben', () => {
+  const m = spec.evalFast(ctx({ isCommodity: () => true }), '2589');
+  assert.ok(!m.ok && m.checks.find((k) => k.id === 'mass' && !k.ok), 'Massenware: keine Spekulation');
+  assert.equal(spec.rulesOf(null).b.minGain, 20000, 'Aufkauf ab Werk 2 Gold');
+  assert.equal(spec.rulesOf({ s: { minGain: 10000 } }).s.minGain, 20000, 'alte Vorgabe 1 Gold wird 2 Gold');
+  assert.equal(spec.rulesOf({ ver: 2, s: { minGain: 10000 } }).s.minGain, 10000, 'danach bleibt die eigene Wahl');
+  assert.equal(spec.rulesOf({ b: { minGain: 70000 } }).b.minGain, 70000);
+  assert.ok(spec.passes('b', { gain: 30000 }, spec.rulesOf(null)) && !spec.passes('b', { gain: 10000 }, spec.rulesOf(null)), 'Probe Aufkauf');
+});
+
 test('Regler: Grenzen, Standard, Probe mit Rueckmeldungen', () => {
   const r = spec.rulesOf({ s: { gap: 5, nProof: 0 }, f: { signals: { glut: false }, minSure: 'mid' } });
   assert.equal(r.s.gap, 0.8, 'auf den Regler geklemmt');
@@ -101,7 +111,8 @@ test('Regler: Grenzen, Standard, Probe mit Rueckmeldungen', () => {
   book.log(db, 1, NOW - 86400, [x], []);
   book.log(db, 1, NOW - 2 * 86400, [], [near]);   // ein anderer Tag, je Gegenstand und Tag zaehlt ein Eintrag
   db.prepare("INSERT INTO chance_rate(t, origin, item_key, up, reason) VALUES (?, 'manager', '2589', 0, 'Scherzpreis')").run(NOW - 86400);
-  const p = book.probe(db, 1, NOW, 's', spec.rulesOf(null), spec.rulesOf({ s: { gap: 0.15 } }));
+  // ab 0.60.0 Mindestgewinn ab Werk 2 Gold, der Beinahe-Vorschlag bringt 1g 30s
+  const p = book.probe(db, 1, NOW, 's', spec.rulesOf(null), spec.rulesOf({ s: { gap: 0.15, minGain: 12000 } }));
   assert.equal(p.before.n, 1);
   assert.equal(p.after.n, 2, 'der Beinahe-Vorschlag kaeme dazu');
   assert.deepEqual(p.ratingsAdded, {}, 'Bewertung gilt dem Gegenstand, der schon vorher drin war');

@@ -139,6 +139,16 @@ end
 P.BLOCKS = { { "market", "both" }, { "range", "range" }, { "sales", "day" }, { "vendor", "unit" }, { "merchant" },
              { "neutral", "pct" }, { "craft" } }
 
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): guenstige Zeit aus den Mustern des Managers. Die Chatmeldung dazu ist
+-- ab Werk aus, hier steht die Zeit immer. Rueckgabe Text oder nil (kein Muster).
+function P.CheapTimeText(key)
+    local Sp, C = ns.Spec, ns.Chances
+    local x = Sp and key ~= nil and Sp.Get(key) or nil
+    if not (x and x.mk == "m" and x.buyWin and C) then return nil end
+    local now = C.InWindow(x.buyWin) and (" |cff60e060" .. L.ITEM_CHEAP_NOW .. "|r") or ""
+    return L.ITEM_CHEAP_FMT:format(C.WindowText(x.buyWin), Money(x.limit or 0), C.WindowText(x.sellWin) or "-") .. now
+end
+
 function P.ValueRows(key)
     local D, T = ns.Data, ns.Tooltip
     local ctx = T.Context(key, D.LinkFromKey(key), 1)
@@ -160,6 +170,8 @@ function P.ValueRows(key)
     if ctx.e then
         rows[#rows + 1] = { L.ITEM_KIND, D.IsCommodity(key) and L.ITEM_KIND_C or L.ITEM_KIND_I }
     end
+    local cheap = P.CheapTimeText(key)   -- ab 0.177
+    if cheap then rows[#rows + 1] = { L.ITEM_CHEAP_TIME, cheap } end
     local hint = T.HintText(ctx)
     if hint then rows[#rows + 1] = { hint = hint } end
     local stock = P.StockRows(key, ctx)

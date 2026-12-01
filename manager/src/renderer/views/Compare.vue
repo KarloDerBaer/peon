@@ -139,6 +139,8 @@ async function resetRules() {
       <p class="small muted">Im einen Haus kaufen, im anderen verkaufen. Grundlage sind die günstigsten Preise und die echten Verkäufe der letzten {{ d.rules.days }} Tage.
         Anteil {{ neutral }}: {{ Math.round((d.cutN ?? d.rules.cutN) * 100) }} %<span v-if="!d.cutSure" class="warn"> (angenommen, Broker hat ihn noch nicht gemessen)</span>,
         {{ home }}: {{ Math.round((d.cutH ?? 0.05) * 100) }} %.</p>
+      <p class="small muted">Verkauf im neutralen Haus: Dort kauft nur, wer es günstiger bekommt als im eigenen Haus. Der Verkaufspreis liegt darum höchstens knapp unter dem Preis im Haus der anderen Fraktion.</p>
+      <p class="small warn" v-if="d.enemy === false">Für das Haus der anderen Fraktion fehlen Preise. Darum gibt es keine Chancen mit Verkauf im neutralen Haus. Die Blizzard-API (Einstellungen) kann es mit abrufen.</p>
       <p class="small warn" v-if="d.stale">Die Einstellungen wurden geändert. Die Liste zeigt noch die letzte Rechnung.</p>
       <p class="small muted" v-if="!d.t">Noch nicht gerechnet. Das passiert nach dem nächsten Stand der Blizzard-API oder dem nächsten Einlesen.</p>
 

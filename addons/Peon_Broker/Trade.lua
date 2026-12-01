@@ -433,7 +433,7 @@ function T.OnAHShow()
     local names = {}
     for i = 1, math.min(5, #list) do names[#names + 1] = list[i].name .. " x" .. list[i].n end
     if #list > 5 then names[#names + 1] = "..." end
-    mod:Print(L.TR_GOODS_NOTE:format(#list, table.concat(names, ", ")))
+    ns.Say("chances", L.TR_GOODS_NOTE:format(#list, table.concat(names, ", ")))
 end
 
 ---------------------------------------------------------------------------

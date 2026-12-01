@@ -250,7 +250,7 @@ function LT.OnCanceled(auctionID)
     if not c or (auctionID ~= nil and auctionID ~= c.id) then return end
     LT.cancelling = nil
     LT.Add(c.key, c.qty, nil, c.target, "cancel")
-    mod:Print(L.LOTS_CANCELED:format(c.name or tostring(c.key), c.target and Money(c.target) or "?"))
+    ns.Say("sell", L.LOTS_CANCELED:format(c.name or tostring(c.key), c.target and Money(c.target) or "?"))
     if ns.Auctions then pcall(ns.Auctions.Query) end
 end
 

@@ -2,6 +2,25 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.177.0
+
+Kurz: Behoben: Hing ein Lockangebot bei „Wird eingestellt …“, blieb der Knopf bis zum Neuladen gesperrt. Jetzt ist er nach 10 Sekunden ohne Antwort des Spiels wieder frei.
+Kurz: Neu im Einkaufen: der Tab Aufkauf. Er zeigt Ziel, möglichen Gewinn und Absatz und stellt das Limit passend ein. Aufkauf-Chancen öffnen direkt dort.
+Kurz: Beobachten hat jetzt zwei Listen, Limitkauf und Direktkauf. Die Seitenleiste wählt die Liste über eine Auswahlliste.
+Kurz: Neuer Haken „Lockangebot stehen lassen“: Der Limitkauf lässt auf der letzten Preisstufe ein Stück liegen.
+Kurz: Chatmeldungen lassen sich je Gruppe abschalten. „Günstige Zeit beginnt“ ist ab Werk aus, die Zeit steht jetzt unter Mehr, Gegenstand.
+Kurz: Die Vorschläge im Limitkauf richten sich nach möglichem Gewinn je Stunde, nicht mehr nur nach der Menge. Mindestpreis ab Werk 3 Silber.
+
+- 0.177.0 (01.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Behoben, Lockangebot hängt** (`Quick.Settle`, `Quick.WaitPost`): Kam auf das Einstellen oder Zurückziehen keine Antwort des Spiels, blieb der Zustand bei „Wird eingestellt …“ und der Knopf Einstellen gesperrt, auch nach Schließen und Öffnen. Nach `Q.POST_WAIT` (10 Sek.) gilt das Einstellen als nicht angekommen, mit Hinweis im Chat, das Zurückziehen als nicht passiert.
+  - **Neu, Lockangebot stehen lassen** (`quickLeaveOne`, `quickLeaveOneN`, Einstellungen des Einkaufens, Erweitert, Vorgabe aus): Leert ein Limitkauf seine letzte Preisstufe, kauft er ein Stück weniger (`Quick.LeaveOne`, `Quick.LeaveOn`). Je ein Haken für das normale und das neutrale Auktionshaus. Gesamtpreis mit grauer Zeile „1 Stück bleibt als Lockangebot stehen“.
+  - **Neu, Chatmeldungen je Gruppe** (`ns.Say`, `ns.SAY_KEYS`, Optionen, Anzeige): Käufe, Lockangebot eingestellt, Einstellen und Zurückziehen, Beobachten, Einkaufslisten, Chancen, Günstige Zeit, Scan (`chatBuy`, `chatBait`, `chatSell`, `chatWatch`, `chatLists`, `chatScan`, dazu die bisherigen `chancesAhNote` und `chancesNotify`). Fehler und Rückfragen des Spiels kommen immer.
+  - **Geändert, Günstige Zeit:** `chancesNotify` ab Werk aus, einmal auch bei bisherigen Einstellungen. Neue Zeile „Günstige Zeit“ unter Mehr, Gegenstand (`Item.CheapTimeText`), mit „(jetzt)“ im Zeitfenster.
+  - **Geändert, Limitkauf-Vorschläge** (`QuickChances.Candidates`, `QuickChances.Score`): zuerst nach möglichem Gewinn je Stunde (Einbrüche und fremde Lockangebote je Stunde plus ein Zehntel der neuen Angebote, mal Einbruchsgrenze mal Preis), nur gemessene. Ein Drittel der Plätze, mindestens 3, bleibt für ungemessene nach Menge, damit neue gemessen werden. `qcMinPrice` ab Werk 3 Silber (einmal von 1 auf 3 Silber, eigene Werte bleiben).
+  - **Neu, Beobachten mit zwei Listen** (`Watch.In`, `Watch.AddTo`, `Watch.RemoveFrom`, Felder `lon` und `don`, nur im Spiel): Limitkauf und Direktkauf. Bisherige Einträge stehen unter Limitkauf. Der Stern im Einkaufen gilt für die Liste des offenen Tabs. Reiter Beobachten mit Unterreitern (`watchList`), Seitenleiste mit Auswahlliste (`sideWatchList`). Entfernen nimmt nur aus der offenen Liste, ohne Liste fällt der Eintrag ganz weg.
+  - **Neu, Tab Aufkauf im Einkaufen** (`Quick.aufkauf`, `Quick.BuyoutInfo`, `Quick.ApplyAufkauf`, `Focus.BuyoutRowText`): Limitkauf mit festem Limit aus dem besten Aufkauf der aktuellen Angebote (`Buyout.Find`), ohne Auslöser, Menge Alle. Die Zeile Band heißt dort Aufkauf und zeigt Ziel, möglichen Gewinn und Absatz je Stunde, im Tooltip Menge, Kosten und Verkaufsdauer. Klick in Chancen, Unterreiter Aufkauf, öffnet das Einkaufen in diesem Tab, zuerst mit den Werten des Managers, mit den ersten Live-Stufen neu gerechnet. Mit dem alten Modus Aufkauf (`focusBuyout`) bleibt es beim bisherigen Sprung.
+  - Tests: Hänger, Lockangebot stehen lassen, Chatgruppen, Günstige Zeit, Vorschläge nach Gewinn, zwei Listen, Aufkauf (`test_broker.lua`).
+
 ## 0.176.0
 
 Kurz: Der Gesamtpreis passt jetzt zum Kaufknopf. Er zeigt nur, was ein Klick gerade kaufen würde.

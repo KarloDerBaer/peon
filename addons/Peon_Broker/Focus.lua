@@ -406,7 +406,7 @@ function F.Save(quiet)
         if Wt.SetQuickBand then Wt.SetQuickBand(key, ns.Quick.BandValues(key)) end   -- ab 0.168 Tab und Ausloeser
         if Wt.SetQuickBait then Wt.SetQuickBait(key, ns.Quick.BaitValues(key)) end   -- ab 0.174 Lockpreis
         if ql then F.manualSrc = "watch" end
-        if not quiet then mod:Print(L.FOCUS_SAVED_QUICK:format(name, Num(ql) and Money(ql) or "-")) end
+        if not quiet then ns.Say("watch", L.FOCUS_SAVED_QUICK:format(name, Num(ql) and Money(ql) or "-")) end
         if ns.WatchPage then ns.WatchPage.Refresh() end
         if not quiet then F.Update() end
         return true
@@ -415,7 +415,7 @@ function F.Save(quiet)
     Wt.SetLimit(key, Num(limit) and "abs" or nil, limit)
     Wt.SetUp(key, target)
     if F.manual or F.manualLimit then F.manualSrc = "watch" end
-    if not quiet then mod:Print(L.FOCUS_SAVED:format(name, Num(limit) and Money(limit) or "-", Num(target) and Money(target) or "-")) end
+    if not quiet then ns.Say("watch", L.FOCUS_SAVED:format(name, Num(limit) and Money(limit) or "-", Num(target) and Money(target) or "-")) end
     if ns.WatchPage then ns.WatchPage.Refresh() end
     if not quiet then F.Update() end
     return true
@@ -505,7 +505,7 @@ function F.BuildStar(header)
     b:SetScript("OnClick", function() mod:Call("Beobachten", F.ToggleWatch) end)
     b:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
-        local on = ns.Watch and ns.Watch.Is(F.key)
+        local on = F.StarOn()
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(on and L.FOCUS_STAR_DEL or L.FOCUS_STAR_ADD, 1, 0.82, 0)
         GameTooltip:AddLine(on and L.FOCUS_STAR_DEL_TIP or L.FOCUS_STAR_ADD_TIP, 1, 1, 1, true)
@@ -516,11 +516,18 @@ function F.BuildStar(header)
     return b
 end
 
+-- ab 0.177: Stern gilt fuer die Liste Beobachten des offenen Tabs (Limitkauf oder Direktkauf)
+function F.StarList(key) return ns.Quick and ns.Quick.Tab(key or F.key) == "direct" and "direct" or "limit" end
+function F.StarOn()
+    local key = F.key
+    return key ~= nil and ns.Watch ~= nil and ns.Watch.In(key, F.StarList(key)) or false
+end
+
 function F.UpdateStar()
     local b = F.star
     if not b then return end
     b:SetShown(F.key ~= nil)
-    local on = F.key ~= nil and ns.Watch and ns.Watch.Is(F.key) or false
+    local on = F.StarOn()
     Peon.UI.SetAtlas(b.tex, on and F.STAR_ON or F.STAR_OFF, false)
     b.on = on
 end
@@ -528,16 +535,25 @@ end
 function F.ToggleWatch()
     local key, Wt = F.key, ns.Watch
     if key == nil or not Wt then return false end
-    if Wt.Is(key) then
-        Wt.Remove(key)
-        mod:Print(L.FOCUS_STAR_REMOVED:format(tostring(ns.Data.ItemName(key, (ns.Data.Lookup(key))) or key)))
+    local list = F.StarList(key)
+    if Wt.In(key, list) then
+        Wt.RemoveFrom(key, list)
+        ns.Say("watch", L.FOCUS_STAR_REMOVED:format(tostring(ns.Data.ItemName(key, (ns.Data.Lookup(key))) or key)))
     else
+        local fresh = not Wt.Is(key)
+        local tab = ns.Quick and ns.Quick.Tab(key)
         F.Save(true)
+        if Wt.Is(key) then
+            local w = Wt.Store()[key]
+            if list == "direct" then w.don = true; if fresh then w.lon = false end else w.lon = nil end
+            if tab and ns.Quick.tab then ns.Quick.tab[key] = tab end   -- Tab bleibt, wie er war
+        end
         F.loaded = { key = key, mode = ns.Quick and ns.Quick.Mode() or mod.db.focusMode }
+        if ns.Side then ns.Side.Refresh() end
     end
     if ns.WatchPage then ns.WatchPage.Refresh() end
     F.Update()
-    return Wt.Is(key)
+    return Wt.In(key, list)
 end
 
 -- Kauf "alles unter dem Ziel" aus den Live-Stufen. Rueckgabe: Plan wie eine Chance (kind "own") oder nil
@@ -899,6 +915,10 @@ function F.Build(c)
     F.directTab = F.MakeTab(left, L.QUICK_TAB_DIRECT, function() mod:Call("Schnellkauf", ns.Quick.SetTab, "direct") end)
     F.directTab:SetPoint("BOTTOMLEFT", F.sectionTab, "BOTTOMRIGHT", 2, 0)
     UI.SetTooltip(F.directTab, { L.QUICK_TAB_DIRECT, L.QUICK_TAB_DIRECT_TIP })
+    -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): dritter Tab Aufkauf
+    F.aufkaufTab = F.MakeTab(left, L.QUICK_TAB_BUYOUT, function() mod:Call("Schnellkauf", ns.Quick.SetTab, "buyout") end)
+    F.aufkaufTab:SetPoint("BOTTOMLEFT", F.directTab, "BOTTOMRIGHT", 2, 0)
+    UI.SetTooltip(F.aufkaufTab, { L.QUICK_TAB_BUYOUT, L.QUICK_TAB_BUYOUT_TIP })
     F.header = UI.ItemHeader(left)
     F.header:SetPoint("TOPLEFT", 10, -10)
     F.header:SetScript("OnEnter", function(self)
@@ -2099,8 +2119,14 @@ function F.MaxText(d, live)
         if plan.baitOnly then return GREY .. L.QUICK_MAX_BAIT .. "|r" end
         if plan.waitTrig then return GREY .. L.QUICK_MAX_WAIT:format(n) .. "|r" end
     end
+    -- ab 0.177: Lockangebot stehen lassen
+    if plan and plan.leftOne and kind ~= "normal" and n > 0 then
+        local best = plan.best or {}
+        local got = Num(best.qty) and best.qty or 0
+        if got <= 0 then return GREY .. L.QUICK_MAX_LEAVE_ONLY .. "|r" end
+    end
     local short = plan and plan.reserveShort
-    if short or (plan and plan.portion) then   -- ab 0.167 auch mit Portion des Smart-Teilkaufs
+    if short or (plan and (plan.portion or plan.leftOne)) then   -- ab 0.167 auch mit Portion des Smart-Teilkaufs
         local best = plan.best or {}
         local got = Num(best.qty) and best.qty or 0
         local c = Num(best.cost) and best.cost or 0
@@ -2116,6 +2142,7 @@ function F.MaxText(d, live)
     if short then
         second[#second + 1] = ORANGE .. L.QUICK_MAX_RESERVE:format(Money((tonumber(mod.db.radarReserve) or 0) * 10000)) .. "|r"
     end
+    if plan and plan.leftOne then second[#second + 1] = GREY .. L.QUICK_MAX_LEAVE .. "|r" end
     if plan and plan.portion then second[#second + 1] = GREY .. L.QUICK_PORTION_LINE:format(plan.portion, plan.portionAll or 0) .. "|r" end
     if Num(top) then
         local ok, ctx = pcall(ns.Buyout.Context, nil, key)
@@ -2348,7 +2375,39 @@ function F.BaitNoteText(key)
 end
 
 function F.BandTip()
+    if F.key ~= nil and ns.Quick.IsAufkauf(F.key) then return F.BuyoutTip() end   -- ab 0.177
     return { L.QUICK_BAND_L, L.QUICK_BAND_TIP }
+end
+
+-- ab 0.177: im Aufkauf statt des Bands eine Zeile Aufkauf mit Ziel, moeglichem Gewinn und Absatz je Stunde
+function F.BuyoutRowText(live, key)
+    key = key or F.key
+    local info = ns.Quick.BuyoutInfo(key, live and F.LiveRows() or nil)
+    if not info then return GREY .. L.QUICK_BUYOUT_NONE .. "|r" end
+    local parts = {}
+    if Num(info.target) then parts[#parts + 1] = L.QUICK_BUYOUT_TARGET:format(Money(info.target)) end
+    if Num(info.gain) then
+        parts[#parts + 1] = (info.gain > 0 and GREEN or ORANGE) .. L.QUICK_BUYOUT_GAIN:format(Money(info.gain)) .. "|r"
+    end
+    if Num(info.perHour) and info.perHour > 0 then parts[#parts + 1] = L.QUICK_BUYOUT_SALES:format(ns.Settings.Dec(info.perHour)) end
+    if #parts == 0 then return GREY .. L.QUICK_BUYOUT_NONE .. "|r" end
+    return table.concat(parts, ", ")
+end
+
+function F.BuyoutTip()
+    local info = F.key ~= nil and ns.Quick.BuyoutInfo(F.key, F.LiveRows()) or nil
+    local lines = { L.QUICK_TAB_BUYOUT, L.QUICK_BUYOUT_TIP }
+    if not info then return lines end
+    local Dec = ns.Settings.Dec
+    lines[#lines + 1] = " "
+    if Num(info.limit) then lines[#lines + 1] = L.QUICK_BUYOUT_T_LIMIT:format(Money(info.limit)) end
+    if Num(info.qty) then lines[#lines + 1] = L.QUICK_BUYOUT_T_QTY:format(info.qty, Num(info.cost) and Money(info.cost) or "-") end
+    if Num(info.target) then lines[#lines + 1] = L.QUICK_BUYOUT_T_TARGET:format(Money(info.target)) end
+    if Num(info.gain) then lines[#lines + 1] = L.QUICK_BUYOUT_T_GAIN:format(Money(info.gain)) end
+    if Num(info.perHour) then lines[#lines + 1] = L.QUICK_BUYOUT_T_SALES:format(Dec(info.perHour), Dec(info.perHour * 24)) end
+    if Num(info.hours) then lines[#lines + 1] = L.QUICK_BUYOUT_T_HOURS:format(Dec(info.hours)) end
+    lines[#lines + 1] = GREY .. (info.src == "manager" and L.QUICK_BUYOUT_T_MGR or L.QUICK_BUYOUT_T_LIVE) .. "|r"
+    return lines
 end
 
 ---------------------------------------------------------------------------
@@ -2398,7 +2457,10 @@ function F.SyncTabs()
     local quick = Q.On()
     local tab = F.key ~= nil and Q.Tab(F.key) or "limit"
     if F.directTab then F.directTab:SetShown(quick) end
-    if F.sectionTab and F.sectionTab.SetActive then F.sectionTab:SetActive(not quick or tab == "limit") end
+    local auf = quick and F.key ~= nil and Q.IsAufkauf(F.key) or false   -- ab 0.177
+    if F.aufkaufTab then F.aufkaufTab:SetShown(quick) end
+    if F.aufkaufTab and F.aufkaufTab.SetActive then F.aufkaufTab:SetActive(auf) end
+    if F.sectionTab and F.sectionTab.SetActive then F.sectionTab:SetActive(not quick or (tab == "limit" and not auf)) end
     if F.directTab and F.directTab.SetActive then F.directTab:SetActive(quick and tab == "direct") end
 end
 
@@ -2555,7 +2617,16 @@ function F.UpdateQuick(d, live)
         if tf then q.trigInput:SetAmount(tf) else ClearMoney(q.trigInput) end
     end
     q.trigValue:SetText(lim and F.TrigValueText(key) or "")
-    q.bandValue:SetText(lim and F.BandRowText(live, key) or "")
+    -- ab 0.177: im Aufkauf heisst die Zeile Aufkauf. Nach dem Sprung aus Chancen gilt erst die Chance des Managers,
+    -- mit den ersten Live-Stufen rechnet Broker das Limit neu.
+    local auf = lim and Q.IsAufkauf(key)
+    if auf and Q.pendingAufkauf == key then
+        local info = Q.BuyoutInfo(key, live and F.LiveRows() or nil)
+        if live then Q.pendingAufkauf = nil end
+        if info and Num(info.limit) and F.ManualLimit(key) ~= math.floor(info.limit) then F.SetLimit(info.limit) end
+    end
+    if q.bandLabel.SetText then q.bandLabel:SetText(auf and L.QUICK_BUYOUT_L or L.QUICK_BAND_L) end
+    q.bandValue:SetText(lim and (auf and F.BuyoutRowText(live, key) or F.BandRowText(live, key)) or "")
     q.baitNote:SetText(lim and F.BaitNoteText(key) or "")
     F.SyncMinQty(key)
     -- ab 0.167: Teilkauf

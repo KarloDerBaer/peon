@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.60.0
+
+Kurz: Spekulation gibt es nur noch für Einzelstücke. Massenware gehört zu Limitkauf und Aufkauf.
+Kurz: Der Mindestgewinn für den Aufkauf lässt sich jetzt im Manager einstellen. Ab Werk liegt er für Spekulation und Aufkauf bei 2 Gold.
+Kurz: Markttausch rechnet mit dem Haus der anderen Fraktion: Im neutralen Haus verkauft sich etwas nur knapp unter deren Preis.
+
+- 0.60.0 (01.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Geändert, Spekulation schnell nur Einzelstücke** (`spec.evalFast`, Prüfung `mass` „Nur Einzelstücke“): Bei Massenware lief unter Spekulation ein versteckter Aufkauf über mehrere Preisstufen.
+  - **Neu, Mindestgewinn Aufkauf im Manager** (`spec.DEFAULTS.b`, Regler in Chancen, `buyoutList`): ersetzt für den Manager den Wert aus Broker (`dealMinMarket`). Die übrigen Regeln des Aufkaufs kommen weiter aus Broker. Probe auch für den Aufkauf (`spec.passes`). Der Regler `v` ohne Wirkung entfällt.
+  - **Geändert, Vorgabe Mindestgewinn:** Spekulation schnell und Aufkauf 2 Gold (vorher 1 Gold). Steht noch die alte Vorgabe, gilt einmal die neue (`RULES_VER`).
+  - **Geändert, Markttausch** (`compare.computePair`, `direction`, `comparePairs`): Im neutralen Haus kauft nur, wer es dort günstiger bekommt als im eigenen Haus. Für die Richtung Fraktion kaufen, Neutral verkaufen gilt darum höchstens der übliche günstigste Preis im Haus der anderen Fraktion minus 1 Kupfer, auch in der Beständigkeit je Tag. Ohne Preise dieses Hauses gibt es keine Chancen dieser Richtung, die Ansicht Marktvergleich sagt es. Neutral kaufen, daheim verkaufen bleibt.
+  - Tests: `chancen.test.js`, `c6.test.js`, `marktvergleich.test.js`.
+
 ## 0.59.0
 
 Kurz: Behoben: Mit vielen Marktdaten konnte das Spiel die Werte des Managers nicht mehr laden (Meldung „constant table overflow“). Broker bekommt seine Werte jetzt wieder.

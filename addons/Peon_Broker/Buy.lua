@@ -125,7 +125,7 @@ function B.AddItem(key, info)
         e.icon = info.icon or e.icon
     end
     list.items[key] = e
-    mod:Print(L.BUY_ADDED:format(e.name or tostring(key), list.name))
+    ns.Say("lists", L.BUY_ADDED:format(e.name or tostring(key), list.name))
     if B.view then B.Refresh() end
     return true
 end
@@ -169,7 +169,7 @@ function B.AddMaterials(mats, n)
             added = added + 1
         end
     end
-    if added > 0 then mod:Print(L.CRAFT_LIST_ADDED:format(added, list.name, n)) else mod:Print(L.CRAFT_LIST_NOTHING) end
+    if added > 0 then ns.Say("lists", L.CRAFT_LIST_ADDED:format(added, list.name, n)) else mod:Print(L.CRAFT_LIST_NOTHING) end
     if B.view then B.Refresh() end
     return added, list
 end
@@ -1020,7 +1020,7 @@ function B.OnBought(ok)
     if ok then
         local qty = job.qty or 1
         local cost = job.total or job.price
-        mod:Print(L.BUY_DONE:format(qty, job.name, cost and Money(cost) or "?"))
+        ns.Say("buy", L.BUY_DONE:format(qty, job.name, cost and Money(cost) or "?"))
         B.live[job.key] = nil
         if B.selected and B.selected.key == job.key then B.Query(job.key, function() B.Refresh() end) end
     else

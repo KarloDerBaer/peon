@@ -22,8 +22,9 @@ const NEAR = 0.1;   // innerhalb 10 % der Grenze: knapp (gelb)
 
 // Startwerte (Abschnitt 4, KarloDerBaer 13.11.2026: wie im Konzept). Je Art hoechstens 5 Regler.
 const DEFAULTS = {
-  s: { gap: 0.30, nProof: 5, maxDays: 3, minGain: 10000, minDays: 7, share: 0.25 },   // ab 0.37.0: minDays fest, share als Regler
+  s: { gap: 0.30, nProof: 5, maxDays: 3, minGain: 20000, minDays: 7, share: 0.25 },   // ab 0.37.0: minDays fest, share als Regler, ab 0.60.0 Mindestgewinn 2 Gold
   l: { rise: 0.25, maxDays: 14 },
+  b: { minGain: 20000 },   // ab 0.60.0 (Obsidian KarloDerBaer 01.12.2026): Mindestgewinn des Aufkaufs im Manager, vorher aus Broker (dealMinMarket)
   f: { signals: { scarce: true, glut: true, level: true, fest: true, week: true }, minSure: 'low' },
 };
 const SLIDERS = {
@@ -38,16 +39,23 @@ const SLIDERS = {
     { key: 'rise', label: 'Erwarteter Anstieg nach Gebühr mindestens', unit: '%', min: 0.05, max: 1, step: 0.05 },
     { key: 'maxDays', label: 'Zeitraum der Prognose höchstens', unit: 'Tage', min: 1, max: 30, step: 1 },
   ],
+  b: [
+    { key: 'minGain', label: 'Mindestgewinn', unit: 'gold', min: 0, max: 10000000, step: 1000 },
+  ],
 };
+const RULES_VER = 2;   // ab 0.60.0: alte Vorgabe Mindestgewinn 1 Gold (Spekulation schnell) einmal auf die neue heben
 
 function rulesOf(saved) {
   const out = JSON.parse(JSON.stringify(DEFAULTS));
-  for (const k of ['s', 'l']) {
+  const old = saved && saved.ver !== RULES_VER;
+  for (const k of ['s', 'l', 'b']) {
     for (const sl of SLIDERS[k]) {
       const v = saved && saved[k] && saved[k][sl.key];
+      if (old && k === 's' && sl.key === 'minGain' && v === 10000) continue;   // alte Vorgabe: neue nehmen
       if (typeof v === 'number' && Number.isFinite(v)) out[k][sl.key] = Math.max(sl.min, Math.min(sl.max, v));
     }
   }
+  out.ver = RULES_VER;
   if (saved && saved.f) {
     for (const id of Object.keys(out.f.signals)) {
       const v = saved.f.signals && saved.f.signals[id];
@@ -215,12 +223,14 @@ function evalFast(c, key) {
   const gainCheapest = cheapest != null && t2 != null ? Math.floor((t2 * (1 - CUT) - cheapest) * offers[0].q) : null;
   const disc = ref != null && cheapest != null ? 1 - cheapest / ref : null;
   const total = offers.reduce((a, o) => a + o.q, 0);
-  const mass = c.isCommodity(key) && total >= c.broker.minQty;
+  // ab 0.60.0 (Obsidian KarloDerBaer 01.12.2026): Spekulation nur noch mit Einzelstuecken. Bei Massenware lief unter
+  // Spekulation sonst ein versteckter Aufkauf ueber mehrere Preisstufen.
+  const mass = c.isCommodity(key);
   const hold = c.hold(key, ref);
   const trend = trendOf(c, key);
   const checks = [
-    check('mass', 'Kein Fall für Aufkauf', total, c.broker.minQty, !mass,
-      mass ? `Massenware mit ${total.toLocaleString('de-DE')} Stück im Angebot, das prüft der Aufkauf` : 'Einzelstück oder wenig angeboten', { fixed: true }),
+    check('mass', 'Nur Einzelstücke', total, null, !mass,
+      mass ? `Massenware (${total.toLocaleString('de-DE')} Stück im Angebot), dafür sind Limitkauf und Aufkauf da` : 'Einzelstück', { fixed: true }),
     check('gap', 'So viel günstiger als verkauft', disc, R.gap, disc != null && disc >= R.gap && qty > 0,
       ref == null ? 'Noch kein belegter Verkaufspreis' : cheapest == null ? 'Gerade nicht im Angebot'
         : `Günstigstes Angebot ${gold(cheapest)}, ${disc >= 0 ? pctText(disc) + ' unter' : pctText(-disc) + ' über'} ${ov.target != null ? 'deinem Zielpreis' : capped ? 'dem oberen Rand des üblichen Bereichs' : 'dem belegten Verkaufspreis'} ${gold(ref)}${capped ? ` (belegt ${gold(proven)}, gedeckelt)` : ''} (nötig ${pctText(R.gap)})`,
@@ -260,7 +270,8 @@ function evalFast(c, key) {
 
 // Aufkauf-Kandidaten (4.4) fuer den ganzen Markt. Regeln aus Brokers Einstellungen (c.broker).
 function buyoutList(c) {
-  const B = c.broker;
+  // ab 0.60.0: Mindestgewinn aus den Reglern des Managers (c.rules.b), die uebrigen Regeln weiter aus Broker
+  const B = { ...c.broker, ...(c.rules && c.rules.b && Number.isFinite(c.rules.b.minGain) ? { minGain: c.rules.b.minGain } : {}) };
   const list = buyout(c.rows || [], { commodity: (k) => c.isCommodity(k), sales: c.stats, shifts: c.shifts, bands: c.bands, age: c.age, minGain: B.minGain, maxHours: B.hours,
     targetPct: B.targetPct, minQty: B.minQty, minLevels: B.minLevels, minSales: B.minSales });
   const out = [];
@@ -429,6 +440,7 @@ function passes(kind, d, R) {
     return d.disc != null && d.disc >= R.s.gap && d.n >= R.s.nProof && d.days != null && d.days <= R.s.maxDays && gain != null && gain >= R.s.minGain && !d.shift && !d.mass;
   }
   if (kind === 'l') return d.rise != null && d.rise >= R.l.rise && d.fcDays != null && d.fcDays <= R.l.maxDays && d.sure;
+  if (kind === 'b') return d.gain == null || !R.b || d.gain >= R.b.minGain;   // ab 0.60.0
   return true;
 }
 

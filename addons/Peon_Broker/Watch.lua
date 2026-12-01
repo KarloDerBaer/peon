@@ -36,7 +36,8 @@ Wt.SKIP = { u = true, t = true, lim = true, pct = true, up = true, hit = true, u
             qlimOn = true, qglide = true, qmethod = true,   -- ab 0.143: Kaufart im Einkaufen, nur im Spiel
             qref = true, qmargin = true, qmin = true,   -- ab 0.167: Richtpreis, Gewinnspanne, Min. Menge
             qtab = true, qtrig = true, qtrigPct = true, qtrigFix = true,   -- ab 0.168: Tab und Ausloeser, nur im Spiel
-            qbait = true, qbaitPct = true, qbaitFix = true }   -- ab 0.174: Lockpreis, nur im Spiel
+            qbait = true, qbaitPct = true, qbaitFix = true,   -- ab 0.174: Lockpreis, nur im Spiel
+            lon = true, don = true }   -- ab 0.177: Listen Limitkauf und Direktkauf, nur im Spiel
 -- ab 0.91 (Fehlerberichte 20 und 21): Warnton je Richtung, einstellbar fuer alle (watchSoundDown, watchSoundUp, dazu
 -- Chatnachricht watchChatDown, watchChatUp) und je Gegenstand (sDown, sUp: Ton oder "off", nil = wie eingestellt).
 -- Die Werte je Gegenstand bleiben im Spiel, der Manager kennt sie nicht.
@@ -88,6 +89,45 @@ end
 
 function Wt.Is(key) return key ~= nil and Wt.Store()[key] ~= nil end
 
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): eigene Liste fuer den Direktkauf. Ein Eintrag gehoert zu Limitkauf
+-- (lon, nil = ja, so bleiben alle bisherigen dort) und/oder zu Direktkauf (don = true). Der Stern im Einkaufen schaltet
+-- die Liste des offenen Tabs. Gehoert er zu keiner mehr, faellt er ganz weg (Wt.Remove, Abgleich mit dem Manager).
+Wt.LISTS = { "limit", "direct" }
+function Wt.ListOf(v) return v == "direct" and "direct" or "limit" end
+function Wt.In(key, list)
+    local w = key ~= nil and Wt.Store()[key]
+    if not w then return false end
+    if Wt.ListOf(list) == "direct" then return w.don == true end
+    return w.lon ~= false
+end
+
+-- In die Liste aufnehmen (neu: nur in diese Liste)
+function Wt.AddTo(key, list, info)
+    if key == nil then return false end
+    list = Wt.ListOf(list)
+    local fresh = not Wt.Is(key)
+    if fresh and not Wt.Add(key, info) then return false end
+    local w = Wt.Store()[key]
+    if list == "direct" then
+        w.don = true
+        if fresh then w.lon = false end
+    else
+        w.lon = nil
+    end
+    if ns.Side then ns.Side.Refresh() end
+    return true
+end
+
+-- Aus der Liste nehmen. Rueckgabe true, wenn der Eintrag ganz wegfiel
+function Wt.RemoveFrom(key, list)
+    local w = key ~= nil and Wt.Store()[key]
+    if not w then return false end
+    if Wt.ListOf(list) == "direct" then w.don = nil else w.lon = false end
+    if w.don ~= true and w.lon == false then Wt.Remove(key); return true end
+    if ns.Side then ns.Side.Refresh() end
+    return false
+end
+
 function Wt.Add(key, info)
     if key == nil then return false end
     local st = Wt.Store()
@@ -99,7 +139,7 @@ function Wt.Add(key, info)
     w.u = NextU(math.max(w.u or 0, Wt.Gone()[key] or 0))
     Wt.Gone()[key] = nil
     st[key] = w
-    mod:Print(L.WATCH_ADDED:format(w.name or tostring(key)))
+    ns.Say("watch", L.WATCH_ADDED:format(w.name or tostring(key)))
     Wt.Check({ key })
     if ns.Side then ns.Side.Refresh() end   -- ab 0.137 (U5)
     return true

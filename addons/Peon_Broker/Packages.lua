@@ -273,7 +273,7 @@ function K.OnCreated()
     local b = K.post
     if not (b and b.state == "posting" and Now() - b.t < 10) then return end
     K.post = nil
-    mod:Print(L.PK_POSTED:format(b.qty, ns.Data.ItemName(b.key) or tostring(b.key), Money(b.price)))
+    ns.Say("sell", L.PK_POSTED:format(b.qty, ns.Data.ItemName(b.key) or tostring(b.key), Money(b.price)))
     if K.Shown() then K.Refresh(true) end
 end
 

@@ -183,7 +183,14 @@ test('Paare, Regeln, Ausblenden und Ansicht im Broker Client', () => {
   assert.equal(pairs.length, 1);
   assert.equal(pairs[0].home.key, HOME);
   assert.equal(c.comparePairOf(NEUTRAL).home.key, HOME);
+  // ab 0.60.0: ohne Preise des gegnerischen Hauses kein Verkauf im neutralen Haus
+  assert.equal(pairs[0].enemy, null);
+  assert.equal(c.compareRunAll(), 0, 'ohne gegnerisches Haus keine Chance nach Neutral');
+  db.prepare('INSERT INTO markets(id, key) VALUES (4, ?)').run('Test PvE / Horde');
+  fill(db, 4, 7, { 100: 2400 });   // Horde zahlt daheim 24s, in Neutral also hoechstens 23s 99c
+  assert.equal(c.comparePairs()[0].enemy.id, 4);
   assert.equal(c.compareRunAll(), 1);
+  assert.equal(c.calcGet(1, 'compare').value.chances[0].sell, 2399, 'Verkaufspreis unter dem Preis der Horde gedeckelt');
   const v = c.compareView(HOME);
   assert.equal(v.chances[0].name, 'Testerz');
   assert.equal(v.chances[0].commodity, 1);

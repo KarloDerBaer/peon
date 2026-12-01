@@ -45,6 +45,14 @@ local function BuyoutOn() return ns.Quick ~= nil and ns.Quick.BuyoutOn ~= nil an
 -- ab 0.135 (U3): nur noch eine Liste. Bleibt fuer Aufrufer, die nach dem Unterreiter fragen.
 function P.Tab() return "all" end
 
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Unterreiter Limitkauf und Direktkauf (watchList), je eine eigene Liste
+function P.List() return mod.db.watchList == "direct" and "direct" or "limit" end
+function P.SelectList(key)
+    mod.db.watchList = key == "direct" and "direct" or "limit"
+    P.selected = nil
+    P.Refresh()
+end
+
 -- Reiter Beobachten zu sehen? (wie Focus.Shown)
 function P.Shown()
     local T = ns.AHTabs
@@ -178,9 +186,12 @@ function P.BandCell(_, r)
 end
 
 -- Zeilen der Liste: jeder beobachtete Gegenstand einmal (ab 0.135)
-function P.Rows()
-    local rows = {}
-    for key, w in pairs(ns.Watch.Store()) do rows[#rows + 1] = P.Row(key, w) end
+function P.Rows(list)
+    local rows, Wt = {}, ns.Watch
+    list = list or P.List()
+    for key, w in pairs(Wt.Store()) do
+        if list == "all" or Wt.In(key, list) then rows[#rows + 1] = P.Row(key, w) end
+    end
     return rows
 end
 
@@ -252,7 +263,7 @@ end
 -- ab 0.97: only = "buy" oder "sell" zaehlt nur diese Richtung
 function P.Count(only)
     local n = 0
-    for _, r in ipairs(P.Rows()) do if r.advice and (only == nil or r.advice == only) then n = n + 1 end end
+    for _, r in ipairs(P.Rows("all")) do if r.advice and (only == nil or r.advice == only) then n = n + 1 end end
     return n
 end
 
@@ -303,7 +314,7 @@ end
 -- Eintrag aus der Loeschspalte entfernen
 function P.DeleteRow(r)
     if not r then return end
-    ns.Watch.Remove(r.key)
+    ns.Watch.RemoveFrom(r.key, P.List())   -- ab 0.177 nur aus der offenen Liste
     if P.selected and P.selected.key == r.key then P.selected = nil end
     P.Refresh()
 end
@@ -327,7 +338,7 @@ function P.Build(c)
     P.live:SetJustifyH("RIGHT")
     P.live:SetPoint("RIGHT", P.probesLabel, "LEFT", -10, 0)
     local lp = UI.Panel(c, "list", true)
-    lp:SetPoint("TOPLEFT", 0, -34)
+    lp:SetPoint("TOPLEFT", 0, -58)   -- ab 0.177 Platz fuer die Unterreiter (vorher -34)
     lp:SetPoint("BOTTOMRIGHT", 0, 34)
     P.panel = lp
     P.days = ns.QuickStats.Days()
@@ -387,8 +398,16 @@ function P.Build(c)
     })
     function list:GetItems() return self.items end
     P.list = list
+    -- ab 0.177: Unterreiter Limitkauf und Direktkauf ueber der Liste
+    P.tabs = UI.TopTabs(c, { { "limit", L.QUICK_TAB_LIMIT }, { "direct", L.QUICK_TAB_DIRECT } }, function(key) mod:Call("Beobachten", P.SelectList, key) end)
+    local prev
+    for _, t in ipairs(P.tabs) do
+        if prev then t:SetPoint("LEFT", prev, "RIGHT", UI.TAB_GAP or 3, 0) else t:SetPoint("BOTTOMLEFT", lp, "TOPLEFT", 10, -2) end
+        prev = t
+    end
+    P.tabs:Select(P.List())
     P.removeButton = UI.Button(c, L.WATCH_REMOVE, 130, function()
-        if P.selected then ns.Watch.Remove(P.selected.key); P.selected = nil; P.Refresh() end
+        if P.selected then ns.Watch.RemoveFrom(P.selected.key, P.List()); P.selected = nil; P.Refresh() end
     end)
     P.removeButton:SetPoint("BOTTOMRIGHT", -2, 4)
     -- ab 0.83: Warnung (Chat und Ton) an oder aus
@@ -541,6 +560,7 @@ function P.Refresh()
     if P.live then P.live:SetText(P.LiveText()) end
     if P.Shown() then P.StartTick() end
     if P.alarmCheck then P.alarmCheck:SetChecked(mod.db.watchAlarm ~= false) end
+    if P.tabs and P.tabs.selected ~= P.List() then P.tabs:Select(P.List()) end   -- ab 0.177
     -- Spaltenkoepfe folgen dem eingestellten Zeitraum
     local days = ns.QuickStats.Days()
     if P.days ~= days then

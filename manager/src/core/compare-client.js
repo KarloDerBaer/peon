@@ -19,17 +19,23 @@ const proof = require('./proof');
 const { parseKey, marketLabel } = require('./markets');
 
 const methods = {
-  // Paare Heimat und Neutral desselben internen Namens: [{ home: { id, key }, neutral: { id, key } }]
+  // Paare Heimat und Neutral desselben internen Namens: [{ home: { id, key }, neutral: { id, key }, enemy }]
+  // ab 0.60.0: enemy = Haus der anderen Fraktion desselben Namens (fuer den Verkauf im neutralen Haus) oder null
   comparePairs() {
     const ms = this.db.prepare('SELECT id, key FROM markets').all();
-    const neutral = new Map();
-    for (const m of ms) { const k = parseKey(m.key); if (k.faction === 'Neutral') neutral.set(k.realm, m); }
+    const neutral = new Map(), faction = new Map();
+    for (const m of ms) {
+      const k = parseKey(m.key);
+      if (k.faction === 'Neutral') neutral.set(k.realm, m);
+      else if (k.faction) faction.set(`${k.realm}|${k.faction}`, m);
+    }
+    const OTHER = { Alliance: 'Horde', Horde: 'Alliance' };
     const out = [];
     for (const m of ms) {
       const k = parseKey(m.key);
       if (!k.faction || k.faction === 'Neutral') continue;
       const n = neutral.get(k.realm);
-      if (n) out.push({ home: m, neutral: n });
+      if (n) out.push({ home: m, neutral: n, enemy: faction.get(`${k.realm}|${OTHER[k.faction]}`) || null });
     }
     return out;
   },
@@ -99,7 +105,8 @@ const methods = {
     const vendor = new Map(this.db.prepare('SELECT key, vendor FROM items WHERE vendor > 0').all().map((x) => [x.key, x.vendor]));
     for (const p of this.comparePairs()) {
       try {
-        const res = compare.computePair(this.db, p.home.id, p.neutral.id, { rules: ru, now: this.now(), snaps: this.snaps, cutN: this.compareCut(), vendor });
+        const res = compare.computePair(this.db, p.home.id, p.neutral.id, { rules: ru, now: this.now(), snaps: this.snaps, cutN: this.compareCut(), vendor,
+          enemyId: p.enemy ? p.enemy.id : null });   // ab 0.60.0
         res.home = p.home.key;
         res.neutral = p.neutral.key;
         try { res.pkg = this.comparePackages(p, res, ru); this.pkgLogDay(p, res.pkg); } catch (e) { log(this.db, 'marktvergleich', false, `Pakete ${p.home.key}: ${e.message}`); }   // ab 0.53.0
@@ -176,7 +183,7 @@ const methods = {
     const v = c.value;
     const pkg = v.pkg ? { budget: v.pkg.budget, gold: v.pkg.gold, safe: v.pkg.safe, excluded: [...this.pkgExcluded()],
       n: v.pkg.n ? { ...v.pkg.n, offers: v.pkg.n.offers.map(decorate) } : null, h: v.pkg.h ? { ...v.pkg.h, offers: v.pkg.h.offers.map(decorate) } : null } : null;
-    return { ...base, t: v.t, stale: c.rsig !== JSON.stringify(base.rules), cutN: v.cutN, cutSure: v.cutSure, cutH: v.cutH, days: v.days,
+    return { ...base, t: v.t, stale: c.rsig !== JSON.stringify(base.rules), cutN: v.cutN, cutSure: v.cutSure, cutH: v.cutH, days: v.days, enemy: v.enemy,
       stand: v.stand, sum: v.sum, chances: v.chances.map(decorate), items: v.items.map(decorate), pkg };
   },
 

@@ -3680,7 +3680,7 @@ end)()
   local S, M = ns.Settings, ns.Measure
   S.Toggle("focus")
   local f = S.frames.focus
-  check(f and f:IsShown() and #f.controls == 31, "0.174: ohne Lockpreis-Prozent. 0.167: ohne Unter Markt, dazu Min. Menge, Luft im Diagramm und Ton bei Fehlschlag. 0.165: Marktstabilitaet mit zwei Grenzen statt drei. 0.143: Gleitend unter Markt und Durchschnitt dazu. 0.70: Fenster Einstellungen des Fokus mit 7 Reglern (ab 0.122 Gelegenheiten, ab 0.120 zwei Vorgaben fuer den Schnellkauf, Kaufzone und Preissprung, ab 0.91 Haken Wiedereinstellen, ab 0.104 drei fuer den Schnellkauf, ab 0.108 vier fuer die Marktbewegung, ab 0.109 Grenze fuer Lockangebote, ab 0.115 ohne Kaufprotokoll, ab 0.111 Ton fuer Lockangebote, ab 0.113 automatisch speichern, ab 0.114 Pause der Abfragen)")
+  check(f and f:IsShown() and #f.controls == 33, "0.177: zwei Haken Lockangebot stehen lassen. 0.174: ohne Lockpreis-Prozent. 0.167: ohne Unter Markt, dazu Min. Menge, Luft im Diagramm und Ton bei Fehlschlag. 0.165: Marktstabilitaet mit zwei Grenzen statt drei. 0.143: Gleitend unter Markt und Durchschnitt dazu. 0.70: Fenster Einstellungen des Fokus mit 7 Reglern (ab 0.122 Gelegenheiten, ab 0.120 zwei Vorgaben fuer den Schnellkauf, Kaufzone und Preissprung, ab 0.91 Haken Wiedereinstellen, ab 0.104 drei fuer den Schnellkauf, ab 0.108 vier fuer die Marktbewegung, ab 0.109 Grenze fuer Lockangebote, ab 0.115 ohne Kaufprotokoll, ab 0.111 Ton fuer Lockangebote, ab 0.113 automatisch speichern, ab 0.114 Pause der Abfragen)")
   local rate
   for _, c in ipairs(f.controls) do if c.row[2] == "focusRate" then rate = c end end
   check(rate and plain(rate.value.text) == "12 (alle 5 Sek.)", "0.70: Abfragen pro Minute mit Abstand: " .. tostring(rate and plain(rate.value.text)))
@@ -4825,6 +4825,43 @@ end)()
   check(Q.bait.state == "confirm" and plain(F.quick.post.text) == L.QUICK_CONFIRM, "0.104: Rueckfrage des Spiels: Knopf Bestaetigen")
   Q.Post()
   check(conf == Q.bait.price and Q.bait.state == "posting", "0.104: zweiter Klick bestaetigt")
+  -- ab 0.177.0: Lockangebot stehen lassen
+  do
+    local rows = { R(200, 1), R(200, 100), R(250, 40) }
+    check(Q.LeaveOne(rows, 200, 101) == 100, "0.177.0: 1 + 100 zu 2s: 100 gekauft, eins bleibt")
+    check(Q.LeaveOne(rows, 250, 141) == 140, "0.177.0: letzte Stufe leer: eins weniger")
+    check(Q.LeaveOne(rows, 250, 120) == 120, "0.177.0: letzte Stufe nicht leer: unveraendert")
+    check(Q.LeaveOne({ R(200, 1) }, 200, 1) == 0, "0.177.0: nur ein Stueck: nichts kaufen")
+    mod.db.quickLeaveOne, mod.db.quickLeaveOneN = nil, true
+    check(Q.LeaveOn() == false, "0.177.0: Vorgabe aus (normales AH)")
+    mod.db.quickLeaveOne = true
+    check(Q.LeaveOn() == true, "0.177.0: Haken fuer das normale AH")
+    mod.db.quickLeaveOne, mod.db.quickLeaveOneN = nil, nil
+  end
+  -- ab 0.177.0: ohne Antwort des Spiels haengt "Wird eingestellt" nicht mehr
+  do
+    local keepNow = now
+    F.Update()
+    check(plain(F.quick.state.text):find("eingestellt", 1, true), "0.177.0: Zustand wird eingestellt: " .. plain(F.quick.state.text))
+    now = now + ns.Quick.POST_WAIT + 1
+    local printed
+    local keepPrint = mod.Print
+    mod.Print = function(_, msg) printed = msg end
+    F.Update()
+    check(Q.bait == nil and not plain(F.quick.state.text):find("Wird eingestellt", 1, true), "0.177.0: nach der Wartezeit kein Haenger mehr: " .. plain(F.quick.state.text))
+    Q.bait = { key = 7971, price = 75, state = "cancelling", t = now }
+    now = now + ns.Quick.POST_WAIT + 1
+    check(Q.BaitFor(7971).state == "up", "0.177.0: Zurueckziehen ohne Antwort: steht wieder")
+    Q.bait = { key = 7971, price = 75, state = "posting", t = now }
+    local b = Q.bait
+    Q.WaitPost(b)
+    now = now + ns.Quick.POST_WAIT + 1
+    printed = nil
+    timers[#timers]()
+    check(Q.bait == nil and printed == L.QUICK_POST_NOANSWER, "0.177.0: Zeitgeber gibt den Knopf frei und meldet es")
+    mod.Print = keepPrint
+    now = keepNow
+  end
   -- kein Gegenstand in der Tasche
   Q.bait = nil
   C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerItemID = function() return nil end }
@@ -5666,7 +5703,7 @@ end)()
   GetTime = function() return tnow end
   ns.Scan.ahOpen = true
   if not keepAH then C_AuctionHouse = {} end
-  check(mod.db.qcCount == 10 and mod.db.qcMinPrice == 100 and mod.db.qcProbes == 5 and mod.db.chancesShowQ == true, "0.119: Vorgaben 10 Vorschlaege, 1 Silber, 5 Abfragen")
+  check(mod.db.qcCount == 10 and mod.db.qcMinPrice == 300 and mod.db.qcProbes == 5 and mod.db.chancesShowQ == true, "0.119/0.177: Vorgaben 10 Vorschlaege, 3 Silber, 5 Abfragen")
   mod.db.qcCount, mod.db.qcProbes = 2, 3
   -- eigener Markt fuer den Test
   local keepItems = market.items
@@ -5692,6 +5729,18 @@ end)()
     "0.119: nicht mehr vorschlagen, der naechste rueckt nach: " .. keys())
   QC.Unhide()
   check(keys() == "7991,7993" and mod.acc.quickHide == nil, "0.119: zurueckholen")
+  -- ab 0.177: gemessene nach moeglichem Gewinn je Stunde vor, ein Drittel bleibt fuer ungemessene nach Menge
+  do
+    local keepCount, keepRes, keepQS = mod.db.qcCount, QC.res, ns.QuickStats.Get
+    mod.db.qcCount = 4
+    ns.QuickStats.Get = function(key) if key == 7995 then return { sure = true, perHour = 6, baitsPerHour = 0 } end end
+    check(QC.Score(7995, 300) == 90 and QC.Score(7991, 500) == nil, "0.177.0: 6 Einbrueche je Std. mal 5 % von 3s = 90 Kupfer, ungemessen nil")
+    QC.Candidates(true)
+    check(keys() == "7995,7991,7993", "0.177.0: Restgut mit Einbruechen zuerst, dann nach Menge: " .. keys())
+    ns.QuickStats.Get = keepQS
+    mod.db.qcCount = keepCount
+    QC.Candidates(true)
+  end
   -- Pruefung: ein Gegenstand nach dem anderen, je Gegenstand qcProbes Abfragen
   mod.db.chancesTab = "quick"
   C.Shown = function() return true end
@@ -7420,8 +7469,9 @@ end)()
   local Sd, keepGo, keepShown2, keepKey2 = ns.Side, ns.Go.Focus, F.Shown, F.key
   local keepRows = Sd.WatchRows
   Sd.WatchRows = function() return { { key = 11, name = "A" }, { key = 12, name = "B" }, { key = 13, name = "C" } } end
-  local keepIs = Wt.Is
+  local keepIs, keepIn = Wt.Is, Wt.In
   Wt.Is = function(k) return k == 11 or k == 12 or k == 13 end
+  Wt.In = function(k) return Wt.Is(k) end   -- ab 0.177 je Liste
   local went
   ns.Go.Focus = function(item) went = item.key; F.key = item.key end
   F.Shown = function() return true end
@@ -7436,7 +7486,7 @@ end)()
   F.key = 99
   PeonBroker_WatchStep(1)
   check(went == nil, "0.167: nicht beobachteter Gegenstand im Einkaufen: Taste tut nichts")
-  Sd.WatchRows, Wt.Is, ns.Go.Focus, F.Shown, F.key = keepRows, keepIs, keepGo, keepShown2, keepKey2
+  Sd.WatchRows, Wt.Is, Wt.In, ns.Go.Focus, F.Shown, F.key = keepRows, keepIs, keepIn, keepGo, keepShown2, keepKey2
   -- Smart-Teilkauf
   local rowsS = { { price = 300, qty = 20, own = 0 }, { price = 480, qty = 100, own = 0 } }
   -- 20 zu 3s, dahinter 4s 80c. Angefragt 20, das Spiel nennt im Schnitt 4s 3c: andere haben 12 der billigen gekauft
@@ -7969,6 +8019,15 @@ end)()
   F.Update()
   check(plain(F.quick.maxValue.text):find("(5 x", 1, true) and F.Plan().best.qty == 5,
     "0.176: ausgeloest: Gesamtpreis wie bisher: " .. plain(F.quick.maxValue.text) .. " / " .. plain(F.buyButton.text))
+  -- ab 0.177: Lockangebot stehen lassen im Kaufplan
+  mod.db.quickLeaveOne = true
+  F.Update()
+  check(F.Plan().best.qty == 4 and plain(F.quick.maxValue.text):find("Lockangebot stehen", 1, true),
+    "0.177.0: letzte Stufe 5 Stueck, gekauft 4: " .. plain(F.quick.maxValue.text))
+  ns.Buy.live[K] = { rows = { { price = 100, qty = 3, own = 0 }, { price = 110, qty = 1, own = 0 }, { price = 150, qty = 10, own = 0 }, commodity = true }, t = clock + 2.5, commodity = true }
+  F.Update()
+  check(F.Plan().best.qty == 3, "0.177.0: Stufe mit 1 Stueck bleibt ganz stehen")
+  mod.db.quickLeaveOne = nil
   Q.SetQty(4)
   ns.Buy.live[K] = { rows = { { price = 150, qty = 10, own = 0 }, commodity = true }, t = clock + 3, commodity = true }
   Q.armed[K] = nil
@@ -7979,6 +8038,88 @@ end)()
   F.manualLimit = nil
   mod.acc.commodity[K] = nil
   ns.Scan.ahOpen, GetMoney = keepOpen, keepMoney
+end)()
+
+-- 0.177: Tab Aufkauf im Einkaufen
+;(function()
+  local F, Q, B = ns.Focus, ns.Quick, ns.Buyout
+  local keepOpen, keepFind = ns.Scan.ahOpen, B.Find
+  ns.Scan.ahOpen = true
+  local K = 7865
+  mod.acc.commodity[K] = true
+  market.items[K] = { m = 100, md = 150, q = 500, n = 6, t = clock, nm = "Aufkaufstein", ql = 1 }
+  Q.SetMode("quick")
+  F.Set(K)
+  ns.Buy.live[K] = { rows = { { price = 100, qty = 50, own = 0 }, { price = 110, qty = 40, own = 0 }, { price = 160, qty = 99, own = 0 }, commodity = true }, t = clock, commodity = true }
+  B.Find = function() return { limit = 110, target = 159, qty = 90, cost = 9400, gain = 4200, hours = 3 } end
+  Q.SetTab("buyout")
+  check(Q.IsAufkauf(K) and Q.Tab(K) == "limit" and F.ManualLimit(K) == 110 and Q.Trig(K) == "off", "0.177.0: Aufkauf setzt Limit fest auf Kaufen bis, ohne Ausloeser")
+  F.Update()
+  local t = plain(F.quick.bandValue.text)
+  check(t:find("Ziel", 1, true) and t:find("Gewinn", 1, true) and F.aufkaufTab and F.aufkaufTab.shown ~= false, "0.177.0: Zeile Aufkauf mit Ziel und Gewinn: " .. t)
+  check(F.Plan().best.qty == 90, "0.177.0: kauft alles bis zum Limit")
+  Q.SetTab("limit")
+  check(not Q.IsAufkauf(K), "0.177.0: Limitkauf verlaesst den Aufkauf")
+  B.Find = function() return nil, "gain" end
+  Q.SetTab("buyout")
+  F.Update()
+  check(plain(F.quick.bandValue.text) == "gerade kein Aufkauf, der sich lohnt", "0.177.0: ohne lohnenden Aufkauf: " .. plain(F.quick.bandValue.text))
+  Q.SetTab("direct")
+  B.Find, ns.Scan.ahOpen = keepFind, keepOpen
+  mod.acc.commodity[K] = nil
+end)()
+
+-- 0.177: Chatmeldungen je Gruppe, guenstige Zeit unter Mehr, Gegenstand
+;(function()
+  local keepPrint = mod.Print
+  local said
+  mod.Print = function(_, msg) said = msg end
+  ns.Say("buy", "x")
+  check(said == "x", "0.177.0: Kaeufe ab Werk im Chat")
+  said = nil
+  mod.db.chatBuy = false
+  ns.Say("buy", "x")
+  check(said == nil, "0.177.0: Gruppe Kaeufe abgeschaltet")
+  mod.db.chatBuy = true
+  check(ns.SayOn("window") == (mod.db.chancesNotify ~= false), "0.177.0: Guenstige Zeit haengt an chancesNotify")
+  local acc = {}
+  mod.opts.migrate(mod, acc)
+  check(acc.chancesNotify == false and acc.chancesNotify177, "0.177.0: Meldung guenstige Zeit einmal aus")
+  acc.chancesNotify = true
+  mod.opts.migrate(mod, acc)
+  check(acc.chancesNotify == true, "0.177.0: danach bleibt die eigene Wahl")
+  mod.Print = keepPrint
+  -- getrennte Listen Beobachten fuer Limitkauf und Direktkauf
+  local Wt = ns.Watch
+  local st = Wt.Store()
+  st[5501] = { name = "Altstoff" }   -- bisheriger Eintrag: Limitkauf
+  check(Wt.In(5501, "limit") and not Wt.In(5501, "direct"), "0.177.0: bisherige Eintraege stehen unter Limitkauf")
+  Wt.AddTo(5502, "direct", { name = "Direktstoff" })
+  check(Wt.In(5502, "direct") and not Wt.In(5502, "limit"), "0.177.0: neu im Direktkauf nur dort")
+  Wt.AddTo(5502, "limit")
+  check(Wt.In(5502, "direct") and Wt.In(5502, "limit"), "0.177.0: in beiden Listen")
+  check(Wt.RemoveFrom(5502, "direct") == false and Wt.Is(5502) and not Wt.In(5502, "direct"), "0.177.0: aus einer Liste genommen, bleibt in der anderen")
+  check(Wt.RemoveFrom(5502, "limit") == true and not Wt.Is(5502), "0.177.0: aus der letzten Liste: ganz weg")
+  Wt.AddTo(5502, "direct", { name = "Direktstoff" })
+  local keepList = mod.db.watchList
+  mod.db.watchList = "direct"
+  local names = {}
+  for _, r in ipairs(ns.WatchPage.Rows()) do names[r.key] = true end
+  check(names[5502] and not names[5501], "0.177.0: Unterreiter Direktkauf zeigt nur seine Liste")
+  mod.db.watchList, mod.db.sideWatchList = "limit", "direct"
+  names = {}
+  for _, r in ipairs(ns.WatchPage.Rows()) do names[r.key] = true end
+  local side = {}
+  for _, r in ipairs(ns.Side.WatchRows()) do side[r.key] = true end
+  check(names[5501] and not names[5502] and side[5502] and not side[5501], "0.177.0: Limitkauf im Reiter, Direktkauf in der Seitenleiste")
+  mod.db.watchList, mod.db.sideWatchList = keepList, nil
+  Wt.Remove(5501); Wt.Remove(5502)
+  local keepGet = ns.Spec.Get
+  ns.Spec.Get = function(key) if key == 4321 then return { mk = "m", limit = 250, buyWin = { mask = 127, slot = -1 }, sellWin = { mask = 1, slot = 6 } } end end
+  local t = plain(ns.Item.CheapTimeText(4321) or "")
+  check(t:find("bis", 1, true) and t:find("(jetzt)", 1, true), "0.177.0: guenstige Zeit im Gegenstand: " .. t)
+  check(ns.Item.CheapTimeText(1111) == nil, "0.177.0: ohne Muster keine Zeile")
+  ns.Spec.Get = keepGet
 end)()
 
 print("ALLE TESTS OK")

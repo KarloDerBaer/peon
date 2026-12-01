@@ -3,6 +3,17 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 01.12.2026: Obsidian-Canvas Broker (Broker 0.177.0, Manager 0.60.0)
+
+- **Lockangebot stehen lassen = letzte Preisstufe minus 1** (KarloDerBaer, Beispiel 1 + 100 Stück zu 2s, gekauft 100): Massenware verkauft von unten, also kann nur das teuerste gekaufte Stück liegen bleiben. Nur im Limitkauf (Claude), im Direktkauf will man die Ware.
+- **Limitkauf-Vorschläge nach möglichem Gewinn je Stunde** (KarloDerBaer: Einbrüche, Zufluss, Gewinn je Stunde, Mindestpreis 3 Silber): Ein Zehntel der neuen Angebote zählt wie ein Einbruch, ein Drittel der Plätze bleibt für ungemessene nach Menge, sonst würden neue nie gemessen (Claude).
+- **Spekulation nur Einzelstücke** (KarloDerBaer): Massenware gehört zu Limitkauf und Aufkauf.
+- **Mindestgewinn für Spekulation und Aufkauf im Manager, Vorgabe höher** (KarloDerBaer): 2 Gold für beide (Wert Claude). Die übrigen Regeln des Aufkaufs bleiben in Broker.
+- **Markttausch mit dem Haus der anderen Fraktion** (KarloDerBaer): Neutral kauft nur, wer es dort günstiger bekommt. Ohne deren Preise keine Chance mit Verkauf im neutralen Haus. Neutral kaufen und daheim verkaufen hängt nicht davon ab und bleibt (Claude).
+- **Chatmeldungen je Gruppe** (KarloDerBaer), Fehler und Rückfragen des Spiels immer (Claude). Günstige Zeit ab Werk aus und unter Mehr, Gegenstand (KarloDerBaer).
+- **Beobachten getrennt** (KarloDerBaer): Unterreiter im Reiter Beobachten, Auswahlliste in der Seitenleiste. Ein Gegenstand darf in beiden Listen stehen, bisherige Einträge gelten als Limitkauf (Claude).
+- **Aufkauf als dritter Tab** (KarloDerBaer): als Limitkauf mit festem Limit aus dem besten Aufkauf der aktuellen Angebote, ohne Auslöser (Claude). So gelten Kaufknopf, Goldreserve und Teilkauf unverändert.
+
 ## 28.11.2026: Live-Abfragen je Gegenstand und Stunde (Bridge 0.15.0, Manager 0.57.0)
 
 - **Nur Stand und günstigster Preis der Stunde** (KarloDerBaer, Vorschlag Claude): Broker merkt sich ohnehin nur den letzten Live-Wert. Im Manager zählen Live-Abfragen seit 0.40.0 nicht für Verlauf und Absatz, gebraucht werden der letzte Stand und im Diagramm ein Wert je Stunde. Alles andere war Ballast (35.000 Abfragen in einer Woche).

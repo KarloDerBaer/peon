@@ -58,7 +58,7 @@ function S.Start()
     local state = { phase = "wait", market = ns.MarketKey(), t0 = GetTime(), started = time() }
     S.state = state
     if ns.Radar and ns.Radar.OnFullScan then mod:Call("Radar", ns.Radar.OnFullScan) end   -- ab 0.19: Radar-Scan beenden
-    mod:Print(L.SCAN_STARTED)
+    ns.Say("scan", L.SCAN_STARTED)
     mod:Dbg("Scan angefordert, Markt " .. state.market)
     S.UpdateButton()
     if C_Timer and C_Timer.After then
@@ -297,7 +297,7 @@ local function SumChunk(st)
         if st.notify then
             ns.Notify("scan_end", { market = st.market, t = st.readAt, listings = st.listings, skipped = st.skipped, items = #keys })
         end
-        mod:Print(L.SCAN_DONE:format(st.listings, #keys, secs, st.market))
+        ns.Say("scan", L.SCAN_DONE:format(st.listings, #keys, secs, st.market))
         mod:Dbg(("Scan fertig: %d Angebote, %d ohne Sofortkauf, %d Gegenstaende, %d nicht mehr da, %d alte entfernt, %d neue mit Varianten")
             :format(st.listings, st.skipped, #keys, gone, dropped, st.newVariants or 0))
         mod:Fire("SCAN_DONE", st.market)

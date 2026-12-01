@@ -121,7 +121,8 @@ test('Chancen (ab 0.35.0): Marktuebersicht, Warum nicht, keine Haendler (ab 0.38
   assert.equal(c.live, undefined, 'kein Reiter Nur live erreichbar');
   const why = svc.broker.chanceItem(M, '2589');
   const s = why.checks.find((x) => x.kind === 's');
-  assert.ok(s && !s.ok && s.say.startsWith('Kein Vorschlag, weil:') && s.say.includes('belegter Verkaufspreis'), 'Warum nicht: noch kein belegter Verkaufspreis');
+  // ab 0.60.0 Spekulation nur mit Einzelstuecken: Leinenstoff ist Massenware, das steht als Grund vorn
+  assert.ok(s && !s.ok && s.say.startsWith('Kein Vorschlag, weil:') && s.say.includes('Massenware'), 'Warum nicht: Massenware, ' + (s && s.say));
   assert.ok(!svc.broker.chanceItem(M, '4306').checks.some((x) => x.kind === 'v'), 'keine Pruefliste Haendler');
   const mk = svc.broker.marketOverview(M);
   assert.ok(mk.down.length === 1 && mk.down[0].key === '4306', 'Fallend in der Marktuebersicht');

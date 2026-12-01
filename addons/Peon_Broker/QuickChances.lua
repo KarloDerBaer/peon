@@ -131,15 +131,59 @@ function QC.Candidates(force)
         if a.qty ~= b.qty then return a.qty > b.qty end
         return a.key < b.key
     end)
+    -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Bisher nur nach Menge, Gegenstaende mit guten Einbruechen, aber
+    -- weniger Menge (z. B. Unverwuestliches Leder) fehlten. Jetzt zuerst nach moeglichem Gewinn je Stunde (QC.Score aus
+    -- Einbruechen, Lockangeboten und Zufluss, nur gemessene). Ein Drittel der Plaetze (mindestens QC.EXPLORE) bleibt fuer
+    -- ungemessene nach Menge, damit neue Gegenstaende ueberhaupt gemessen werden.
     local hide = QC.HideStore(false) or {}
-    local list = {}
+    local pool, scored = {}, {}
     for _, c in ipairs(all) do
-        if #list >= count then break end
-        if not hide[c.key] and D.IsCommodity(c.key) then list[#list + 1] = c end
+        if not hide[c.key] and D.IsCommodity(c.key) then
+            pool[#pool + 1] = c
+            c.score = QC.Score(c.key, c.min)
+            if c.score then scored[#scored + 1] = c end
+        end
+    end
+    table.sort(scored, function(a, b)
+        if a.score ~= b.score then return a.score > b.score end
+        return a.key < b.key
+    end)
+    local list, taken = {}, {}
+    local explore = math.min(count, math.max(QC.EXPLORE, math.floor(count / 3)))
+    for _, c in ipairs(scored) do
+        if #list >= count - explore then break end
+        list[#list + 1], taken[c.key] = c, true
+    end
+    for pass = 1, 2 do   -- erst ungemessene nach Menge, dann alles uebrige nach Menge
+        for _, c in ipairs(pool) do
+            if #list >= count then break end
+            if not taken[c.key] and (pass == 2 or not c.score) then list[#list + 1], taken[c.key] = c, true end
+        end
     end
     QC.cands, QC.candStamp = list, stamp
     QC.candAt, QC.candMgr = D.DataAt(market), market.mgrAt ~= nil and market.mgrAt == D.DataAt(market) and (market.lastScan or 0) < market.mgrAt
     return list
+end
+
+-- ab 0.177: moeglicher Gewinn je Stunde in Kupfer, nil = noch nicht gemessen. Jeder Einbruch und jedes fremde
+-- Lockangebot bringt etwa die Einbruchsgrenze (quickDipPct, Vorgabe 5 %) des Preises, jedes zehnte neue Angebot zaehlt
+-- wie ein Einbruch (hoher Zufluss macht Lockangebote wahrscheinlich, KarloDerBaer). Einbrueche aus QuickStats ueber
+-- quickStatDays, wenn sicher gemessen, sonst aus den letzten Pruefungen.
+QC.EXPLORE = 3
+QC.FLOW_SHARE = 0.1
+function QC.Score(key, price)
+    if not (Num(price) and price > 0) then return nil end
+    local per, flow
+    local st = ns.QuickStats and ns.QuickStats.Get(key)
+    if st and st.sure then per = (st.perHour or 0) + (st.baitsPerHour or 0) end
+    local v = QC.Result(key)
+    if v then
+        if not per then per = ((v.dipsPerMin or 0) + (v.baitsPerMin or 0)) * 60 end
+        flow = (v.newPerMin or 0) * 60
+    end
+    if not per and not flow then return nil end
+    local events = (per or 0) + (flow or 0) * QC.FLOW_SHARE
+    return math.floor(price * (tonumber(mod.db.quickDipPct) or 5) / 100 * events + 0.5)
 end
 
 function QC.IsCandidate(key)

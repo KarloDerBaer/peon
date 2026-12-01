@@ -147,7 +147,7 @@ function Q.Tab(key)
     if v == "limit" or v == "direct" then return v end
     v = SavedField(key, "qtab")
     if v == "limit" or v == "direct" then return v end
-    if ns.Watch and ns.Watch.Is(key) then return "limit" end
+    if ns.Watch and ns.Watch.In(key, "limit") then return "limit" end   -- ab 0.177 nur aus der Liste Limitkauf
     return "direct"
 end
 
@@ -286,9 +286,62 @@ function Q.SetMethod(m)
 end
 
 -- ab 0.168: Tab waehlen. Eine angeklickte Stufe (Q.pick) gilt nur im Direktkauf und faellt beim Wechsel weg.
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): dritter Tab Aufkauf. Er ist ein Limitkauf mit festem Limit ohne
+-- Ausloeser und Max. Menge Alle (Q.tab bleibt "limit"), dazu Q.aufkauf[key] = true. Das Limit kommt aus dem besten
+-- Aufkauf der Live-Stufen (Buyout.Find: Kaufen bis, Ziel, Gewinn, Verkaufsdauer), ersatzweise aus der Chance des
+-- Managers. Die Zeile Band zeigt dann Ziel, moeglichen Gewinn und Absatz (Q.BuyoutInfo, Focus.BuyoutRowText).
+Q.aufkauf = {}
+function Q.IsAufkauf(key) return key ~= nil and Q.aufkauf[key] == true and Q.Tab(key) == "limit" end
+
+-- Rueckgabe { limit, target, qty, cost, gain, hours, perHour, src = "live" | "manager" } oder nil, Grund
+function Q.BuyoutInfo(key, rows)
+    if key == nil then return nil end
+    local B = ns.Buyout
+    local okc, ctx = pcall(B.Context, nil, key)
+    if not okc then ctx = nil end
+    local per = type(ctx) == "table" and ctx.perHour or nil
+    local why
+    if type(rows) == "table" and #rows > 0 then
+        local ok, c, w = pcall(B.Find, nil, rows, key, ns.Radar.Budget(), true, ctx)
+        if ok and type(c) == "table" and Num(c.limit or c.buyLimit) then
+            return { limit = c.limit or c.buyLimit, target = c.target, qty = c.qty, cost = c.cost, gain = c.gain, hours = c.hours,
+                     perHour = per, src = "live" }
+        end
+        if ok then why = w end
+    end
+    local x = ns.Spec and ns.Spec.Get(key)
+    if x and x.mk == "b" and Num(x.limit) then
+        return { limit = x.limit, target = x.target, qty = x.qty, gain = x.gain, perHour = per, src = "manager" }
+    end
+    return nil, why
+end
+
+-- Werte des Aufkaufs uebernehmen: Limit fest, Ausloeser aus, Menge Alle
+function Q.ApplyAufkauf(key, info)
+    if key == nil then return end
+    Q.tab[key], Q.glide[key], Q.trig[key] = "limit", false, "off"
+    Q.aufkauf[key] = true
+    Q.armed[key] = nil
+    local F = ns.Focus
+    if F.key == key then
+        if info and Num(info.limit) and F.SetLimit then F.SetLimit(info.limit) end
+        Q.SetQty(nil)
+    end
+end
+
 function Q.SetTab(t)
     local key = ns.Focus.key
-    if key == nil or (t ~= "limit" and t ~= "direct") then return end
+    if key == nil then return end
+    if t == "buyout" then   -- ab 0.177
+        Q.openTab[key] = nil
+        Q.ApplyAufkauf(key, (Q.BuyoutInfo(key, ns.Focus.LiveRows())))
+        Q.pick[key], Q.dgot[key] = nil, nil
+        ns.Focus.qtyMax = nil
+        Changed()
+        return
+    end
+    if t ~= "limit" and t ~= "direct" then return end
+    Q.aufkauf[key] = nil
     Q.tab[key] = t
     Q.openTab[key] = nil
     if t == "limit" then Q.EnsureDefaults(key) end   -- ab 0.170
@@ -659,12 +712,20 @@ function Q.Plan()
             cap = gq
         end
     end
+    -- ab 0.177: Lockangebot stehen lassen (nur Limitkauf). Leert der Kauf seine letzte Preisstufe, ein Stueck weniger.
+    local leave
+    if kind ~= "normal" and Q.LeaveOn() then
+        local n = math.min(cap or avail, avail)
+        local m = Q.LeaveOne(d.rows, limit, n)
+        if m < n then cap, leave = m, true end
+    end
     local c = F.CapPlan(d, cap == nil and false or cap)
     if c and not c.gone then
         c.goldCap = Num(budget) and budget or nil   -- Kauf bricht ab, wenn er die Goldreserve angreifen wuerde
         c.want, c.reserveShort = want, short or nil
         if portion then c.portion, c.portionWhy, c.portionAll = portion, portionWhy, full end   -- ab 0.167
         c.buyKind = kind   -- ab 0.143
+        c.leftOne = leave   -- ab 0.177
         -- ab 0.112: Kauf gilt, solange der Durchschnitt passt (ab 0.143 nur mit Limit oder Gleitend)
         if kind ~= "normal" and Q.AvgOn(F.key) then c.avgLimit = limit end
     end
@@ -701,6 +762,35 @@ function Q.Plan()
         end
     end
     return c
+end
+
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Haken "Lockangebot stehen lassen" in den Einstellungen des Einkaufens,
+-- je fuer das normale und das neutrale Auktionshaus, Vorgabe aus.
+function Q.LeaveOn()
+    if ns.AtNeutralAH and ns.AtNeutralAH() then return mod.db.quickLeaveOneN == true end
+    return mod.db.quickLeaveOne == true
+end
+
+-- Wie viele Stueck kaufen, wenn n von unten bis limit gekauft wuerden und die letzte Preisstufe nicht leer werden
+-- soll. Das Spiel verkauft Massenware von unten, also bleibt genau das eine Stueck als guenstigstes stehen.
+-- Beispiel (KarloDerBaer): 1 Stueck zu 2s, dann 100 Stueck zu 2s eingestellt: ohne Haken 101, mit Haken 100.
+function Q.LeaveOne(rows, limit, n)
+    if not (Num(n) and n > 0) then return n or 0 end
+    local levels, got = {}, 0
+    for _, l in ipairs(ns.Data.Available(rows or {})) do
+        if Num(limit) and l.price > limit then break end
+        local last = levels[#levels]
+        if last and last.price == l.price then last.qty = last.qty + l.qty
+        else levels[#levels + 1] = { price = l.price, qty = l.qty } end
+    end
+    for _, l in ipairs(levels) do
+        if got + l.qty >= n then
+            if got + l.qty == n then return n - 1 end   -- diese Stufe wuerde leer
+            return n
+        end
+        got = got + l.qty
+    end
+    return n
 end
 
 -- ab 0.109: Haken "Lockangebot ignorieren" je Gegenstand (in dieser Sitzung, sonst aus Beobachten gespeichert)
@@ -817,6 +907,16 @@ Q.openTab = {}
 
 function Q.OpenIn(key, tab)
     if key == nil then return end
+    -- ab 0.177: aus einer Aufkauf-Chance im Tab Aufkauf. Erst gilt die Chance des Managers, mit den ersten Live-Stufen
+    -- rechnet das Einkaufen das Limit neu (Q.pendingAufkauf, Focus).
+    if tab == "buyout" then
+        Q.openTab[key] = nil
+        Q.ApplyAufkauf(key, nil)
+        Q.pendingAufkauf = key
+        Q.pick[key] = nil
+        return
+    end
+    Q.aufkauf[key] = nil
     if tab == "limit" or tab == "direct" then
         Q.openTab[key] = tab
         Q.tab[key] = nil
@@ -1384,9 +1484,40 @@ end
 
 -- Lockangebot fuer key: steht es (eigene Menge zum Lockpreis im Live-Stand)?
 function Q.BaitFor(key)
+    Q.Settle()
     local b = Q.bait
     if b and b.key == key then return b end
     return nil
+end
+
+-- ab 0.177.0 (Meldung KarloDerBaer 30.11.2026): Antwortet das Spiel nicht auf das Einstellen oder Zurueckziehen, hing
+-- der Zustand bei "Wird eingestellt ..." und der Knopf blieb bis zum /reload gesperrt (auch nach Schliessen und Oeffnen).
+-- Nach Q.POST_WAIT gilt das Einstellen als nicht angekommen, das Zurueckziehen als nicht passiert.
+function Q.Settle()
+    local b = Q.bait
+    if not b or Now() - (b.t or 0) < Q.POST_WAIT then return false end
+    if b.state == "posting" then
+        Q.bait = nil
+        Q.Trace("bait post timeout")
+        return true
+    elseif b.state == "cancelling" then
+        b.state = "up"
+        return true
+    end
+    return false
+end
+
+-- Nach Q.POST_WAIT einmal nachsehen und den Knopf wieder freigeben
+function Q.WaitPost(b)
+    if not (C_Timer and C_Timer.After and b) then return end
+    local t = b.t
+    C_Timer.After(Q.POST_WAIT + 0.1, function()
+        if Q.bait ~= b or b.t ~= t then return end
+        if Q.Settle() then
+            if b.state ~= "up" then mod:Print(L.QUICK_POST_NOANSWER) end
+            if ns.Focus.Shown() then ns.Focus.Update() end
+        end
+    end)
 end
 
 -- Zustand nach einer neuen Antwort: eigenes Angebot zum Lockpreis nicht mehr da -> weg (gekauft oder abgelaufen)
@@ -1411,7 +1542,7 @@ function Q.Post()
     local b = Q.bait
     if b and b.key == key and b.state == "confirm" then
         local ok = ah.ConfirmPostCommodity and pcall(ah.ConfirmPostCommodity, b.loc, Q.DURATION, b.qty or 1, b.price)
-        if not ok then Q.bait = nil; mod:Print(L.QUICK_POST_FAILED) else b.state, b.t = "posting", Now() end
+        if not ok then Q.bait = nil; mod:Print(L.QUICK_POST_FAILED) else b.state, b.t = "posting", Now(); Q.WaitPost(b) end
         F.Update()
         return
     end
@@ -1440,7 +1571,7 @@ function Q.Post()
     end
     Q.bait = { key = key, price = price, qty = qty, t = Now(), wall = time(), loc = loc, deposit = dep, state = needs == true and "confirm" or "posting" }
     ns.Radar.lastSend = Now()   -- Einstellen zaehlt wie eine Abfrage (Bremse des Spiels)
-    if needs == true then mod:Print(L.QUICK_CONFIRM_ASK) end
+    if needs == true then mod:Print(L.QUICK_CONFIRM_ASK) else Q.WaitPost(Q.bait) end
     F.Update()
 end
 
@@ -1467,7 +1598,7 @@ function Q.OnCreated(auctionID)
     Q.marks[b.key] = m
     Q.AddBait(b.key, Now(), b.price, true)
     Q.Trace("bait up price=%s id=%s", b.price, b.id)
-    mod:Print(L.QUICK_POSTED:format(b.qty or 1, Money(b.price)))
+    ns.Say("bait", L.QUICK_POSTED:format(b.qty or 1, Money(b.price)))
     if ns.Focus.Shown() then ns.Focus.Update() end
 end
 
@@ -1490,6 +1621,7 @@ function Q.Cancel()
     local ok = ah and ah.CancelAuction and pcall(ah.CancelAuction, b.id)
     if not ok then mod:Print(L.LOTS_CANCEL_FAILED); return end
     b.state, b.t = "cancelling", Now()
+    Q.WaitPost(b)
     ns.Focus.Update()
 end
 

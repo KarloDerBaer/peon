@@ -1247,7 +1247,7 @@ function R.OnPriceUpdated(unitPrice, totalPrice)
         R.buyUntil = nil
         R.NoteFail(job.key, "price")   -- ab 0.167
         if ns.Quick and ns.Quick.PortionLearn then ns.Quick.PortionLearn(job, "high", unitPrice) end   -- ab 0.167
-        mod:Print(L.RADAR_GONE:format(job.name))
+        ns.Say("buy", L.RADAR_GONE:format(job.name))
         R.MarkGone(R.entries[job.key], L.RADAR_GONE_PRICE:format(Money(unitPrice)))
         R.entries[job.key] = nil
         R.job = nil
@@ -1285,7 +1285,7 @@ function R.FinishJob(ok)
     if n == 0 then R.NoteFail(job.key, job.failWhy) end   -- ab 0.167
     local cost = job.items and job.cost or (job.total or job.price)
     if n > 0 then
-        mod:Print(L.BUY_DONE:format(n, job.name, cost and Money(cost) or "?"))
+        ns.Say("buy", L.BUY_DONE:format(n, job.name, cost and Money(cost) or "?"))
         if ns.Quick then ns.Quick.OnBought(job, n, cost) end   -- ab 0.104
         -- ab 0.67 (H3): ein Aufkauf wird ein Posten zum Einstellen (kommt per Post)
         -- ab 0.70 auch ein Kauf mit eigenem Ziel im Fokus

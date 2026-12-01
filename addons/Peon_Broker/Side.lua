@@ -35,6 +35,8 @@ local function Num(v) return type(v) == "number" and not Peon.IsSecret(v) end
 
 function S.IsOpen() return mod.db.sideOpen ~= false end
 function S.Tab() return mod.db.sideTab == "list" and "list" or "watch" end
+-- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Auswahlliste unter Beobachten, welche Liste (Limitkauf oder Direktkauf)
+function S.WatchList() return mod.db.sideWatchList == "direct" and "direct" or "limit" end
 
 ---------------------------------------------------------------------------
 -- Zeilen
@@ -48,10 +50,13 @@ end
 -- Beobachten: jeder beobachtete Gegenstand
 function S.WatchRows()
     local D, rows = ns.Data, {}
+    local list = S.WatchList()
     for key, w in pairs(ns.Watch.Store()) do
+        if ns.Watch.In(key, list) then
         local e = D.Lookup(key)
         rows[#rows + 1] = { key = key, name = w.name or D.ItemName(key, e) or tostring(key),
             quality = w.q or (type(e) == "table" and e.ql) or nil, icon = w.icon or ns.Buy.Icon(D.ItemID(key)) }
+        end
     end
     table.sort(rows, ByName)
     return rows
@@ -83,7 +88,7 @@ end
 function S.WatchStep(dir)
     local F = ns.Focus
     local key = F and F.key
-    if key == nil or not (F.Shown and F.Shown()) or not ns.Watch.Is(key) then return nil end
+    if key == nil or not (F.Shown and F.Shown()) or not ns.Watch.In(key, S.WatchList()) then return nil end
     local rows = S.WatchRows()
     if #rows < 2 then return nil end
     local at
@@ -164,6 +169,13 @@ function S.Build()
         S.Refresh()
     end)
     S.listDrop:SetPoint("TOPLEFT", f, "TOPLEFT", 8, S.DROP_Y)
+    -- ab 0.177: Auswahl der Liste Beobachten (nur unter Beobachten)
+    S.watchDrop = UI.Dropdown(f, S.WIDTH - 16, { { "limit", L.QUICK_TAB_LIMIT }, { "direct", L.QUICK_TAB_DIRECT } },
+        S.WatchList, function(v)
+            mod.db.sideWatchList = v
+            S.Refresh()
+        end)
+    S.watchDrop:SetPoint("TOPLEFT", f, "TOPLEFT", 8, S.DROP_Y)
 
     S.list = UI.ScrollList(f, {
         extent = S.ROW_H,
@@ -470,6 +482,12 @@ function S.Refresh()
     end
     local isList = tab == "list"
     S.listDrop:SetShown(isList)
+    S.watchDrop:SetShown(not isList)   -- ab 0.177
+    if S.watchDrop.fallback then
+        S.watchDrop:SetText(S.WatchList() == "direct" and L.QUICK_TAB_DIRECT or L.QUICK_TAB_LIMIT)
+    elseif S.watchDrop.GenerateMenu then
+        pcall(S.watchDrop.GenerateMenu, S.watchDrop)
+    end
     if S.listDrop.fallback then
         local cur = ns.Buy.CurrentList()
         S.listDrop:SetText(cur and cur.name or L.BUY_NO_LISTS)
@@ -477,7 +495,7 @@ function S.Refresh()
         pcall(S.listDrop.GenerateMenu, S.listDrop)
     end
     S.list.box:ClearAllPoints()
-    S.list.box:SetPoint("TOPLEFT", S.frame, "TOPLEFT", 6, isList and S.LIST_TOP_DROP or S.LIST_TOP)
+    S.list.box:SetPoint("TOPLEFT", S.frame, "TOPLEFT", 6, S.LIST_TOP_DROP)   -- ab 0.177 beide mit Auswahlliste
     S.list.box:SetPoint("BOTTOMRIGHT", S.frame, "BOTTOMRIGHT", -20, 6)
     local rows = S.Rows()
     S.rows = rows
