@@ -131,6 +131,8 @@ function ns.CreateOptions()
     -- ab 0.12: Aussehen
     page:Add(right, page:Header(L.HDR_LOOK), 6)
     page:Add(right, page:Dropdown("style", L.STYLE, { { "peon", L.STYLE_PEON }, { "blizzard", L.STYLE_BLIZZARD } }, L.STYLE_HINT))
+    page:Add(right, page:Dropdown("bgStyle", L.BGSTYLE, { { "brown", L.BGSTYLE_BROWN }, { "light", L.BGSTYLE_LIGHT },
+        { "grey", L.BGSTYLE_GREY } }, L.BGSTYLE_HINT))                                    -- ab 0.14
     page:Add(right, page:Slider("transparency", L.TRANSPARENCY, L.TRANSPARENCY_HINT, "%"))
     page:Add(right, page:Dropdown("slotBg", L.SLOTBG, { { "plain", L.SLOTBG_PLAIN }, { "icon", L.SLOTBG_ICON } }, L.SLOTBG_HINT))   -- ab 0.13
     page:Add(right, page:Check("filterBar", L.FILTERBAR, L.FILTERBAR_HINT), 4)

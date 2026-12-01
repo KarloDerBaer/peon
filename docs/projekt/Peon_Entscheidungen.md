@@ -3,6 +3,13 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 01.12.2026: Bags 0.14.0, Anmerkungen zu 0.13
+
+- **Reiter der Bereiche oben im Inhalt** (KarloDerBaer): „Alles“ links, dann je Bereich einer, waagerecht rollbar. „Allgemein“ hat ebenfalls einen Reiter, in seiner Reihenfolge (Claude). Ein Reiter zeigt den Bereich ohne große Überschrift (Claude). Beim Schließen wieder „Alles“ (Claude).
+- **„Allgemein“ verschiebbar** (KarloDerBaer). Gespeichert als Zahl der Bereiche davor (`generalAt`, Claude), damit die Liste der Bereiche gleich bleibt.
+- **Übrige in Bereiche ziehbar** (KarloDerBaer), dazu die anderen festen Abschnitte (Claude).
+- **Brauner Hintergrund wie in Broker** (KarloDerBaer): die Grafik der linken Spalte gleichmäßig vergrößert, bis sie die Fläche füllt, sonst wäre sie bei breiten Fenstern verzerrt (Claude). Hellgrau und Grau bleiben wählbar.
+
 ## 01.12.2026: Bags 0.13.0, Anmerkungen zu 0.12
 
 - **Standardbereich „Allgemein“** (KarloDerBaer): enthält alle Kategorien ohne Bereich, steht immer oben (Claude), erscheint erst, wenn es weitere Bereiche gibt (Claude, sonst stünde allein eine Überschrift über allem). Nicht umbenennbar und nicht verschiebbar (Claude).

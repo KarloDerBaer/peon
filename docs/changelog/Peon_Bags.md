@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.14.0
+
+Kurz: Oben im Fenster gibt es Reiter: „Alles“ zeigt alle Bereiche, daneben je ein Reiter für Allgemein und jeden Bereich. Die Leiste rollt mit dem Mausrad, wenn es viele sind.
+Kurz: „Allgemein“ lässt sich jetzt wie die anderen Bereiche verschieben, und „Übrige“ kannst du in einen Bereich ziehen.
+Kurz: Der Hintergrund ist jetzt braun wie in Broker. In den Optionen kannst du auch Hellgrau oder das bisherige Grau wählen.
+
+- 0.14.0 (01.12.2026, Anmerkungen KarloDerBaer zu 0.13):
+  - **Neu, Reiter der Bereiche:** oben im Inhalt „Alles“, „Allgemein“ und je Bereich ein Reiter in der Reihenfolge der Bereiche, sobald es Bereiche gibt. Ein Reiter zeigt nur seinen Bereich, ohne große Überschrift. Rechtsklick öffnet das Menü des Bereichs. Die Leiste rollt waagerecht mit Mausrad und Pfeilen. Beim Schließen wieder „Alles“. Nicht im Reiter Schlüsselbund.
+  - **Geändert, „Allgemein“ verschiebbar:** Platz in der Reihenfolge (`generalAt`, gehört zum Profil), Ziehen auf eine andere Bereich-Überschrift tauscht, im Menü Nach oben und Nach unten. Andere Bereiche lassen sich auch auf Allgemein ziehen. Löst man einen Bereich auf, behält Allgemein seinen Platz.
+  - **Geändert:** Feste Abschnitte (Übrige, Reagenzientasche, Schlüsselbund, Materiallager, Accountbank) lassen sich per Ziehen in einen Bereich legen. Bei Klassisch bewegt das Ziehen weiter das Fenster.
+  - **Neu, Hintergrund** (`bgStyle`): „Braun (wie Broker)“ (Standard, die Grafik der linken Spalte in Broker, gleichmäßig vergrößert, bis sie die Fläche füllt), „Hellgrau“, „Grau“ (wie 0.13).
+  - Tests: `test_bags.lua`.
+
 ## 0.13.0
 
 Kurz: Sobald du Bereiche anlegst, stehen alle übrigen Kategorien im Bereich „Allgemein“ ganz oben.

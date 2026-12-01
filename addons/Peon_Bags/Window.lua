@@ -17,6 +17,7 @@ local SLOT, GAP, PAD = 37, 4, 10
 local HDR_H, SEC_GAP, PACK_GAP = 16, 6, 14
 local TOP_H, FOOT_H, MIN_W = 84, 28, 330
 local ZONE_H, SEG_GAP, NEWZONE_H, FILTER_H = 20, 13, 30, 22
+local TAB_H = 26   -- ab 0.14 Reiter der Bereiche
 ns.SLOT, ns.GAP = SLOT, GAP
 
 local Window = {}
@@ -124,6 +125,7 @@ function ns.NewWindow(key, opts)
         wipe(w.keepNew)   -- "Neu" gilt bis zum Schliessen
         w.frozen = nil    -- beim naechsten Oeffnen wieder platzsparend anordnen (ab 0.10)
         w.quickFilter = nil
+        w.zoneTab, w.tabScrollX = nil, nil   -- ab 0.14: beim naechsten Oeffnen wieder "Alles"
         w.heldDirty, w.leftAt = nil, nil
         if w.zoneEdit then w.zoneEdit:Hide() end
         if opts.onHide then mod:Call("Schliessen", opts.onHide, w) end
@@ -185,6 +187,31 @@ function ns.NewWindow(key, opts)
         end)
         w.filterBtns = {}
         w.filterBar:Hide()
+    end
+
+    -- Reiter der Bereiche oben im Inhalt (ab 0.14): "Alles", "Allgemein", je Bereich einer, waagerecht rollbar
+    if w.search then
+        local sf = CreateFrame("ScrollFrame", nil, f)
+        sf:SetHeight(TAB_H)
+        sf:EnableMouseWheel(true)
+        local child = CreateFrame("Frame", nil, sf)
+        child:SetSize(1, TAB_H)
+        sf:SetScrollChild(child)
+        sf:SetScript("OnMouseWheel", function(self, delta) w:ScrollZoneTabs(-delta * 60) end)
+        sf:Hide()
+        w.tabScroll, w.tabChild, w.zoneTabBtns = sf, child, {}
+        local function Arrow(dir, x)
+            local b = CreateFrame("Button", nil, f)
+            b:SetSize(18, 18)
+            local base = dir < 0 and "Interface\\Buttons\\UI-SpellbookIcon-PrevPage" or "Interface\\Buttons\\UI-SpellbookIcon-NextPage"
+            b:SetNormalTexture(base .. "-Up")
+            b:SetPushedTexture(base .. "-Down")
+            b:SetDisabledTexture(base .. "-Disabled")
+            b:SetScript("OnClick", function() w:ScrollZoneTabs(dir * 120) end)
+            b:Hide()
+            return b
+        end
+        w.tabLeft, w.tabRight = Arrow(-1), Arrow(1)
     end
 
     -- Peon-Design (ab 0.12): dunkler Bereich mit feinem Rahmen hinter dem Inhalt, Leiste hinter der Fusszeile
@@ -360,6 +387,51 @@ function Window:ApplyAlpha()
         if type(tex) == "table" and type(tex.SetAlpha) == "function" then pcall(tex.SetAlpha, tex, a) end
     end
     self.bgAlpha = a
+    self:ApplyBackground()
+end
+
+-- Hintergrund hinter den Plaetzen im Peon-Design (ab 0.14, Einstellung bgStyle):
+--   brown: Grafik der linken Spalte in Broker, so vergroessert, dass sie die Flaeche fuellt, ohne verzerrt zu werden
+--   light: helles Grau, grey: das Grau der Formulare im Auktionshaus (wie 0.13)
+local BROWN = { "auctionhouse-background-categories", 138, 433 }
+function Window:ApplyBackground()
+    local p = self.inset
+    if not p then return end
+    local style = mod.db and mod.db.bgStyle or "brown"
+    local tex = self.bgTex
+    if not tex then
+        tex = p:CreateTexture(nil, "BACKGROUND", nil, 2)
+        tex:SetPoint("TOPLEFT", 3, -3)
+        tex:SetPoint("BOTTOMRIGHT", -3, 3)
+        self.bgTex = tex
+        if p.HookScript then p:HookScript("OnSizeChanged", function() self:ApplyBackground() end) end
+    end
+    tex:SetAlpha(self.bgAlpha or 1)
+    if style == "grey" then tex:Hide() return end
+    tex:Show()
+    if style == "light" then
+        tex:SetTexture(nil)
+        tex:SetColorTexture(0.27, 0.27, 0.28, 1)
+        return
+    end
+    local CT = rawget(_G, "C_Texture")
+    local info
+    if CT and type(CT.GetAtlasInfo) == "function" then
+        local ok, i = pcall(CT.GetAtlasInfo, BROWN[1])
+        if ok and type(i) == "table" and i.file then info = i end
+    end
+    if not info or not pcall(tex.SetTexture, tex, info.file) then
+        tex:SetColorTexture(0.17, 0.14, 0.11, 1)   -- Rueckfall: Braunton der Grafik
+        return
+    end
+    local W = math.max(1, (p:GetWidth() or 0) - 6)
+    local H = math.max(1, (p:GetHeight() or 0) - 6)
+    local aw, ah = info.width or BROWN[2], info.height or BROWN[3]
+    local scale = math.max(W / aw, H / ah)
+    local cw, ch = math.min(1, W / scale / aw), math.min(1, H / scale / ah)
+    local l, r, t, b = info.leftTexCoord or 0, info.rightTexCoord or 1, info.topTexCoord or 0, info.bottomTexCoord or 1
+    local u0, v0 = (1 - cw) / 2, (1 - ch) / 2
+    tex:SetTexCoord(l + (r - l) * u0, l + (r - l) * (u0 + cw), t + (b - t) * v0, t + (b - t) * (v0 + ch))
 end
 
 ---------------------------------------------------------------------------
@@ -420,7 +492,9 @@ end
 ---------------------------------------------------------------------------
 -- Ueberschrift ziehen: Reihenfolge von Kategorien, eigenen Kategorien und Bereichen (ab 0.6, Bereiche ab 0.12)
 ---------------------------------------------------------------------------
--- Art und Schluessel einer verschiebbaren Ueberschrift: "c:<Kategorie>", "g<id>" oder "z:<Bereich>"
+-- Art und Schluessel einer verschiebbaren Ueberschrift: "c:<Kategorie>", "g<id>", "z:<Bereich>", ab 0.14 "z:general"
+-- und feste Abschnitte ("sec")
+local FIXED_SECS = { other = true, reagent = true, keyring = true, reagentbank = true, account = true }
 function ns.Movable(key)
     if type(key) ~= "string" then return nil end
     local cat = key:match("^c:(.+)$")
@@ -429,6 +503,9 @@ function ns.Movable(key)
     if id then return "group", id end
     local zid = tonumber(key:match("^z:(%d+)$") or "")
     if zid then return "zone", zid end
+    if key == "z:general" then return "zone", 0 end   -- ab 0.14 Allgemein verschiebbar
+    -- ab 0.14: feste Abschnitte (Uebrige, Reagenzientasche ...) lassen sich in einen Bereich ziehen
+    if FIXED_SECS[key] then return "sec", key end
     return nil
 end
 
@@ -492,7 +569,7 @@ function ns.StopHeaderDrag(w, h)
             for _, zh in ipairs(w.zoneHeaders) do
                 if zh.zoneID ~= nil and Over(zh) then
                     if kind == "zone" then
-                        if zh.zoneID ~= from and zh.zoneID > 0 then ns.MoveZoneTo(from, zh.zoneID) end
+                        if zh.zoneID ~= from then ns.MoveZoneTo(from, zh.zoneID) end
                     else
                         ns.SetZone(key, zh.zoneID > 0 and zh.zoneID or nil)   -- auf Allgemein: ohne Bereich
                     end
@@ -507,7 +584,7 @@ function ns.StopHeaderDrag(w, h)
                     local k2, to = ns.Movable(other.key)
                     if kind ~= "zone" then
                         if zones and other.key then ns.SetZone(key, ns.ZoneOf(other.key)) end
-                        if k2 == kind then
+                        if k2 == kind and (kind == "cat" or kind == "group") then
                             if kind == "cat" then ns.MoveCatTo(from, to) else ns.MoveGroupTo(from, to) end
                         end
                     end
@@ -563,7 +640,9 @@ local function Header(w, i)
         h:SetScript("OnReceiveDrag", Drop)
         -- Ziehen an der Ueberschrift: Kategorien und eigene Kategorien umsortieren (ab 0.6), sonst das Fenster bewegen
         h:SetScript("OnDragStart", function(self)
-            if ns.Movable(self.key) then ns.StartHeaderDrag(w, self) else w.frame:StartMoving(); w.movingByHeader = true end
+            local kind = ns.Movable(self.key)
+            if kind and (kind ~= "sec" or w:ZonesUsable()) then ns.StartHeaderDrag(w, self)
+            else w.frame:StartMoving(); w.movingByHeader = true end
         end)
         h:SetScript("OnDragStop", function(self)
             if w.movingByHeader then
@@ -619,7 +698,7 @@ local function ZoneHeader(w, i)
         if self.zoneID and self.zoneID > 0 then w:StartZoneRename(self.zoneID) end
     end)
     h:SetScript("OnDragStart", function(self)
-        if self.zoneID and self.zoneID > 0 then ns.StartHeaderDrag(w, self) end
+        if self.zoneID then ns.StartHeaderDrag(w, self) end   -- ab 0.14 auch Allgemein
     end)
     h:SetScript("OnDragStop", function(self)
         if w.dragKey then ns.StopHeaderDrag(w, self) end
@@ -886,6 +965,140 @@ function Window:FilterSections(sections)
         end
     end
     return out
+end
+
+---------------------------------------------------------------------------
+-- Reiter der Bereiche (ab 0.14, Wunsch KarloDerBaer): oben im Inhalt "Alles", dann "Allgemein" und die Bereiche in
+-- ihrer Reihenfolge. Ein Reiter zeigt nur seinen Bereich. Die Leiste rollt waagerecht (Mausrad, Pfeile).
+---------------------------------------------------------------------------
+-- Reiter dieses Fensters: { { key = nil | 0 | id, text } } oder nil, wenn es keine Bereiche gibt
+function Window:ZoneTabList()
+    if not self.tabScroll or self.hideZoneTabs or not self:ZonesUsable() then return nil end
+    local off = self:Table("ZonesOff")
+    local list, any = { { key = nil, text = L.TAB_ALL } }, false
+    for _, id in ipairs(ns.ZoneOrder()) do
+        if id == 0 then
+            list[#list + 1] = { key = 0, text = L.ZONE_GENERAL }
+        else
+            local z = ns.ZoneByID(id)
+            if z and not off[id] then list[#list + 1] = { key = id, text = z.name } any = true end
+        end
+    end
+    return any and list or nil
+end
+
+function Window:SetZoneTab(key)
+    self.zoneTab = key
+    self.frozen = nil
+    if self.Refresh then mod:Call("Reiter", self.Refresh) end
+end
+
+function Window:ScrollZoneTabs(dx)
+    local sf = self.tabScroll
+    if not sf then return end
+    local hs = self.tabScrollX or sf:GetHorizontalScroll()
+    local cur = type(hs) == "number" and hs or 0
+    local max = math.max(0, (self.tabChild:GetWidth() or 0) - (sf:GetWidth() or 0))
+    local v = math.max(0, math.min(max, cur + (tonumber(dx) or 0)))
+    sf:SetHorizontalScroll(v)
+    self.tabScrollX = v
+    if self.tabLeft then if v > 0 then self.tabLeft:Enable() else self.tabLeft:Disable() end end
+    if self.tabRight then if v < max then self.tabRight:Enable() else self.tabRight:Disable() end end
+end
+
+local function ZoneTabButton(w, i)
+    local t = w.zoneTabBtns[i]
+    if t then return t end
+    local ok
+    ok = pcall(function() t = CreateFrame("Button", nil, w.tabChild, "PanelTopTabButtonTemplate") end)
+    if not ok or not t then t = CreateFrame("Button", nil, w.tabChild, "UIPanelButtonTemplate") t.peonPlain = true end
+    t:SetHeight(TAB_H - 2)
+    t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    -- Blizzards Vorlage setzt beim Zeigen die Breite neu: danach wieder die eigene
+    t:HookScript("OnShow", function(self) if self.peonW then self:SetWidth(self.peonW) end end)
+    t:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then
+            if self.zkey ~= nil then ns.ShowMenu(self, ns.ZoneMenuItems(w, self.zkey)) end
+            return
+        end
+        mod:Call("Reiter", w.SetZoneTab, w, self.zkey)
+    end)
+    -- Ueberschrift oder Gegenstand auf einen Reiter: wie auf die Ueberschrift des Bereichs
+    t:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.ztext or "", 1, 1, 1)
+        GameTooltip:AddLine(self.zkey == nil and L.TAB_ALL_TIP or L.TAB_ZONE_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    w.zoneTabBtns[i] = t
+    return t
+end
+
+-- Reiter anordnen. top = Abstand von oben im Fenster, full = Breite des Inhalts. Rueckgabe: sichtbar?
+function Window:LayoutZoneTabs(list, top, full)
+    local sf = self.tabScroll
+    if not sf then return false end
+    if not list then
+        sf:Hide()
+        self.tabLeft:Hide(); self.tabRight:Hide()
+        return false
+    end
+    local f = self.frame
+    local x, selX, selW = 0, 0, 0
+    local UI = UIKit()
+    for i, d in ipairs(list) do
+        local t = ZoneTabButton(self, i)
+        t.zkey, t.ztext = d.key, d.text
+        t:SetText(d.text)
+        local fs = t.GetFontString and t:GetFontString()
+        local tw = fs and fs.GetStringWidth and fs:GetStringWidth()
+        local bw = math.max(50, (ns.Num(tw) and tw or #d.text * 6) + 24)
+        t.peonW = bw
+        t:SetWidth(bw)
+        t:ClearAllPoints()
+        t:SetPoint("BOTTOMLEFT", self.tabChild, "BOTTOMLEFT", x, 0)
+        t:Show()
+        local sel = d.key == self.zoneTab
+        if t.peonPlain then
+            ns.SetButtonOn(t, sel)
+        else
+            local fn = rawget(_G, sel and "PanelTemplates_SelectTab" or "PanelTemplates_DeselectTab")
+            if type(fn) == "function" then pcall(fn, t) end
+            if UI and UI.FitTab then pcall(UI.FitTab, t) end
+            t:SetWidth(bw)
+        end
+        if sel then selX, selW = x, bw end
+        x = x + bw + 2
+    end
+    for i = #list + 1, #self.zoneTabBtns do self.zoneTabBtns[i]:Hide() end
+    self.tabChild:SetWidth(math.max(1, x))
+    local over = x > full
+    local view = over and (full - 40) or full
+    sf:ClearAllPoints()
+    sf:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + (over and 20 or 0), -top)
+    sf:SetSize(math.max(1, view), TAB_H)
+    -- ueber dem Hintergrund des Peon-Designs
+    local lv = f:GetFrameLevel()
+    local lvl = (type(lv) == "number" and lv or 1) + 5
+    sf:SetFrameLevel(lvl)
+    self.tabLeft:SetFrameLevel(lvl)
+    self.tabRight:SetFrameLevel(lvl)
+    sf:Show()
+    self.tabLeft:SetShown(over)
+    self.tabRight:SetShown(over)
+    if over then
+        self.tabLeft:ClearAllPoints()
+        self.tabLeft:SetPoint("RIGHT", sf, "LEFT", -1, 0)
+        self.tabRight:ClearAllPoints()
+        self.tabRight:SetPoint("LEFT", sf, "RIGHT", 1, 0)
+    end
+    -- gewaehlten Reiter sichtbar halten
+    local cur = self.tabScrollX or 0
+    if selX < cur then cur = selX elseif selX + selW > cur + view then cur = selX + selW - view end
+    self.tabScrollX = cur
+    self:ScrollZoneTabs(0)
+    return true
 end
 
 ---------------------------------------------------------------------------
@@ -1248,17 +1461,24 @@ function Window:BuildSegments(blocks)
     local zonesOn = self:ZonesUsable()
     local col = self:Table("Collapsed")
     local loose = { key = "loose", list = {}, count = 0 }
-    local segs, byZone = { loose }, {}
+    local segs, byZone = {}, {}
     if zonesOn then
+        -- ab 0.14 in der Reihenfolge mit "Allgemein" (id 0)
         local off = self:Table("ZonesOff")
-        for _, z in ipairs(ns.Zones()) do
-            if not off[z.id] then
-                local s = { key = "z:" .. z.id, zone = z, list = {}, folded = col["z:" .. z.id] and true or false, count = 0 }
-                byZone[z.id] = s
+        for _, id in ipairs(ns.ZoneOrder()) do
+            local z = id ~= 0 and ns.ZoneByID(id) or nil
+            if id == 0 then
+                segs[#segs + 1] = loose
+            elseif z and not off[id] then
+                local s = { key = "z:" .. id, zone = z, list = {}, folded = col["z:" .. id] and true or false, count = 0 }
+                byZone[id] = s
                 segs[#segs + 1] = s
             end
         end
+    else
+        segs[1] = loose
     end
+    local anyZone = next(byZone) ~= nil
     local empty = { key = "empty", emptySeg = true, list = {}, title = L.EMPTY_CATS }
     for i, bl in ipairs(blocks) do
         local s = (bl.emptyBottom and empty) or (bl.zone and byZone[bl.zone]) or loose
@@ -1267,14 +1487,21 @@ function Window:BuildSegments(blocks)
             for _, b in ipairs(bl.sec.items) do if b and b.peonInfo then s.count = s.count + 1 end end
         end
     end
-    local out = {}
+    -- Reiter oben (ab 0.14): nur ein Bereich, ohne grosse Ueberschrift (der Reiter nennt ihn)
+    local tab = zonesOn and self.zoneTab or nil
+    local out, zonesShown = {}, 0
     for _, s in ipairs(segs) do
-        if #s.list > 0 or (s.zone and self.dragKey) or (s == loose and self.dragKey and zonesOn and segs[2]) then
+        local show = #s.list > 0 or (s.zone and self.dragKey) or (s == loose and self.dragKey and anyZone)
+        if tab ~= nil then show = show and ((tab == 0 and s == loose) or (s.zone ~= nil and s.zone.id == tab)) end
+        if show then
             out[#out + 1] = s
+            if s.zone then zonesShown = zonesShown + 1 end
         end
     end
-    -- Ueberschrift "Allgemein", wenn ausser ihm noch ein Bereich zu sehen ist
-    if out[1] == loose and (out[2] or self.dragKey) and zonesOn then
+    if tab ~= nil then
+        for _, s in ipairs(out) do s.noHeader, s.folded = true, false end
+    elseif zonesOn and (zonesShown > 0 or (self.dragKey and anyZone)) then
+        -- Ueberschrift "Allgemein", wenn ausser ihm noch ein Bereich zu sehen ist
         loose.general = true
         loose.title = L.ZONE_GENERAL
         loose.folded = col["z:general"] and true or false
@@ -1296,7 +1523,7 @@ local function SegSig(segs)
 end
 
 -- Teil mit grosser Ueberschrift (Bereich, Allgemein, leere Kategorien)
-local function HasHeader(s) return s.zone ~= nil or s.general or s.emptySeg end
+local function HasHeader(s) return (s.zone ~= nil or s.general or s.emptySeg) and not s.noHeader end
 
 local function SubBlocks(blocks, s)
     local sub = {}
@@ -1431,9 +1658,17 @@ function Window:Arrange(sections, allButtons)
     local shown = {}
     local list = {}
 
-    -- 0. Schnellfilter (ab 0.12) und Abstand des Inhalts von oben
+    -- 0. Schnellfilter (ab 0.12), Reiter der Bereiche (ab 0.14) und Abstand des Inhalts von oben
     local filterOn = self:UpdateFilterBar()
-    self.topH = self.baseTopH + (filterOn and FILTER_H or 0)
+    local tabList = self:ZoneTabList()
+    if not tabList then self.zoneTab = nil end
+    if self.zoneTab ~= nil then
+        local found = false
+        for _, d in ipairs(tabList) do if d.key == self.zoneTab then found = true end end
+        if not found then self.zoneTab = nil end
+    end
+    local panelTop = self.baseTopH + (filterOn and FILTER_H or 0)
+    self.topH = panelTop + (tabList and TAB_H or 0)
     self.content:ClearAllPoints()
     self.content:SetPoint("TOPLEFT", PAD, -self.topH)
     sections = self:FilterSections(sections)
@@ -1646,9 +1881,10 @@ function Window:Arrange(sections, allButtons)
     local frameH = self.topH + math.max(height, SLOT) + FOOT_H + 6
     self.content:SetSize(full, math.max(1, height))
     if not ns.Locked(f) then f:SetSize(width, frameH) end
+    self:LayoutZoneTabs(tabList, panelTop - 2, full)
     if self.inset then
         self.inset:ClearAllPoints()
-        self.inset:SetPoint("TOPLEFT", f, "TOPLEFT", PAD - 6, -(self.topH - 6))
+        self.inset:SetPoint("TOPLEFT", f, "TOPLEFT", PAD - 6, -(panelTop - 6))
         self.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(PAD - 6), FOOT_H - 2)
     end
     if self.OnLayout then self:OnLayout(width) end

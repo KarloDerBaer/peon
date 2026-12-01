@@ -39,7 +39,7 @@ local STYLES = { peon = true, blizzard = true }
 -- Bis 0.11 standen sie in keepOnReset und galten damit fuer das ganze Konto.
 local IN_PROFILE = { "groups", "groupItems", "catOrder", "zones", "zoneCats", "bagCatsOff", "bankCatsOff", "guildCatsOff",
                      "bagGroupsOff", "bankGroupsOff", "guildGroupsOff", "bagZonesOff", "bankZonesOff", "guildZonesOff",
-                     "bagWidths", "bankWidths", "guildWidths" }
+                     "bagWidths", "bankWidths", "guildWidths", "generalAt" }
 
 -- Automatische Kategorien in ihrer Standardreihenfolge (ab 0.5, Konzept Peon_Bags_Anordnung.md)
 ns.CATS = { "new", "quest", "equip", "food", "potion", "bandage", "consumable", "trade", "reagent", "recipe",
@@ -165,6 +165,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         -- ab 0.12: Bereiche gliedern das Fenster (Zones.lua)
         zones        = {},        -- { { id, name } } in ihrer Reihenfolge
         zoneCats     = {},        -- [Abschnitt] = Bereich
+        generalAt    = 0,         -- ab 0.14: Zahl der Bereiche vor "Allgemein"
         bagZonesOff  = {}, bankZonesOff = {}, guildZonesOff = {},
         -- ab 0.5: je Fenster abgewaehlte Kategorien und Bereiche, eingeklappte Abschnitte
         bagCatsOff   = {}, bankCatsOff = {}, guildCatsOff = {},
@@ -189,6 +190,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         style        = "peon",    -- peon (wie Broker) | blizzard (wie bis 0.11), wirkt nach /reload
         transparency = 0,         -- Transparenz des Hintergrunds in Prozent
         filterBar    = false,     -- Schnellfilter unter der Suche (ab 0.13 Standard aus)
+        bgStyle      = "brown",   -- ab 0.14: Hintergrund im Peon-Design: brown (wie Broker) | light | grey
         slotBg       = "plain",   -- ab 0.13: Hintergrund leerer Plaetze: plain (ohne Symbol) | icon (wie Blizzard)
         filterOff    = {},        -- [Filter] = true: Knopf ausgeblendet (new, quest, equip, z:<id>)
         footParts    = { gold = true },   -- Teile der Fusszeile: gold, free, vendor, market
@@ -203,7 +205,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
     choices  = { bagLayout = LAYOUTS, bankLayout = LAYOUTS, guildLayout = LAYOUTS,
                  bagEmpty = EMPTY_MODES, bankEmpty = EMPTY_MODES, guildEmpty = EMPTY_MODES,
                  setupTab = { cats = true, layout = true }, holdLayout = HOLD_MODES, style = STYLES,
-                 slotBg = { plain = true, icon = true } },
+                 slotBg = { plain = true, icon = true }, bgStyle = { brown = true, light = true, grey = true } },
     migrate  = Migrate,
     keepOnReset = KeepOnReset(),
     keepInProfile = KeepInProfile(),

@@ -749,7 +749,7 @@ do
   -- Kategorie per Ziehen umsortieren: Muell auf Quest
   local junk = headerOf(w, "Müll")
   q = headerOf(w, "Quest")
-  check(ns.Movable(junk.key) == "cat" and ns.Movable("g3") == "group" and ns.Movable("other") == nil, "verschiebbare Ueberschriften erkannt")
+  check(ns.Movable(junk.key) == "cat" and ns.Movable("g3") == "group" and ns.Movable("other") == "sec" and ns.Movable("x") == nil, "verschiebbare Ueberschriften erkannt")
   junk.scripts.OnDragStart(junk)
   check(junk.alpha == 0.4 and w.dragHeader == junk, "Ziehen beginnt")
   q.IsMouseOver = function() return true end
@@ -760,12 +760,14 @@ do
   -- nach unten gezogen: dahinter
   check(ns.MoveCatTo("junk", "equip") and PeonBagsDB.catOrder[2] == "quest" and PeonBagsDB.catOrder[3] == "equip" and PeonBagsDB.catOrder[4] == "junk", "nach unten gezogen: dahinter")
   check(not ns.MoveCatTo("junk", "junk") and not ns.MoveCatTo("junk", "gibtsnicht"), "ungueltiges Ziel aendert nichts")
-  -- Ueberschrift ohne Kategorie bewegt weiter das Fenster
+  -- Ueberschrift ohne Kategorie bewegt bei Klassisch weiter das Fenster (ab 0.14 sonst: in einen Bereich ziehen)
+  w:Set("Layout", "classic")
   local rg = headerOf(w, "Reagenzientasche")
   rg.scripts.OnDragStart(rg)
   check(w.movingByHeader and not w.dragHeader, "Reagenzientasche: Ziehen bewegt das Fenster")
   rg.scripts.OnDragStop(rg)
   check(not w.movingByHeader, "Fenster losgelassen")
+  w:Set("Layout", "type")
   -- eigene Bereiche per Ziehen
   local ga, gb2 = ns.AddGroup("Erster"), ns.AddGroup("Zweiter")
   local before2 = #PeonBagsDB.groups
@@ -1415,7 +1417,7 @@ do
   PeonBagsDB.filterBar = true
   mod:Fire("CHANGED", "filterBar")
   check(w.filterBar.shown and #w.filterBtns >= 5, "0.12: Schnellfilter sichtbar mit Neu, Quest, Ausruestung und den Bereichen")
-  check(w.content.points[1][3] == -(84 + 22), "0.12: Inhalt rutscht unter die Schnellfilter")
+  check(w.content.points[1][3] == -(84 + 22 + 26), "0.12: Inhalt rutscht unter die Schnellfilter (und ab 0.14 die Reiter)")
   local qb
   for _, b in ipairs(w.filterBtns) do if b.fkey == "quest" then qb = b end end
   qb.scripts.OnClick(qb, "LeftButton")
@@ -1435,7 +1437,7 @@ do
   equipItem.fn()
   PeonBagsDB.filterBar = false
   mod:Fire("CHANGED", "filterBar")
-  check(not w.filterBar.shown and w.content.points[1][3] == -84, "0.12: Schnellfilter aus")
+  check(not w.filterBar.shown and w.content.points[1][3] == -(84 + 26), "0.12: Schnellfilter aus")
   PeonBagsDB.filterBar = true
   mod:Fire("CHANGED", "filterBar")
 end
@@ -1593,7 +1595,9 @@ do
   gh = zoneHeaderOf(bw2, "Allgemein")
   gh.scripts.OnClick(gh, "LeftButton")
   local gm = ns.ZoneMenuItems(bw2, 0)
-  check(gm[1].text == "Neuer Bereich", "0.13: Menue von Allgemein")
+  local hasNew = false
+  for _, it in ipairs(gm) do if it.text == "Neuer Bereich" then hasNew = true end end
+  check(hasNew and gm[1].text == "Nach oben" and gm[1].disabled, "0.13: Menue von Allgemein (ab 0.14 mit Nach oben und Nach unten)")
   -- Handwerkswaren auf Allgemein ziehen: ohne Bereich
   local th = headerOf(bw2, "Handwerkswaren")
   th.scripts.OnDragStart(th)
@@ -1634,6 +1638,72 @@ do
   PeonBagsDB.slotBg = "plain"
   empty.icon = nil
   check(bw2.inset, "0.13: hellerer Bereich hinter den Plaetzen")
+  ns.HideBags()
+end
+
+-- ===== 0.14: Allgemein verschiebbar, Uebrige in Bereiche, Reiter oben, Hintergrund =====
+do
+  local bw3 = ns.windows.bag
+  bw3:Set("Layout", "custom")
+  PeonBagsDB.bagCatsOff = { misc = true, junk = true }   -- Hasenpfote steht unter Uebrige
+  local za = ns.AddZone("Ausblenden")
+  local zb = ns.AddZone("Lager")
+  ns.SetZone("c:quest", za.id)
+  ns.SetZone("c:trade", zb.id)
+  ns.ShowBags()
+  check(zoneHeaders(bw3) == "Allgemein,Ausblenden,Lager", "0.14: Reihenfolge mit Allgemein oben: " .. zoneHeaders(bw3))
+  -- Allgemein auf Ausblenden ziehen: tauschen
+  local gh = zoneHeaderOf(bw3, "Allgemein")
+  gh.scripts.OnDragStart(gh)
+  local ah = zoneHeaderOf(bw3, "Ausblenden")
+  ah.IsMouseOver = function() return true end
+  gh.scripts.OnDragStop(gh)
+  ah.IsMouseOver = nil
+  check(zoneHeaders(bw3) == "Ausblenden,Allgemein,Lager" and PeonBagsDB.generalAt == 1, "0.14: Allgemein mit Ausblenden getauscht: " .. zoneHeaders(bw3))
+  check(ns.MoveZone(0, 1) and zoneHeaders(bw3) == "Ausblenden,Lager,Allgemein", "0.14: Allgemein nach unten")
+  ns.DissolveZone(zb.id)
+  check(PeonBagsDB.generalAt == 1 and zoneHeaders(bw3) == "Ausblenden,Allgemein", "0.14: Aufloesen laesst Allgemein an seiner Stelle")
+  ns.MoveZone(0, -1)
+  -- Uebrige per Ziehen in einen Bereich
+  check(ns.Movable("other") == "sec", "0.14: Uebrige ist ziehbar")
+  local oh = headerOf(bw3, "Übrige")
+  oh.scripts.OnDragStart(oh)
+  check(bw3.dragKey == "other" and not bw3.movingByHeader, "0.14: Ziehen an Uebrige bewegt nicht das Fenster")
+  ah = zoneHeaderOf(bw3, "Ausblenden")
+  ah.IsMouseOver = function() return true end
+  oh.scripts.OnDragStop(oh)
+  ah.IsMouseOver = nil
+  check(ns.ZoneOf("other") == za.id, "0.14: Uebrige liegt in Ausblenden")
+  -- Reiter oben
+  check(bw3.tabScroll.shown and #bw3.zoneTabBtns >= 3 and bw3.zoneTabBtns[1].ztext == "Alles" and bw3.zoneTabBtns[2].ztext == "Allgemein", "0.14: Reiter Alles, Allgemein, Bereiche")
+  check(bw3.content.points[1][3] == -(84 + 26), "0.14: Inhalt unter den Reitern")
+  local tz = bw3.zoneTabBtns[3]
+  tz.scripts.OnClick(tz, "LeftButton")
+  check(bw3.zoneTab == za.id and headerOf(bw3, "Übrige") ~= nil and headerOf(bw3, "Ausrüstung") == nil and zoneHeaders(bw3) == "", "0.14: Reiter zeigt nur seinen Bereich, ohne grosse Ueberschrift")
+  local tg = bw3.zoneTabBtns[2]
+  tg.scripts.OnClick(tg, "LeftButton")
+  check(bw3.zoneTab == 0 and headerOf(bw3, "Ausrüstung") ~= nil and headerOf(bw3, "Übrige") == nil, "0.14: Reiter Allgemein")
+  bw3.zoneTabBtns[1].scripts.OnClick(bw3.zoneTabBtns[1], "LeftButton")
+  check(bw3.zoneTab == nil and zoneHeaders(bw3) == "Allgemein,Ausblenden", "0.14: Reiter Alles")
+  -- viele Bereiche: Leiste rollt
+  for i = 1, 8 do ns.AddZone("Bereich mit langem Namen " .. i) end
+  check(bw3.tabLeft.shown and bw3.tabRight.shown, "0.14: zu viele Reiter: Pfeile zum Rollen")
+  bw3:ScrollZoneTabs(120)
+  check((bw3.tabScrollX or 0) > 0, "0.14: Leiste rollt waagerecht")
+  bw3.tabScroll.scripts.OnMouseWheel(bw3.tabScroll, 1)
+  check((bw3.tabScrollX or 0) < 120, "0.14: Mausrad rollt zurueck")
+  while ns.Zones()[1] do ns.DissolveZone(ns.Zones()[1].id) end
+  check(not bw3.tabScroll.shown and bw3.content.points[1][3] == -84 and PeonBagsDB.generalAt == 0, "0.14: ohne Bereiche keine Reiter")
+  -- Hintergrund
+  check(PeonBagsDB.bgStyle == "brown" and bw3.bgTex and bw3.bgTex.shown, "0.14: Standard braun wie Broker")
+  PeonBagsDB.bgStyle = "light"
+  mod:Fire("CHANGED", "bgStyle")
+  check(bw3.bgTex.color and bw3.bgTex.color[1] > 0.2, "0.14: Hellgrau")
+  PeonBagsDB.bgStyle = "grey"
+  mod:Fire("CHANGED", "bgStyle")
+  check(not bw3.bgTex.shown, "0.14: Grau wie 0.13")
+  PeonBagsDB.bgStyle = "brown"
+  PeonBagsDB.bagCatsOff = {}
   ns.HideBags()
 end
 

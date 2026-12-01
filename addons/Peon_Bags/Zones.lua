@@ -88,21 +88,52 @@ function ns.RenameZone(id, name)
     return true
 end
 
--- delta = -1 nach oben, 1 nach unten
+-- Reihenfolge aller Bereiche mit "Allgemein" (id 0, ab 0.14). generalAt = Zahl der Bereiche vor Allgemein.
+function ns.ZoneOrder()
+    local zones = ns.Zones()
+    local at = math.max(0, math.min(tonumber(mod.db.generalAt) or 0, #zones))
+    local list = {}
+    for i, z in ipairs(zones) do
+        if i - 1 == at then list[#list + 1] = 0 end
+        list[#list + 1] = z.id
+    end
+    if at >= #zones then list[#list + 1] = 0 end
+    return list
+end
+
+-- Reihenfolge uebernehmen: Bereiche neu sortieren, Platz von Allgemein merken. Fehlende ids fallen weg.
+local function SetOrder(list)
+    local zones, byId = ns.Zones(), {}
+    for _, z in ipairs(zones) do byId[z.id] = z end
+    local new, at = {}, 0
+    for _, id in ipairs(list) do
+        if id == 0 then at = #new elseif byId[id] then new[#new + 1] = byId[id] end
+    end
+    for i = #zones, 1, -1 do zones[i] = nil end
+    for i, z in ipairs(new) do zones[i] = z end
+    mod.db.generalAt = at
+end
+
+local function IndexIn(list, id)
+    for i, v in ipairs(list) do if v == id then return i end end
+end
+
+-- delta = -1 nach oben, 1 nach unten (id 0 = Allgemein)
 function ns.MoveZone(id, delta)
-    local list = ns.Zones()
-    local _, i = ns.ZoneByID(id)
+    local list = ns.ZoneOrder()
+    local i = IndexIn(list, id)
     local j = i and i + delta
     if not j or j < 1 or j > #list then return false end
     list[i], list[j] = list[j], list[i]
+    SetOrder(list)
     Changed()
     return true
 end
 
 function ns.MoveZoneTo(id, targetID)
-    local _, i = ns.ZoneByID(id)
-    local _, j = ns.ZoneByID(targetID)
-    if not ns.MoveInList(ns.Zones(), i, j) then return false end
+    local list = ns.ZoneOrder()
+    if not ns.MoveInList(list, IndexIn(list, id), IndexIn(list, targetID)) then return false end
+    SetOrder(list)
     Changed()
     return true
 end
@@ -111,7 +142,9 @@ end
 function ns.DissolveZone(id)
     local z, i = ns.ZoneByID(id)
     if not i then return false end
-    table.remove(ns.Zones(), i)
+    local order = ns.ZoneOrder()
+    table.remove(order, IndexIn(order, id))
+    SetOrder(order)   -- Allgemein behaelt seinen Platz
     local cats = ZoneCats()
     for k, v in pairs(cats) do if v == id then cats[k] = nil end end
     for _, w in ipairs({ "bag", "bank", "guild" }) do
@@ -255,6 +288,10 @@ function ns.ZoneMenuItems(w, id)
             items[#items + 1] = { text = move, fn = function() ns.MoveSection(w, w:ZoneSectionKeys(0)) end }
             items[#items + 1] = { divider = true }
         end
+        local order = ns.ZoneOrder()
+        local at = IndexIn(order, 0) or 1
+        items[#items + 1] = { text = L.SETUP_UP, disabled = at <= 1, fn = function() ns.MoveZone(0, -1) end }
+        items[#items + 1] = { text = L.SETUP_DOWN, disabled = at >= #order, fn = function() ns.MoveZone(0, 1) end }
         items[#items + 1] = { text = L.ZONE_NEW, fn = function() ns.NewZoneWith(w, nil) end }
         items[#items + 1] = { text = L.ZONE_TEMPLATE, sub = TemplateItems() }
         return items
@@ -267,9 +304,11 @@ function ns.ZoneMenuItems(w, id)
         items[#items + 1] = { text = move, fn = function() ns.MoveSection(w, w:ZoneSectionKeys(id)) end }
         items[#items + 1] = { divider = true }
     end
+    local order = ns.ZoneOrder()
+    local at = IndexIn(order, id) or i
     items[#items + 1] = { text = L.ZONE_RENAME, fn = function() w:StartZoneRename(id) end }
-    items[#items + 1] = { text = L.SETUP_UP, disabled = i <= 1, fn = function() ns.MoveZone(id, -1) end }
-    items[#items + 1] = { text = L.SETUP_DOWN, disabled = i >= #ns.Zones(), fn = function() ns.MoveZone(id, 1) end }
+    items[#items + 1] = { text = L.SETUP_UP, disabled = at <= 1, fn = function() ns.MoveZone(id, -1) end }
+    items[#items + 1] = { text = L.SETUP_DOWN, disabled = at >= #order, fn = function() ns.MoveZone(id, 1) end }
     items[#items + 1] = { text = L.ZONE_DISSOLVE, fn = function() ns.DissolveZone(id) end }
     return items
 end

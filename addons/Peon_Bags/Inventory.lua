@@ -285,6 +285,7 @@ local function Refresh()
     local complete = true
     -- Reiter Schluesselbund (ab 0.12 im Peon-Design): nur die Schluessel, die Taschen sind ausgeblendet
     local keyID = ns.KeyringID()
+    w.hideZoneTabs = ns.keyTab and keyID and true or nil   -- ab 0.14: der Schluesselbund hat keine Bereiche
     if ns.keyTab and keyID then
         for _, bag in ipairs(ns.BagIDs()) do BagSlots(bag, w.content, {}, all) end
         local rb0 = ns.ReagentBagID()
