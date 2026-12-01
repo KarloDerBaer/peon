@@ -3,6 +3,14 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 01.12.2026: Bags 0.13.0, Anmerkungen zu 0.12
+
+- **Standardbereich „Allgemein“** (KarloDerBaer): enthält alle Kategorien ohne Bereich, steht immer oben (Claude), erscheint erst, wenn es weitere Bereiche gibt (Claude, sonst stünde allein eine Überschrift über allem). Nicht umbenennbar und nicht verschiebbar (Claude).
+- **Schnellfilter standardmäßig aus** (KarloDerBaer braucht sie nicht). Die Funktion bleibt in den Optionen (Claude).
+- **Leere Kategorien ausgeblendet, beim Ziehen eines Gegenstands unten** (KarloDerBaer). Das Aufnehmen eines Gegenstands ordnet beim Festhalten nichts anderes neu (Claude).
+- **Hellerer Hintergrund aus dem Design** (KarloDerBaer): Hintergrund der Formulare im Auktionshaus (`left` in `Peon.UI.BG`, Claude).
+- **Hintergrund der Plätze wählbar, Standard ohne Symbol** (KarloDerBaer bevorzugt ohne Symbol, Standard von Claude so gesetzt).
+
 ## 01.12.2026: Bags 0.12.0 und Peon 0.30.0 gebaut (Konzept Bereiche und Design)
 
 - **Alles in einem Schritt** (KarloDerBaer: „Baue gleich alles“): B1 bis B6 in Bags 0.12.0, das Profil je Modul in Peon 0.30.0 (API 30).

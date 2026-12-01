@@ -2,6 +2,21 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.13.0
+
+Kurz: Sobald du Bereiche anlegst, stehen alle übrigen Kategorien im Bereich „Allgemein“ ganz oben.
+Kurz: Leere eigene Kategorien sind ausgeblendet. Hängt ein Gegenstand am Mauszeiger, erscheinen sie unten unter „Leere Kategorien“.
+Kurz: Leere Plätze sind jetzt schlichte dunkle Flächen ohne Symbol. In den Optionen kannst du das alte Aussehen wählen.
+Kurz: Der Hintergrund im Peon-Design ist heller, die Schnellfilter sind anfangs aus.
+
+- 0.13.0 (01.12.2026, Anmerkungen KarloDerBaer zu 0.12):
+  - **Neu, Bereich „Allgemein“:** Die Kategorien ohne Bereich bekommen eine Überschrift „Allgemein“, sobald es weitere Bereiche gibt. Er steht immer oben, lässt sich einklappen (`z:general`) und nimmt Kategorien per Ziehen auf, die damit ihren Bereich verlassen. Rechtsklick: Alles in die Bank, Neuer Bereich, Vorlagen. Nicht umbenennbar und nicht verschiebbar.
+  - **Geändert, leere eigene Kategorien:** Standard ist jetzt „Beim Ziehen“ (auch in Ausgewogen). Sie erscheinen gesammelt unten unter „Leere Kategorien“, solange ein Gegenstand am Mauszeiger hängt. Das Aufnehmen eines Gegenstands ordnet dabei nichts anderes neu. Wer bisher „Als Platz“ hatte, bekommt einmal „Beim Ziehen“ (`layoutVer` 4).
+  - **Geändert, Schnellfilter:** Standard aus, bisherige Einstellung einmal auf aus. In den Optionen unter Allgemein wieder einschaltbar.
+  - **Geändert, Peon-Design:** hellerer Hintergrund hinter den Plätzen (Hintergrund der Formulare im Auktionshaus statt der Listen).
+  - **Neu, Hintergrund der Plätze** (`slotBg`): „Schlicht, ohne Symbol“ (Standard) oder „Mit Symbol (wie Blizzard)“. Gilt für Taschen, Bank, Gildenbank, gespeicherte Ansicht und Ablage-Plätze.
+  - Tests: `test_bags.lua`.
+
 ## 0.12.0
 
 Kurz: Verschiebst du viele Gegenstände, zum Beispiel beim Öffnen der Post, ordnen sich die Taschen wieder sauber an. Nur solange die Maus im Fenster ist, bleiben Abschnitte und Plätze stehen, ein entnommener Gegenstand hinterlässt eine Lücke.

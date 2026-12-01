@@ -292,7 +292,8 @@ local function FillButton(b, info, bag, slot, fam)
     b.peonQuest, b.peonIsNew, b.peonFree = false, false, nil
     b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil
     local f = rawget(_G, "SetItemButtonTexture")
-    if f then pcall(f, b, info and info.iconFileID or EMPTY_TEX) elseif b.icon then b.icon:SetTexture(info and info.iconFileID or EMPTY_TEX) end
+    if not info then ns.EmptyLook(b)   -- ab 0.13 wie die echten leeren Plaetze
+    elseif f then pcall(f, b, info.iconFileID) elseif b.icon then b.icon:SetTexture(info.iconFileID) end
     f = rawget(_G, "SetItemButtonCount")
     if f then pcall(f, b, info and info.stackCount or 0) end
     f = rawget(_G, "SetItemButtonQuality")

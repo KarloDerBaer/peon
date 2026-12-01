@@ -247,6 +247,18 @@ end
 
 -- Menue einer Bereich-Ueberschrift (Rechtsklick)
 function ns.ZoneMenuItems(w, id)
+    -- ab 0.13: Allgemein (id 0) hat ein kleines Menue
+    if id == 0 then
+        local items = {}
+        local move = ns.MoveTargetText and ns.MoveTargetText(w)
+        if move then
+            items[#items + 1] = { text = move, fn = function() ns.MoveSection(w, w:ZoneSectionKeys(0)) end }
+            items[#items + 1] = { divider = true }
+        end
+        items[#items + 1] = { text = L.ZONE_NEW, fn = function() ns.NewZoneWith(w, nil) end }
+        items[#items + 1] = { text = L.ZONE_TEMPLATE, sub = TemplateItems() }
+        return items
+    end
     local z, i = ns.ZoneByID(id)
     if not z then return {} end
     local items = {}

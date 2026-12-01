@@ -86,6 +86,22 @@ local function TexColor(b, r, g, bl) local f = rawget(_G, "SetItemButtonTextureV
 
 local EMPTY_TEX = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 
+-- Aussehen eines leeren Platzes (ab 0.13, Einstellung slotBg): "plain" dunkle Flaeche ohne Symbol (Standard),
+-- "icon" Blizzards leerer Taschenplatz mit Symbol. icon = Textur des Bildes, sonst die des Knopfes.
+function ns.EmptyLook(b, icon)
+    icon = icon or rawget(b, "icon") or rawget(b, "Icon")
+    if type(icon) ~= "table" then icon = nil end
+    if mod.db and mod.db.slotBg == "icon" or not (icon and icon.SetColorTexture) then
+        if icon then icon:SetTexture(EMPTY_TEX) else Tex(b, EMPTY_TEX) end
+        b.peonPlain = nil
+        return
+    end
+    icon:SetTexture(nil)
+    icon:SetColorTexture(0.06, 0.06, 0.07, 0.85)
+    if icon.Show then icon:Show() end
+    b.peonPlain = true
+end
+
 -- Aussehen eines Platzes aktualisieren
 function ns.UpdateSlot(b)
     if not b then return end
@@ -97,7 +113,7 @@ function ns.UpdateSlot(b)
     b.hasItem = info and true or nil        -- fuer Blizzards Vorlage
     b.readable = info and info.isReadable or nil
 
-    Tex(b, info and info.iconFileID or EMPTY_TEX)
+    if info then Tex(b, info.iconFileID) else ns.EmptyLook(b) end
     Cnt(b, info and info.stackCount or 0)
     Desat(b, info and info.isLocked or false)
 

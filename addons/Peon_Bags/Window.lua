@@ -191,7 +191,8 @@ function ns.NewWindow(key, opts)
     if peon then
         local UI = UIKit()
         if UI and UI.Panel then
-            local ok, p = pcall(UI.Panel, f, "list")
+            -- ab 0.13 das hellere Grau des Designs (Hintergrund der Formulare im Auktionshaus)
+            local ok, p = pcall(UI.Panel, f, "left")
             if ok and p then w.inset = p end
         end
         if w.inset then
@@ -313,6 +314,7 @@ end
 function Window:CollapseAllZones(fold)
     local t = self:Table("Collapsed")
     for _, z in ipairs(ns.Zones()) do t["z:" .. z.id] = fold or nil end
+    t["z:general"] = fold or nil   -- ab 0.13 auch Allgemein
     self.frozen = nil
     mod:Fire("CHANGED", self:SKey() .. "Collapsed")
 end
@@ -488,11 +490,11 @@ function ns.StopHeaderDrag(w, h)
         end
         if not done and zones then
             for _, zh in ipairs(w.zoneHeaders) do
-                if Over(zh) then
+                if zh.zoneID ~= nil and Over(zh) then
                     if kind == "zone" then
-                        if zh.zoneID ~= from then ns.MoveZoneTo(from, zh.zoneID) end
+                        if zh.zoneID ~= from and zh.zoneID > 0 then ns.MoveZoneTo(from, zh.zoneID) end
                     else
-                        ns.SetZone(key, zh.zoneID)
+                        ns.SetZone(key, zh.zoneID > 0 and zh.zoneID or nil)   -- auf Allgemein: ohne Bereich
                     end
                     done = true
                     break
@@ -603,8 +605,9 @@ local function ZoneHeader(w, i)
     h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     h:RegisterForDrag("LeftButton")
+    -- zoneID 0 = Allgemein (ab 0.13, nicht umbenennbar, nicht verschiebbar), nil = leere Kategorien (nur Schrift)
     h:SetScript("OnClick", function(self, button)
-        if CursorKind() then return end
+        if CursorKind() or self.zoneID == nil then return end
         if button == "RightButton" then
             ns.ShowMenu(self, ns.ZoneMenuItems(w, self.zoneID))
             return
@@ -612,13 +615,20 @@ local function ZoneHeader(w, i)
         if IsShiftKeyDown and IsShiftKeyDown() then w:CollapseAllZones(not self.folded) return end
         w:ToggleCollapse(self.key)
     end)
-    h:SetScript("OnDoubleClick", function(self) w:StartZoneRename(self.zoneID) end)
-    h:SetScript("OnDragStart", function(self) ns.StartHeaderDrag(w, self) end)
-    h:SetScript("OnDragStop", function(self) ns.StopHeaderDrag(w, self) end)
+    h:SetScript("OnDoubleClick", function(self)
+        if self.zoneID and self.zoneID > 0 then w:StartZoneRename(self.zoneID) end
+    end)
+    h:SetScript("OnDragStart", function(self)
+        if self.zoneID and self.zoneID > 0 then ns.StartHeaderDrag(w, self) end
+    end)
+    h:SetScript("OnDragStop", function(self)
+        if w.dragKey then ns.StopHeaderDrag(w, self) end
+    end)
     h:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(self.text or "", 1, 1, 1)
-        GameTooltip:AddLine(L.ZONE_TIP, nil, nil, nil, true)
+        local tip = (self.zoneID == nil and L.EMPTY_CATS_TIP) or (self.zoneID == 0 and L.ZONE_GENERAL_TIP) or L.ZONE_TIP
+        GameTooltip:AddLine(tip, nil, nil, nil, true)
         GameTooltip:Show()
     end)
     h:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -690,7 +700,6 @@ local function DropSlot(w, i)
     b:SetSize(SLOT, SLOT)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetAllPoints()
-    b.icon:SetTexture("Interface\\PaperDoll\\UI-Backpack-EmptySlot")
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b:RegisterForClicks("LeftButtonUp")
     local function Drop(self)
@@ -1233,12 +1242,15 @@ end
 -- Jeder Teil wird fuer sich ueber die volle Breite geplant, dazwischen eine duenne Linie.
 -- seg = { key = "loose" | "z:<id>" | "new", zone, list = { Nummern der Bloecke }, folded, count }
 ---------------------------------------------------------------------------
+-- Ab 0.13: Der lose Teil heisst "Allgemein" und bekommt eine Ueberschrift, sobald es Bereiche gibt (zoneID 0).
+-- Leere Kategorien (nur beim Ziehen eines Gegenstands vorhanden) stehen gesammelt unten ("empty").
 function Window:BuildSegments(blocks)
-    local loose = { key = "loose", list = {} }
-    local segs, byZone = { loose }, {}
     local zonesOn = self:ZonesUsable()
+    local col = self:Table("Collapsed")
+    local loose = { key = "loose", list = {}, count = 0 }
+    local segs, byZone = { loose }, {}
     if zonesOn then
-        local off, col = self:Table("ZonesOff"), self:Table("Collapsed")
+        local off = self:Table("ZonesOff")
         for _, z in ipairs(ns.Zones()) do
             if not off[z.id] then
                 local s = { key = "z:" .. z.id, zone = z, list = {}, folded = col["z:" .. z.id] and true or false, count = 0 }
@@ -1247,27 +1259,44 @@ function Window:BuildSegments(blocks)
             end
         end
     end
+    local empty = { key = "empty", emptySeg = true, list = {}, title = L.EMPTY_CATS }
     for i, bl in ipairs(blocks) do
-        local s = bl.zone and byZone[bl.zone] or loose
+        local s = (bl.emptyBottom and empty) or (bl.zone and byZone[bl.zone]) or loose
         s.list[#s.list + 1] = i
-        if s ~= loose then
+        if s.count then
             for _, b in ipairs(bl.sec.items) do if b and b.peonInfo then s.count = s.count + 1 end end
         end
     end
     local out = {}
     for _, s in ipairs(segs) do
-        if #s.list > 0 or (s.zone and self.dragKey) then out[#out + 1] = s end
+        if #s.list > 0 or (s.zone and self.dragKey) or (s == loose and self.dragKey and zonesOn and segs[2]) then
+            out[#out + 1] = s
+        end
     end
+    -- Ueberschrift "Allgemein", wenn ausser ihm noch ein Bereich zu sehen ist
+    if out[1] == loose and (out[2] or self.dragKey) and zonesOn then
+        loose.general = true
+        loose.title = L.ZONE_GENERAL
+        loose.folded = col["z:general"] and true or false
+    end
+    if #empty.list > 0 then out[#out + 1] = empty end
     local kind = self.dragKey and ns.Movable(self.dragKey)
     if zonesOn and kind and kind ~= "zone" then out[#out + 1] = { key = "new", newZone = true, list = {} } end
     return out
 end
 
+-- Kennung der festgehaltenen Teile. Teile, die nur beim Ziehen dazukommen (leere Kategorien, "+ Neuer Bereich"),
+-- zaehlen nicht: Sonst wuerde das Aufnehmen eines Gegenstands alles neu ordnen.
 local function SegSig(segs)
     local t = {}
-    for i, s in ipairs(segs) do t[i] = s.key .. (s.folded and "-" or "+") end
+    for _, s in ipairs(segs) do
+        if not s.emptySeg and not s.newZone then t[#t + 1] = s.key .. (s.folded and "-" or "+") end
+    end
     return table.concat(t, "|")
 end
+
+-- Teil mit grosser Ueberschrift (Bereich, Allgemein, leere Kategorien)
+local function HasHeader(s) return s.zone ~= nil or s.general or s.emptySeg end
 
 local function SubBlocks(blocks, s)
     local sub = {}
@@ -1280,7 +1309,7 @@ local function TotalHeight(segs, heights)
     local y = 0
     for k, s in ipairs(segs) do
         if k > 1 then y = y + SEG_GAP end
-        if s.zone then y = y + ZONE_H end
+        if HasHeader(s) then y = y + ZONE_H end
         if s.newZone then y = y + NEWZONE_H end
         if not s.folded then y = y + (heights[k] or 0) end
     end
@@ -1297,7 +1326,7 @@ local function Compose(segs, plans, heights)
             y = y + SEG_GAP
         end
         s.y = y
-        if s.zone then y = y + ZONE_H end
+        if HasHeader(s) then y = y + ZONE_H end
         if s.newZone then y = y + NEWZONE_H end
         s.by = y
         local plan = plans[k]
@@ -1419,6 +1448,7 @@ function Window:Arrange(sections, allButtons)
         if #items == 0 and sec.dropSlot and sec.target ~= nil then
             di = di + 1
             local d = DropSlot(self, di)
+            ns.EmptyLook(d, d.icon)   -- ab 0.13 wie die leeren Plaetze
             d.target, d.text = sec.target, sec.name or sec.title
             items = { d }
         end
@@ -1427,7 +1457,8 @@ function Window:Arrange(sections, allButtons)
             local folded = sec.collapsed and sec.title ~= nil
             local wc = sec.key and widths[sec.key]
             local bl = { sec = sec, items = items, n = n, folded = folded, titled = sec.title ~= nil, key = sec.key,
-                         width = ns.Num(wc) and wc or nil, headerW = 0, zone = sec.zone }
+                         width = ns.Num(wc) and wc or nil, headerW = 0, zone = sec.zone,
+                         emptyBottom = sec.emptyBottom and #sec.items == 0 or nil }
             if sec.title then
                 hi = hi + 1
                 local h = Header(self, hi)
@@ -1460,10 +1491,10 @@ function Window:Arrange(sections, allButtons)
     local segs = self:BuildSegments(blocks)
     self.zoneKeys = {}
     for _, s in ipairs(segs) do
-        if s.zone then
+        if s.zone or s.general then
             local keys = {}
             for _, i in ipairs(s.list) do if blocks[i].key then keys[#keys + 1] = blocks[i].key end end
-            self.zoneKeys[s.zone.id] = keys
+            self.zoneKeys[s.zone and s.zone.id or 0] = keys
         end
     end
 
@@ -1567,12 +1598,16 @@ function Window:Arrange(sections, allButtons)
             d:SetWidth(full)
             d:Show()
         end
-        if s.zone then
+        if HasHeader(s) then
             zi = zi + 1
             local h = ZoneHeader(self, zi)
-            h.zoneID, h.key, h.text, h.folded = s.zone.id, s.key, s.zone.name, s.folded
-            local label = (s.folded and ZPLUS or ZMINUS) .. s.zone.name
-            if s.folded or #s.list == 0 then label = label .. " (" .. s.count .. ")" end
+            local name = s.zone and s.zone.name or s.title
+            -- zoneID: Bereich, 0 = Allgemein, nil = leere Kategorien (ohne Bedienung)
+            h.zoneID = s.zone and s.zone.id or (s.general and 0) or nil
+            h.key = s.general and "z:general" or (s.zone and s.key) or nil
+            h.text, h.folded = name, s.folded
+            local label = s.emptySeg and name or ((s.folded and ZPLUS or ZMINUS) .. name)
+            if s.count and (s.folded or #s.list == 0) then label = label .. " (" .. s.count .. ")" end
             h.label:SetText(label)
             h:SetAlpha((self.dragKey and self.dragKey == s.key) and 0.4 or 1)
             h:ClearAllPoints()

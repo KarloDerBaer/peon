@@ -198,6 +198,8 @@ function ns.BuildSections(cfg, main, extra)
     local zonesOff = cfg.zonesOff or {}
     for _, sec in ipairs(sections) do
         if sec.title and sec.key and collapsed[sec.key] then sec.collapsed = true end
+        -- ab 0.13: leere Kategorien erscheinen beim Ziehen unten im Fenster (Window:BuildSegments)
+        if emptyMode == "drag" and sec.keepEmpty and #sec.items == 0 then sec.emptyBottom = true end
         if cfg.freeStack then StackFree(sec) end
         if cfg.merge then MergeSame(sec) end
         -- Bereich des Abschnitts (ab 0.12, nicht bei Klassisch)

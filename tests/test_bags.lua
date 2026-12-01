@@ -213,7 +213,7 @@ fire("ADDON_LOADED", "Peon_Bags")
 local mod = ns.mod
 check(mod.initialized and mod.page, "Modul + Optionsseite")
 check(PeonBagsDB.bagCols == 24 and PeonBagsDB.bagLayout == "classic", "Einstellungen geprueft")
-check(PeonBagsDB.layoutVer == 3 and #PeonBagsDB.catOrder == 17, "0.5: Kategorien und Reihenfolge angelegt")
+check(PeonBagsDB.layoutVer == 4 and #PeonBagsDB.catOrder == 17, "0.5: Kategorien und Reihenfolge angelegt")
 PeonBagsDB.bagCols = 10
 fire("PLAYER_LOGIN")
 check(cats.Peon and cats.Peon.subs[1] == "Bags", "Seite unter Peon > Bags")
@@ -784,7 +784,7 @@ do
   migrate(mod, acc)
   check(acc.bagLayout == "custom" and acc.bagCatsOff.equip and acc.bagCatsOff.new and acc.bagCatsOff.free, "mit Bereichen: Taschenreihenfolge wird Individuell ohne Kategorien")
   check(acc.bankLayout == "custom" and acc.bankCatsOff.new and not acc.bankCatsOff.equip and not acc.bankCatsOff.free, "mit Bereichen: Nach Art wird Individuell mit Kategorien ohne Neu")
-  check(acc.guildLayout == "classic" and acc.layoutVer == 3, "Gildenbank: Klassisch")
+  check(acc.guildLayout == "classic" and acc.layoutVer == 4, "Gildenbank: Klassisch")
   acc = { bagLayout = "bags", bankLayout = "type", guildLayout = "type", groups = {} }
   migrate(mod, acc)
   check(acc.bagLayout == "classic" and acc.bagCatsOff == nil and acc.bankLayout == "type" and acc.bankCatsOff.new and acc.guildLayout == "type", "ohne Bereiche: Klassisch bzw. Nach Art")
@@ -817,6 +817,7 @@ do
   check(#gw.setup.layoutBtns == 3 and gw.setup.grpHdr ~= nil and gw.setup.emptyRow ~= nil, "Gildenbank: drei Anordnungen, eigene Bereiche, leere Bereiche")
   gw.setup.layoutBtns[2].scripts.OnClick(gw.setup.layoutBtns[2])
   check(PeonBagsDB.guildLayout == "type" and headers(gw) == "Freie Plätze", "Gildenbank nach Art (leeres Fach): " .. headers(gw))
+  PeonBagsDB.guildEmpty = "slot"   -- ab 0.13 Standard: leere nur beim Ziehen
   local gg = ns.AddGroup("Gildensachen")
   gw.setup.layoutBtns[3].scripts.OnClick(gw.setup.layoutBtns[3])
   check(PeonBagsDB.guildLayout == "custom" and headers(gw):find("^Gildensachen") ~= nil, "Gildenbank Individuell zeigt eigene Bereiche: " .. headers(gw))
@@ -970,7 +971,7 @@ do
   check(apply("loose") and ns.CurrentPreset("bag") == "loose", "Locker (wie bis 0.6)")
   check(not apply("gibtsnicht"), "unbekannte Vorauswahl aendert nichts")
   apply("balanced")
-  ns.ApplyPreset("guild", "balanced"); PeonBagsDB.guildEmpty = "drag"
+  ns.ApplyPreset("guild", "balanced"); PeonBagsDB.guildEmpty = "hint"
   check(ns.CurrentPreset("guild") == "custom", "Gildenbank: leere Bereiche zaehlen ab 0.8 mit")
   ns.ApplyPreset("guild", "balanced")
   -- Standardwerte sind Ausgewogen
@@ -1024,7 +1025,7 @@ do
   row.value.scripts.OnClick(row.value)
   check(PeonBagsDB.bagWidths["c:quest"] == nil and row.value.text.text == "auto", "Klick auf den Wert: wieder auto")
   -- leere eigene Bereiche: drei Knoepfe
-  check(#sp.emptyBtns == 3 and sp.emptyBtns[2].peonOn, "leere Bereiche: Als Platz gewaehlt")
+  check(#sp.emptyBtns == 3 and sp.emptyBtns[3].peonOn, "0.13: leere Kategorien: Beim Ziehen gewaehlt")
   sp.emptyBtns[1].scripts.OnClick(sp.emptyBtns[1])
   check(PeonBagsDB.bagEmpty == "hint" and sp.emptyBtns[1].peonOn and sp.preset.current == "custom", "Mit Hinweis gewaehlt")
   sp.preset.Choose("balanced")
@@ -1069,6 +1070,7 @@ end
 -- ===== Leere eigene Bereiche: Platz und nur beim Ziehen (ab 0.7) =====
 do
   w:Set("Layout", "custom")
+  w:Set("Empty", "slot")
   PeonBagsDB.bagCatsOff = allOff()
   local g = ns.AddGroup("Leerbereich")
   local h = headerOf(w, "Leerbereich")
@@ -1086,6 +1088,12 @@ do
   cursor = { "item", 25, "|cnIQ2:|Hitem:25|h[x]|h|r" }
   ns.OnCursor()
   check(headerOf(w, "Leerbereich") ~= nil and w.dropSlots[1].shown, "Gegenstand am Mauszeiger: Bereich erscheint")
+  do
+    local lh, uh = headerOf(w, "Leerbereich"), headerOf(w, "Übrige")
+    local eh
+    for _, zh in ipairs(w.zoneHeaders) do if zh.shown and zh.text == "Leere Kategorien" then eh = zh end end
+    check(eh and lh.points[1][5] < uh.points[1][5] and lh.points[1][5] < eh.points[1][5], "0.13: leere Kategorie unten unter \"Leere Kategorien\"")
+  end
   cursor = nil
   ns.OnCursor()
   check(headerOf(w, "Leerbereich") == nil, "losgelassen: wieder ausgeblendet")
@@ -1293,7 +1301,7 @@ do
   local acc = { holdLayout = false, layoutVer = 2, _profiles = { Twink = { holdLayout = true, bagCols = 8 } }, groups = { { id = 1, name = "A" } } }
   mod.opts.migrate(mod, acc)
   check(acc.holdLayout == "off" and acc._profiles.Twink.holdLayout == "mouse", "0.12: an wird Maus, aus wird nie")
-  check(acc._profiles.Twink.groups and acc._profiles.Twink.groups[1].name == "A" and acc._profiles.Twink.groups ~= acc.groups and acc.layoutVer == 3, "0.12: andere Profile bekommen die eigenen Kategorien als Kopie")
+  check(acc._profiles.Twink.groups and acc._profiles.Twink.groups[1].name == "A" and acc._profiles.Twink.groups ~= acc.groups and acc.layoutVer == 4, "0.12: andere Profile bekommen die eigenen Kategorien als Kopie")
 end
 
 -- ===== 0.12: Bereiche =====
@@ -1310,7 +1318,7 @@ do
   check(#ns.Zones() == 0 and zoneHeaders(w) == "", "0.12: anfangs keine Bereiche")
   local z = ns.ApplyTemplate("craft")
   check(z and z.name == "Handwerk" and ns.ZoneOf("c:trade") == z.id and ns.ZoneOf("c:quest") == nil, "0.12: Vorlage Handwerk mit Handwerkswaren")
-  check(zoneHeaders(w) == "Handwerk", "0.12: Bereich mit Ueberschrift im Fenster")
+  check(zoneHeaders(w) == "Allgemein,Handwerk", "0.12: Bereich mit Ueberschrift im Fenster")
   local zh = zoneHeaderOf(w, "Handwerk")
   local th = headerOf(w, "Handwerkswaren")
   local qh = headerOf(w, "Quest")
@@ -1335,7 +1343,7 @@ do
   check(w.zoneEdit and w.zoneEdit.shown and w.zoneEdit.text == "Neuer Bereich", "0.12: Ueberschrift wird zum Eingabefeld")
   w.zoneEdit.text = "Aufgaben"
   w.zoneEdit.scripts.OnEnterPressed(w.zoneEdit)
-  check(z2.name == "Aufgaben" and zoneHeaders(w) == "Handwerk,Aufgaben", "0.12: Name uebernommen")
+  check(z2.name == "Aufgaben" and zoneHeaders(w) == "Allgemein,Handwerk,Aufgaben", "0.12: Name uebernommen")
   check(ns.AddZone("Aufgaben").name == "Aufgaben 2", "0.12: belegter Name bekommt eine Zahl")
   ns.DissolveZone(ns.Zones()[3].id)
   -- Bereiche ordnen per Ziehen
@@ -1346,7 +1354,7 @@ do
   hw.IsMouseOver = function() return true end
   ah.scripts.OnDragStop(ah)
   hw.IsMouseOver = nil
-  check(ns.Zones()[1].name == "Aufgaben" and zoneHeaders(w) == "Aufgaben,Handwerk", "0.12: Bereiche umsortiert")
+  check(ns.Zones()[1].name == "Aufgaben" and zoneHeaders(w) == "Allgemein,Aufgaben,Handwerk", "0.12: Bereiche umsortiert")
   -- Kategorie per Ziehen in einen Bereich, Feld "+ Neuer Bereich" beim Ziehen
   local eh = headerOf(w, "Ausrüstung")
   eh.scripts.OnDragStart(eh)
@@ -1383,7 +1391,7 @@ do
   check(#sp.zoneRows >= 2 and sp.zoneRows[1].name.text.text == "Aufgaben" and sp.zoneRows[1].check.enabled, "0.12: Einstellen zeigt die Bereiche")
   sp.zoneRows[1].check.checked = false
   sp.zoneRows[1].check.scripts.OnClick(sp.zoneRows[1].check)
-  check(PeonBagsDB.bagZonesOff[z2.id] and zoneHeaders(w) == "Handwerk" and headerOf(w, "Quest") ~= nil, "0.12: Bereich in den Taschen abgewaehlt, Quest steht lose")
+  check(PeonBagsDB.bagZonesOff[z2.id] and zoneHeaders(w) == "Allgemein,Handwerk" and headerOf(w, "Quest") ~= nil, "0.12: Bereich in den Taschen abgewaehlt, Quest steht lose")
   sp.zoneRows[1].check.checked = true
   sp.zoneRows[1].check.scripts.OnClick(sp.zoneRows[1].check)
   local qrow
@@ -1401,8 +1409,11 @@ do
   check(PeonBagsDB.zoneCats["g" .. g.id] == nil, "0.12: geloeschte eigene Kategorie verlaesst ihren Bereich")
 end
 
--- ===== 0.12: Schnellfilter =====
+-- ===== 0.12: Schnellfilter (ab 0.13 Standard aus) =====
 do
+  check(PeonBagsDB.filterBar == false and not w.filterBar.shown, "0.13: Schnellfilter anfangs aus")
+  PeonBagsDB.filterBar = true
+  mod:Fire("CHANGED", "filterBar")
   check(w.filterBar.shown and #w.filterBtns >= 5, "0.12: Schnellfilter sichtbar mit Neu, Quest, Ausruestung und den Bereichen")
   check(w.content.points[1][3] == -(84 + 22), "0.12: Inhalt rutscht unter die Schnellfilter")
   local qb
@@ -1564,6 +1575,66 @@ do
   out[#out + 1] = ""
   mod:Fire("CHANGED", "style")
   check(out[#out]:find("/reload") ~= nil, "0.12: Wechsel des Designs wirkt nach /reload")
+end
+
+-- ===== 0.13: Allgemein, leere Kategorien beim Ziehen, Platzhintergrund =====
+do
+  local bw2 = ns.windows.bag
+  bw2:Set("Layout", "custom")
+  PeonBagsDB.bagCatsOff = {}
+  local z = ns.AddZone("Lager")
+  ns.SetZone("c:trade", z.id)
+  ns.ShowBags()
+  check(zoneHeaders(bw2):find("^Allgemein,") ~= nil, "0.13: Standardbereich Allgemein oben: " .. zoneHeaders(bw2))
+  local gh = zoneHeaderOf(bw2, "Allgemein")
+  check(gh.zoneID == 0 and gh.key == "z:general", "0.13: Allgemein hat keinen eigenen Eintrag in den Bereichen")
+  gh.scripts.OnClick(gh, "LeftButton")
+  check(PeonBagsDB.bagCollapsed["z:general"] and headerOf(bw2, "Ausrüstung") == nil and headerOf(bw2, "Quest") ~= nil, "0.13: Allgemein einklappbar")
+  gh = zoneHeaderOf(bw2, "Allgemein")
+  gh.scripts.OnClick(gh, "LeftButton")
+  local gm = ns.ZoneMenuItems(bw2, 0)
+  check(gm[1].text == "Neuer Bereich", "0.13: Menue von Allgemein")
+  -- Handwerkswaren auf Allgemein ziehen: ohne Bereich
+  local th = headerOf(bw2, "Handwerkswaren")
+  th.scripts.OnDragStart(th)
+  local gh2 = zoneHeaderOf(bw2, "Allgemein")
+  gh2.IsMouseOver = function() return true end
+  th.scripts.OnDragStop(th)
+  gh2.IsMouseOver = nil
+  check(ns.ZoneOf("c:trade") == nil, "0.13: auf Allgemein gezogen: ohne Bereich")
+  while ns.Zones()[1] do ns.DissolveZone(ns.Zones()[1].id) end
+  check(zoneHeaders(bw2) == "", "0.13: ohne Bereiche keine Ueberschrift Allgemein")
+  -- Gegenstand aufnehmen haelt die Anordnung (die leeren Kategorien kommen nur unten dazu)
+  local g = ns.AddGroup("Leer13")
+  bw2:Set("Empty", "drag")
+  bw2.frame.IsMouseOver = function() return true end
+  ns.RefreshBags()
+  local fr = bw2.frozen
+  local q = headerOf(bw2, "Quest")
+  local qy = q.points[1][5]
+  cursor = { "item", 25, "|cnIQ2:|Hitem:25|h[x]|h|r" }
+  ns.OnCursor()
+  check(headerOf(bw2, "Leer13") ~= nil and bw2.frozen == fr and headerOf(bw2, "Quest").points[1][5] == qy, "0.13: Gegenstand aufgenommen: leere Kategorie unten, sonst bleibt alles")
+  cursor = nil
+  ns.OnCursor()
+  check(headerOf(bw2, "Leer13") == nil, "0.13: losgelassen: leere Kategorie wieder weg")
+  bw2.frame.IsMouseOver = nil
+  ns.DeleteGroup(g.id)
+  -- Platzhintergrund
+  local empty
+  for s = 1, 16 do if not bags[0].items[s] then empty = ns.slots[0][s] break end end
+  check(PeonBagsDB.slotBg == "plain" and empty.peonPlain == nil, "0.13: Standard ohne Symbol (Nachbau ohne Bild faellt auf das Symbol zurueck)")
+  local tex = W("Texture")
+  empty.icon = tex
+  ns.UpdateSlot(empty)
+  check(empty.peonPlain and tex.color and tex.color[1] < 0.1, "0.13: leerer Platz als dunkle Flaeche ohne Symbol")
+  PeonBagsDB.slotBg = "icon"
+  ns.UpdateSlot(empty)
+  check(not empty.peonPlain and tex.tex == "Interface\\PaperDoll\\UI-Backpack-EmptySlot", "0.13: mit Symbol wie Blizzard")
+  PeonBagsDB.slotBg = "plain"
+  empty.icon = nil
+  check(bw2.inset, "0.13: hellerer Bereich hinter den Plaetzen")
+  ns.HideBags()
 end
 
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") then n = n + 1 end end

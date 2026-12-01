@@ -65,7 +65,8 @@ local function UpdateGuildSlot(b)
     b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil
     b.hasItem = info and true or nil
     local SIT, SIC, SID = rawget(_G, "SetItemButtonTexture"), rawget(_G, "SetItemButtonCount"), rawget(_G, "SetItemButtonDesaturated")
-    if SIT then pcall(SIT, b, info and info.iconFileID or nil) elseif b.icon then b.icon:SetTexture(info and info.iconFileID or nil) end
+    if not info then ns.EmptyLook(b)   -- ab 0.13 wie die leeren Plaetze der Taschen
+    elseif SIT then pcall(SIT, b, info.iconFileID) elseif b.icon then b.icon:SetTexture(info.iconFileID) end
     if SIC then pcall(SIC, b, info and info.stackCount or 0) end
     if SID then pcall(SID, b, info and info.isLocked or false) end
     local SQ = rawget(_G, "SetItemButtonQuality")

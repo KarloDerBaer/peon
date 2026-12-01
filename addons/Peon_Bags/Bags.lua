@@ -28,7 +28,7 @@ ns.PRESET_KEYS = { "Pack", "Fill", "Narrow", "Balance", "Stack", "FreeStack", "E
 ns.PRESETS = {
     { key = "stacked",  Pack = false, Fill = false, Narrow = false, Balance = false, Stack = false, FreeStack = false, Empty = "hint", AutoCols = false, Merge = false },
     { key = "loose",    Pack = true,  Fill = false, Narrow = false, Balance = false, Stack = false, FreeStack = false, Empty = "hint", AutoCols = false, Merge = false },
-    { key = "balanced", Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = false, Empty = "slot", AutoCols = false, Merge = false },
+    { key = "balanced", Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = false, Empty = "drag", AutoCols = false, Merge = false },
     { key = "compact",  Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = true,  Empty = "drag", AutoCols = true,  Merge = true },
 }
 -- Anordnung festhalten (ab 0.12): nie, solange die Maus im Fenster ist, bis zum Schliessen
@@ -64,11 +64,21 @@ local function Migrate(_, acc)
     local function Hold(t)
         if t.holdLayout == true then t.holdLayout = "mouse" elseif t.holdLayout == false then t.holdLayout = "off" end
     end
+    -- ab 0.13 (layoutVer 4): leere eigene Kategorien unten beim Ziehen statt als Platz, Schnellfilter aus
+    local function V4(t)
+        if (acc.layoutVer or 0) >= 4 then return end
+        for _, k in ipairs({ "bag", "bank", "guild" }) do
+            if t[k .. "Empty"] == "slot" then t[k .. "Empty"] = "drag" end
+        end
+        if t.filterBar ~= nil then t.filterBar = false end
+    end
     Hold(acc)
+    V4(acc)
     if type(acc._profiles) == "table" then
         for _, prof in pairs(acc._profiles) do
             if type(prof) == "table" then
                 Hold(prof)
+                V4(prof)
                 if (acc.layoutVer or 0) < 3 and next(prof) ~= nil then
                     for _, k in ipairs(IN_PROFILE) do
                         if prof[k] == nil and acc[k] ~= nil then prof[k] = CopyValue(acc[k]) end
@@ -85,7 +95,7 @@ local function Migrate(_, acc)
             acc[k .. "Balance"], acc[k .. "Stack"] = on, on
         end
     end
-    if (acc.layoutVer or 0) >= 2 then acc.layoutVer = 3 return end
+    if (acc.layoutVer or 0) >= 2 then acc.layoutVer = 4 return end
     local hasGroups = type(acc.groups) == "table" and #acc.groups > 0
     local function Off(keepOld)
         local t = {}
@@ -105,7 +115,7 @@ local function Migrate(_, acc)
             acc[k .. "CatsOff"] = Off(true)
         end
     end
-    acc.layoutVer = 3
+    acc.layoutVer = 4
 end
 
 local function CatList() local t = {} for i, c in ipairs(ns.CATS) do t[i] = c end return t end
@@ -168,7 +178,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         bagBalance   = true, bankBalance = true, guildBalance = true,     -- ab 0.11: Zeilen ausgleichen
         bagStack     = true, bankStack = true, guildStack = true,         -- ab 0.11: Abschnitte stapeln
         bagFreeStack = false, bankFreeStack = false, guildFreeStack = false, -- freie Plaetze als ein Platz
-        bagEmpty     = "slot", bankEmpty = "slot", guildEmpty = "slot",   -- leere eigene Bereiche
+        bagEmpty     = "drag", bankEmpty = "drag", guildEmpty = "drag",   -- leere eigene Kategorien (ab 0.13 Standard: unten beim Ziehen)
         bagAutoCols  = false, bankAutoCols = false, guildAutoCols = false, -- Spaltenzahl automatisch
         bagMerge     = false, bankMerge = false, guildMerge = false,      -- ab 0.12: gleiche Gegenstaende als ein Platz
         bagWidths    = {}, bankWidths = {}, guildWidths = {},             -- [Abschnitt] = Spalten
@@ -178,11 +188,12 @@ local mod = Peon:NewModule(ADDON_NAME, {
         -- ab 0.12: Aussehen, Schnellfilter, Fusszeile
         style        = "peon",    -- peon (wie Broker) | blizzard (wie bis 0.11), wirkt nach /reload
         transparency = 0,         -- Transparenz des Hintergrunds in Prozent
-        filterBar    = true,      -- Schnellfilter unter der Suche
+        filterBar    = false,     -- Schnellfilter unter der Suche (ab 0.13 Standard aus)
+        slotBg       = "plain",   -- ab 0.13: Hintergrund leerer Plaetze: plain (ohne Symbol) | icon (wie Blizzard)
         filterOff    = {},        -- [Filter] = true: Knopf ausgeblendet (new, quest, equip, z:<id>)
         footParts    = { gold = true },   -- Teile der Fusszeile: gold, free, vendor, market
         footCurrencies = {},      -- Waehrungen in der Fusszeile (Nummern)
-        layoutVer    = 3,
+        layoutVer    = 4,
     },
     ranges = {
         bagCols = { 6, 24, 1 }, bankCols = { 6, 24, 1 }, guildCols = { 6, 24, 1 },
@@ -191,7 +202,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
     },
     choices  = { bagLayout = LAYOUTS, bankLayout = LAYOUTS, guildLayout = LAYOUTS,
                  bagEmpty = EMPTY_MODES, bankEmpty = EMPTY_MODES, guildEmpty = EMPTY_MODES,
-                 setupTab = { cats = true, layout = true }, holdLayout = HOLD_MODES, style = STYLES },
+                 setupTab = { cats = true, layout = true }, holdLayout = HOLD_MODES, style = STYLES,
+                 slotBg = { plain = true, icon = true } },
     migrate  = Migrate,
     keepOnReset = KeepOnReset(),
     keepInProfile = KeepInProfile(),
