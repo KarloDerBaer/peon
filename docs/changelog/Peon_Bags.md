@@ -2,6 +2,23 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.16.0
+
+Kurz: Neben „Sortieren“ steht das Häkchen „Kategorien“. Nimmst du es heraus, stehen die Gegenstände jedes Bereichs ohne Überschriften hintereinander. Ziehst du einen Gegenstand, erscheinen die Kategorien wieder.
+
+- 0.16.0 (01.12.2026, Wunsch KarloDerBaer):
+  - **Neu, Häkchen „Kategorien“** (`<Fenster>ShowCats`, Standard an) in Taschen, Bank und Gildenbank hinter den Knöpfen links. Aus: Je Bereich ein Abschnitt ohne Überschrift mit allen Gegenständen in ihrer Reihenfolge. Hängt ein Gegenstand am Mauszeiger oder wird eine Überschrift gezogen, erscheinen die Kategorien. Bei Klassisch ausgegraut.
+  - **Geändert:** Die Gildenbank ist mindestens 530 breit, damit das Häkchen neben ihre drei Knöpfe passt. Im Blizzard-Design stehen Taschen, Bank und Gilde mittig zwischen Häkchen und „Einstellen“.
+  - Tests: `test_bags.lua`.
+
+## 0.15.0
+
+Kurz: Die Reiter der Bereiche sehen jetzt aus wie eine Taskleiste: ein dunkles Band mit flachen Knöpfen, darunter eine goldene Linie als Grenze zum Inhalt.
+
+- 0.15.0 (01.12.2026, Anmerkung KarloDerBaer zu 0.14):
+  - **Geändert, Reiter der Bereiche:** dunkles Band über die ganze Breite, flache Knöpfe statt Blizzards Reitergrafik. Der gewählte Knopf ist hell mit weißer Schrift und goldener Unterkante. Unter dem Band liegt eine goldene Linie, danach etwas Abstand zum Inhalt.
+  - Tests: `test_bags.lua`.
+
 ## 0.14.0
 
 Kurz: Oben im Fenster gibt es Reiter: „Alles“ zeigt alle Bereiche, daneben je ein Reiter für Allgemein und jeden Bereich. Die Leiste rollt mit dem Mausrad, wenn es viele sind.

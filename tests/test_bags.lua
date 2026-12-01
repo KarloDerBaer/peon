@@ -1227,7 +1227,7 @@ do
   local dp = w.charDD.points[1]
   check(dp[1] == "TOPLEFT" and dp[2] == w.frame and dp[4] == w.barX + w.bar:GetWidth() + 8, "Auswahl neben der Taschenleiste")
   check(w.minW >= w.barX + w.bar:GetWidth() + 8 + 100 + 8 + w.search:GetWidth() + 12 and w.frame.w >= w.minW, "Mindestbreite fuer Leiste, Auswahl und Suche")
-  check(w.ortBar.points[1][2] == w.ortMid and w.ortMid.points[1][2] == w.sortBtn and w.ortMid.points[2][2] == w.setupBtn, "Ortknoepfe mittig zwischen Sortieren und Einstellen")
+  check(w.ortBar.points[1][2] == w.ortMid and w.ortMid.points[1][2] == w.catsCheck.label and w.ortMid.points[2][2] == w.setupBtn, "Ortknoepfe mittig zwischen Haekchen Kategorien (ab 0.16) und Einstellen")
   mod:ShowSaved("Anna Beispiel")
 
   -- Bank unterwegs: eigener Charakter, mit den Einstellungen der Bank
@@ -1704,6 +1704,32 @@ do
   check(not bw3.bgTex.shown, "0.14: Grau wie 0.13")
   PeonBagsDB.bgStyle = "brown"
   PeonBagsDB.bagCatsOff = {}
+  ns.HideBags()
+end
+
+-- ===== 0.16: Haekchen Kategorien =====
+do
+  local bw4 = ns.windows.bag
+  check(bw4.catsCheck and bw4.catsCheck.label.text == "Kategorien" and bw4.catsCheck.points[1][4] == 84, "0.16: Haekchen Kategorien hinter Sortieren")
+  check(ns.windows.bank.catsCheck and ns.windows.guild.catsCheck, "0.16: auch in Bank und Gildenbank")
+  bw4:Set("Layout", "type")
+  PeonBagsDB.bagCatsOff = {}
+  ns.ShowBags()
+  check(bw4.catsCheck.checked and headerOf(bw4, "Quest") ~= nil, "0.16: angekreuzt mit Kategorien")
+  bw4.catsCheck.checked = false
+  bw4.catsCheck.scripts.OnClick(bw4.catsCheck)
+  check(PeonBagsDB.bagShowCats == false and headers(bw4) == "" and ns.slots[0][6].shown and ns.slots[0][3].shown, "0.16: ohne Kategorien: alle Gegenstaende ohne Ueberschriften")
+  local y1, y2 = ns.slots[0][6].points[1][5], ns.slots[0][3].points[1][5]
+  check(y1 == y2, "0.16: Gegenstaende folgen aufeinander in einer Reihe")
+  cursor = { "item", 25, "|cnIQ2:|Hitem:25|h[x]|h|r" }
+  ns.OnCursor()
+  check(headerOf(bw4, "Quest") ~= nil, "0.16: beim Ziehen eines Gegenstands erscheinen die Kategorien")
+  cursor = nil
+  ns.OnCursor()
+  check(headers(bw4) == "", "0.16: losgelassen wieder ohne")
+  bw4:Set("Layout", "classic")
+  check(not bw4.catsCheck.enabled and bw4.catsCheck.alpha == 0.45, "0.16: bei Klassisch ausgegraut")
+  bw4:Set("ShowCats", true)
   ns.HideBags()
 end
 

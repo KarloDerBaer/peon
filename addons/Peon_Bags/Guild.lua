@@ -294,7 +294,7 @@ function ns.InitGuild()
         -- ab 0.8 derselbe Rahmen wie die Bank, das Bild zeigt das Symbol des gewaehlten Fachs
         template = "PortraitFrameTemplate", portrait = "Interface\Icons\INV_Misc_Bag_10_Blue",
         point = { "TOPLEFT", 50, -120 },
-        minWidth = 430,   -- drei Knoepfe links neben dem Bild und "Einstellen" rechts
+        minWidth = 530,   -- drei Knoepfe und ab 0.16 das Haekchen Kategorien links, "Einstellen" rechts
         onHide = function()
             if ns.guildOpen and not byGame then CloseGuild() end
             if StaticPopup_Hide then pcall(StaticPopup_Hide, "PEON_BAGS_GB_DEPOSIT"); pcall(StaticPopup_Hide, "PEON_BAGS_GB_WITHDRAW") end

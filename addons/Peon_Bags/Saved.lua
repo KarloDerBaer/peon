@@ -516,7 +516,8 @@ local function BuildOrtBar(w)
     -- in der gespeicherten Ansicht ausgeblendet ist, bleibt die Stelle gleich)
     local mid = CreateFrame("Frame", nil, w.frame)
     mid:SetHeight(22)
-    if w.sortBtn then mid:SetPoint("LEFT", w.sortBtn, "RIGHT", 0, 0) else mid:SetPoint("LEFT", w.buttons, "LEFT", 0, 0) end
+    if w.catsCheck then mid:SetPoint("LEFT", w.catsCheck.label, "RIGHT", 4, 0)   -- ab 0.16 hinter dem Haekchen Kategorien
+    elseif w.sortBtn then mid:SetPoint("LEFT", w.sortBtn, "RIGHT", 0, 0) else mid:SetPoint("LEFT", w.buttons, "LEFT", 0, 0) end
     if w.setupBtn then mid:SetPoint("RIGHT", w.setupBtn, "LEFT", 0, 0) else mid:SetPoint("RIGHT", w.frame, "TOPRIGHT", -12, -65) end
     local bar = CreateFrame("Frame", nil, w.frame)
     bar:SetPoint("CENTER", mid, "CENTER", 0, 0)

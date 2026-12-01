@@ -308,6 +308,8 @@ L.BGSTYLE          = "Background (Peon design)"
 L.BGSTYLE_BROWN    = "Brown (like Broker)"
 L.BGSTYLE_LIGHT    = "Light grey"
 L.BGSTYLE_GREY     = "Grey"
+L.CATS_CHECK       = "Categories"
+L.CATS_CHECK_TIP   = "Ticked: headings of the categories. Unticked: the items of each area follow each other without headings. While you drag an item, the categories are always shown."
 L.BGSTYLE_HINT     = "Background behind the slots. Brown is the picture from the left column in Broker, enlarged to fill the window."
 
 if GetLocale() == "deDE" then
@@ -612,5 +614,7 @@ if GetLocale() == "deDE" then
     L.BGSTYLE_BROWN    = "Braun (wie Broker)"
     L.BGSTYLE_LIGHT    = "Hellgrau"
     L.BGSTYLE_GREY     = "Grau"
+    L.CATS_CHECK       = "Kategorien"
+    L.CATS_CHECK_TIP   = "Angekreuzt: mit den Überschriften der Kategorien. Nicht angekreuzt: Die Gegenstände eines Bereichs folgen ohne Überschriften aufeinander. Solange du einen Gegenstand ziehst, erscheinen die Kategorien immer."
     L.BGSTYLE_HINT     = "Hintergrund hinter den Plätzen. Braun ist das Bild aus der linken Spalte in Broker, so vergrößert, dass es das Fenster füllt."
 end

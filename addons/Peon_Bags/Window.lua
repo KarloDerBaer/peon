@@ -192,10 +192,10 @@ function ns.NewWindow(key, opts)
     -- Reiter der Bereiche oben im Inhalt (ab 0.14): "Alles", "Allgemein", je Bereich einer, waagerecht rollbar
     if w.search then
         local sf = CreateFrame("ScrollFrame", nil, f)
-        sf:SetHeight(TAB_H)
+        sf:SetHeight(TAB_H - 4)
         sf:EnableMouseWheel(true)
         local child = CreateFrame("Frame", nil, sf)
-        child:SetSize(1, TAB_H)
+        child:SetSize(1, TAB_H - 4)
         sf:SetScrollChild(child)
         sf:SetScript("OnMouseWheel", function(self, delta) w:ScrollZoneTabs(-delta * 60) end)
         sf:Hide()
@@ -942,6 +942,39 @@ function Window:UpdateFilterBar()
     return on
 end
 
+-- Kategorien ausblenden (ab 0.16, Haekchen "Kategorien"): Je Bereich ein Abschnitt ohne Ueberschrift mit allen
+-- Gegenstaenden in ihrer Reihenfolge. Haengt ein Gegenstand am Mauszeiger oder wird eine Ueberschrift gezogen,
+-- bleiben die Kategorien sichtbar (Ziele zum Ablegen). Leere Kategorien gibt es dann ohnehin nur beim Ziehen.
+function Window:CatsShown()
+    return self:Setting("ShowCats") ~= false or self:Layout() == "classic"
+end
+
+function Window:HideCatHeaders(sections)
+    if self.catsCheck then
+        local classic = self:Layout() == "classic"
+        self.catsCheck:SetChecked(self:Setting("ShowCats") ~= false)
+        if classic then self.catsCheck:Disable() else self.catsCheck:Enable() end
+        self.catsCheck:SetAlpha(classic and 0.45 or 1)
+    end
+    if self:CatsShown() or ns.CursorItem() or self.dragKey then return sections end
+    local out, byZone = {}, {}
+    for _, sec in ipairs(sections) do
+        if sec.title and not sec.emptyBottom then
+            local zk = sec.zone or 0
+            local m = byZone[zk]
+            if not m then
+                m = { items = {}, key = "m:" .. zk, zone = sec.zone, merged = true }
+                byZone[zk] = m
+                out[#out + 1] = m
+            end
+            for _, b in ipairs(sec.items) do m.items[#m.items + 1] = b end
+        elseif not sec.title then
+            out[#out + 1] = sec
+        end
+    end
+    return out
+end
+
 -- Abschnitte nach dem gewaehlten Filter
 function Window:FilterSections(sections)
     local fk = self.quickFilter
@@ -1006,16 +1039,50 @@ function Window:ScrollZoneTabs(dx)
     if self.tabRight then if v < max then self.tabRight:Enable() else self.tabRight:Disable() end end
 end
 
+-- Ab 0.15 wie eine Taskleiste (Wunsch KarloDerBaer): dunkles Band ueber die ganze Breite, darin flache Knoepfe,
+-- der gewaehlte hell mit goldener Unterkante, unter dem Band eine goldene Linie als Grenze zum Bereich.
+local BAR_H = TAB_H - 4   -- Hoehe des Bands, darunter 4 Punkte Abstand zum Inhalt
+
+local function TabBand(w)
+    if w.tabBand then return w.tabBand end
+    local band = CreateFrame("Frame", nil, w.frame)
+    band:SetHeight(BAR_H)
+    band.bg = band:CreateTexture(nil, "BACKGROUND")
+    band.bg:SetAllPoints()
+    band.bg:SetColorTexture(0, 0, 0, 0.5)
+    band.top = band:CreateTexture(nil, "BORDER")
+    band.top:SetPoint("TOPLEFT", 0, 0)
+    band.top:SetPoint("TOPRIGHT", 0, 0)
+    band.top:SetHeight(1)
+    band.top:SetColorTexture(1, 1, 1, 0.08)
+    band.line = band:CreateTexture(nil, "BORDER")
+    band.line:SetPoint("BOTTOMLEFT", 0, 0)
+    band.line:SetPoint("BOTTOMRIGHT", 0, 0)
+    band.line:SetHeight(1)
+    band.line:SetColorTexture(1, 0.82, 0, 0.55)
+    band:Hide()
+    w.tabBand = band
+    return band
+end
+
 local function ZoneTabButton(w, i)
     local t = w.zoneTabBtns[i]
     if t then return t end
-    local ok
-    ok = pcall(function() t = CreateFrame("Button", nil, w.tabChild, "PanelTopTabButtonTemplate") end)
-    if not ok or not t then t = CreateFrame("Button", nil, w.tabChild, "UIPanelButtonTemplate") t.peonPlain = true end
-    t:SetHeight(TAB_H - 2)
+    t = CreateFrame("Button", nil, w.tabChild)
+    t:SetHeight(BAR_H - 4)
+    t.bg = t:CreateTexture(nil, "BACKGROUND")
+    t.bg:SetAllPoints()
+    t.sel = t:CreateTexture(nil, "BORDER")
+    t.sel:SetPoint("BOTTOMLEFT", 0, 0)
+    t.sel:SetPoint("BOTTOMRIGHT", 0, 0)
+    t.sel:SetHeight(2)
+    t.sel:SetColorTexture(1, 0.82, 0, 1)
+    t.label = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    t.label:SetPoint("CENTER", 0, 1)
+    local hl = t:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.1)
     t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    -- Blizzards Vorlage setzt beim Zeigen die Breite neu: danach wieder die eigene
-    t:HookScript("OnShow", function(self) if self.peonW then self:SetWidth(self.peonW) end end)
     t:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
             if self.zkey ~= nil then ns.ShowMenu(self, ns.ZoneMenuItems(w, self.zkey)) end
@@ -1023,7 +1090,6 @@ local function ZoneTabButton(w, i)
         end
         mod:Call("Reiter", w.SetZoneTab, w, self.zkey)
     end)
-    -- Ueberschrift oder Gegenstand auf einen Reiter: wie auf die Ueberschrift des Bereichs
     t:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(self.ztext or "", 1, 1, 1)
@@ -1035,52 +1101,61 @@ local function ZoneTabButton(w, i)
     return t
 end
 
+local function TabLook(t, sel)
+    if sel then
+        t.bg:SetColorTexture(1, 0.82, 0, 0.22)
+        t.label:SetTextColor(1, 1, 1)
+    else
+        t.bg:SetColorTexture(1, 1, 1, 0.05)
+        t.label:SetTextColor(1, 0.82, 0)
+    end
+    t.sel:SetShown(sel)
+    t.peonSel = sel
+end
+
 -- Reiter anordnen. top = Abstand von oben im Fenster, full = Breite des Inhalts. Rueckgabe: sichtbar?
 function Window:LayoutZoneTabs(list, top, full)
     local sf = self.tabScroll
     if not sf then return false end
+    local band = TabBand(self)
     if not list then
         sf:Hide()
+        band:Hide()
         self.tabLeft:Hide(); self.tabRight:Hide()
         return false
     end
     local f = self.frame
-    local x, selX, selW = 0, 0, 0
-    local UI = UIKit()
+    local x, selX, selW = 2, 0, 0
     for i, d in ipairs(list) do
         local t = ZoneTabButton(self, i)
         t.zkey, t.ztext = d.key, d.text
-        t:SetText(d.text)
-        local fs = t.GetFontString and t:GetFontString()
-        local tw = fs and fs.GetStringWidth and fs:GetStringWidth()
-        local bw = math.max(50, (ns.Num(tw) and tw or #d.text * 6) + 24)
-        t.peonW = bw
+        t.label:SetText(d.text)
+        local tw = t.label:GetStringWidth()
+        local bw = math.max(44, (ns.Num(tw) and tw or #d.text * 6) + 20)
         t:SetWidth(bw)
         t:ClearAllPoints()
-        t:SetPoint("BOTTOMLEFT", self.tabChild, "BOTTOMLEFT", x, 0)
+        t:SetPoint("LEFT", self.tabChild, "LEFT", x, 0)
         t:Show()
         local sel = d.key == self.zoneTab
-        if t.peonPlain then
-            ns.SetButtonOn(t, sel)
-        else
-            local fn = rawget(_G, sel and "PanelTemplates_SelectTab" or "PanelTemplates_DeselectTab")
-            if type(fn) == "function" then pcall(fn, t) end
-            if UI and UI.FitTab then pcall(UI.FitTab, t) end
-            t:SetWidth(bw)
-        end
+        TabLook(t, sel)
         if sel then selX, selW = x, bw end
-        x = x + bw + 2
+        x = x + bw + 3
     end
     for i = #list + 1, #self.zoneTabBtns do self.zoneTabBtns[i]:Hide() end
-    self.tabChild:SetWidth(math.max(1, x))
+    self.tabChild:SetSize(math.max(1, x), BAR_H)
+    -- Band ueber die volle Breite des Inhalts
+    local lv = f:GetFrameLevel()
+    local lvl = (type(lv) == "number" and lv or 1) + 5
+    band:ClearAllPoints()
+    band:SetPoint("TOPLEFT", f, "TOPLEFT", PAD - 4, -top)
+    band:SetWidth(full + 8)
+    band:SetFrameLevel(lvl - 1)
+    band:Show()
     local over = x > full
     local view = over and (full - 40) or full
     sf:ClearAllPoints()
     sf:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + (over and 20 or 0), -top)
-    sf:SetSize(math.max(1, view), TAB_H)
-    -- ueber dem Hintergrund des Peon-Designs
-    local lv = f:GetFrameLevel()
-    local lvl = (type(lv) == "number" and lv or 1) + 5
+    sf:SetSize(math.max(1, view), BAR_H)
     sf:SetFrameLevel(lvl)
     self.tabLeft:SetFrameLevel(lvl)
     self.tabRight:SetFrameLevel(lvl)
@@ -1672,6 +1747,7 @@ function Window:Arrange(sections, allButtons)
     self.content:ClearAllPoints()
     self.content:SetPoint("TOPLEFT", PAD, -self.topH)
     sections = self:FilterSections(sections)
+    sections = self:HideCatHeaders(sections)   -- ab 0.16
 
     -- 1. Bloecke: Ueberschrift beschriften, Breite der Ueberschrift messen
     local blocks = {}

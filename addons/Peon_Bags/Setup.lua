@@ -712,8 +712,26 @@ end
 ---------------------------------------------------------------------------
 -- Knopf "Einstellen": rechts in der Knopfreihe
 ---------------------------------------------------------------------------
+-- Haekchen "Kategorien" hinter den Knoepfen links (ab 0.16, Wunsch KarloDerBaer): angekreuzt mit den Ueberschriften
+-- der Kategorien, sonst laufen die Gegenstaende je Bereich ohne Ueberschriften durch. Beim Ziehen immer mit.
+function Window:AddCatsCheck()
+    local w = self
+    local c = CreateFrame("CheckButton", nil, self.buttons, "UICheckButtonTemplate")
+    c:SetSize(22, 22)
+    c:SetPoint("LEFT", self.buttons, "LEFT", self.btnX, 0)
+    c.label = c:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    c.label:SetPoint("LEFT", c, "RIGHT", 0, 1)
+    c.label:SetText(L.CATS_CHECK)
+    c:SetScript("OnClick", function(self) w:Set("ShowCats", self:GetChecked() and true or false) end)
+    Tip(c, L.CATS_CHECK, L.CATS_CHECK_TIP)
+    self.btnX = self.btnX + 22 + 70
+    self.catsCheck = c
+    return c
+end
+
 function Window:AddSetupButton()
     local w = self
+    self:AddCatsCheck()   -- ab 0.16
     local b = ns.SmallButton(self.frame, L.BTN_SETUP, 90, L.BTN_SETUP_TIP, function() w:ToggleSetup() end)
     b:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -12, -55)
     self.setupBtn = b
