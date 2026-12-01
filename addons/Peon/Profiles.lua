@@ -21,6 +21,9 @@
 --           ins aktuelle Profil kopieren), Delete(name), Values(mod)
 --   API 26: Peon.Profiles.Current(), Use(name) (dieser Charakter nutzt name, fehlt es, entsteht es als Kopie),
 --           Create(name, leer) (neues Profil, Kopie des aktuellen oder mit leer = true aus Standardwerten), MAX
+--   API 30: Profil je Modul. Ein Charakter kann fuer ein einzelnes Modul ein anderes Profil waehlen als fuer Peon:
+--           Override(mod), CurrentFor(mod), UseFor(mod, name) (name nil = wie Peon). mod = Modul oder sein Schluessel.
+--           Gespeichert in PeonCharDB.modProfiles[Schluessel des Moduls] = Name.
 -- Befehl: /peon profil [benutzen | neu | leer | kopieren | loeschen <Name> | standard], Optionsseite Peon > Profile.
 
 local ADDON_NAME, ns = ...
@@ -77,6 +80,25 @@ function P.Current()
     local c = rawget(_G, "PeonCharDB")
     local name = type(c) == "table" and c.profile
     return (type(name) == "string" and P.Find(name)) or P.DEFAULT
+end
+
+-- API 30: Profil je Modul (nur dieser Charakter). Rueckgabe: Name oder nil (= wie Peon)
+local function ModOf(m)
+    if type(m) == "string" then return Peon.GetModule and Peon:GetModule(m) or nil end
+    return type(m) == "table" and m or nil
+end
+
+function P.Override(m)
+    m = ModOf(m)
+    local c = rawget(_G, "PeonCharDB")
+    local t = type(c) == "table" and c.modProfiles
+    local name = m and type(t) == "table" and t[m.key] or nil
+    return (type(name) == "string" and P.Find(name)) or nil
+end
+
+-- Profil, das ein Modul fuer diesen Charakter nutzt
+function P.CurrentFor(m)
+    return P.Override(m) or P.Current()
 end
 
 local function Modules()
@@ -136,7 +158,7 @@ function P._Attach(mod)
         acc._profiles[P.DEFAULT] = nil
         if type(std) == "table" then for k, v in pairs(std) do acc[k] = v end end
     end
-    mod:_SwitchProfile(P.Current(), false)
+    mod:_SwitchProfile(P.CurrentFor(mod), false)
 end
 
 ---------------------------------------------------------------------------
@@ -152,10 +174,9 @@ function P.Create(name, empty)
     for _ in pairs(l) do c = c + 1 end
     if c >= P.MAX then return false, "full" end
     l[name] = { t = Now() }
-    local cur = P.Current()
     for _, mod in ipairs(Modules()) do
         mod.acc._profiles = type(mod.acc._profiles) == "table" and mod.acc._profiles or {}
-        mod.acc._profiles[name] = empty and {} or mod:_ProfileValues(cur)
+        mod.acc._profiles[name] = empty and {} or mod:_ProfileValues(P.CurrentFor(mod))   -- ab API 30 je Modul
     end
     return true, name
 end
@@ -175,9 +196,32 @@ function P.Use(name)
     if key and type(Peon.db.profileUsers) == "table" then Peon.db.profileUsers[key] = found end
     local n = 0
     for _, mod in ipairs(Modules()) do
-        if mod:_SwitchProfile(found, true) then n = n + 1 end
+        -- ab API 30: Module mit eigenem Profil fuer diesen Charakter bleiben dabei
+        if not P.Override(mod) and mod:_SwitchProfile(found, true) then n = n + 1 end
     end
     return true, n, found
+end
+
+-- API 30: ein Modul nutzt fuer diesen Charakter name (fehlt es, entsteht es als Kopie). name nil oder "" = wie Peon.
+-- Rueckgabe: true, Name (nil = wie Peon) oder false, Grund
+function P.UseFor(m, name)
+    m = ModOf(m)
+    if not (m and m.acc) or #m:_ProfileKeys() == 0 then return false, "missing" end
+    if not List() then return false, "db" end
+    PeonCharDB = type(rawget(_G, "PeonCharDB")) == "table" and PeonCharDB or {}
+    if type(PeonCharDB.modProfiles) ~= "table" then PeonCharDB.modProfiles = {} end
+    local found
+    if name ~= nil and name ~= "" then
+        found = P.Find(name)
+        if not found then
+            local ok, why = P.Create(name)
+            if not ok then return false, why end
+            found = why
+        end
+    end
+    PeonCharDB.modProfiles[m.key] = found
+    m:_SwitchProfile(found or P.Current(), true)
+    return true, found
 end
 
 ---------------------------------------------------------------------------
@@ -185,7 +229,7 @@ end
 ---------------------------------------------------------------------------
 function P.Values(mod)
     if not (mod and mod._ProfileValues) then return nil end
-    local v = mod:_ProfileValues(P.Current())
+    local v = mod:_ProfileValues(P.CurrentFor(mod))
     return (v and next(v)) and v or nil
 end
 
@@ -249,6 +293,13 @@ function P.Delete(name)
     local key = P.Find(name)
     if not (l and key) or key == P.DEFAULT then return false end
     if P.Current() == key then P.Use(P.DEFAULT) end
+    -- ab API 30: Module, die fuer diesen Charakter dieses Profil nutzen, folgen wieder Peon
+    local c = rawget(_G, "PeonCharDB")
+    if type(c) == "table" and type(c.modProfiles) == "table" then
+        for k, v in pairs(c.modProfiles) do
+            if type(v) == "string" and v:lower() == key:lower() then P.UseFor(k, nil) end
+        end
+    end
     l[key] = nil
     for _, mod in ipairs(Modules()) do
         if type(mod.acc._profiles) == "table" then mod.acc._profiles[key] = nil end

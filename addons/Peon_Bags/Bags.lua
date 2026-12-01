@@ -23,13 +23,23 @@ local EMPTY_MODES = { hint = true, slot = true, drag = true }
 -- Vorauswahlen fuer den Reiter "Layout" (ab 0.7). Weicht eine Einstellung ab, heisst es "Individuell".
 -- Spalten und die Breite je Abschnitt gehoeren nicht dazu.
 -- Ab 0.11 gehoeren "Zeilen ausgleichen" (Balance) und "Stapeln" (Stack) dazu.
-ns.PRESET_KEYS = { "Pack", "Fill", "Narrow", "Balance", "Stack", "FreeStack", "Empty", "AutoCols" }
+-- Ab 0.12 gehoert "Gleiche Gegenstaende zusammenfassen" (Merge) dazu, nur Kompakt schaltet es ein.
+ns.PRESET_KEYS = { "Pack", "Fill", "Narrow", "Balance", "Stack", "FreeStack", "Empty", "AutoCols", "Merge" }
 ns.PRESETS = {
-    { key = "stacked",  Pack = false, Fill = false, Narrow = false, Balance = false, Stack = false, FreeStack = false, Empty = "hint", AutoCols = false },
-    { key = "loose",    Pack = true,  Fill = false, Narrow = false, Balance = false, Stack = false, FreeStack = false, Empty = "hint", AutoCols = false },
-    { key = "balanced", Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = false, Empty = "slot", AutoCols = false },
-    { key = "compact",  Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = true,  Empty = "drag", AutoCols = true },
+    { key = "stacked",  Pack = false, Fill = false, Narrow = false, Balance = false, Stack = false, FreeStack = false, Empty = "hint", AutoCols = false, Merge = false },
+    { key = "loose",    Pack = true,  Fill = false, Narrow = false, Balance = false, Stack = false, FreeStack = false, Empty = "hint", AutoCols = false, Merge = false },
+    { key = "balanced", Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = false, Empty = "slot", AutoCols = false, Merge = false },
+    { key = "compact",  Pack = true,  Fill = true,  Narrow = true,  Balance = true,  Stack = true,  FreeStack = true,  Empty = "drag", AutoCols = true,  Merge = true },
 }
+-- Anordnung festhalten (ab 0.12): nie, solange die Maus im Fenster ist, bis zum Schliessen
+local HOLD_MODES = { off = true, mouse = true, close = true }
+local STYLES = { peon = true, blizzard = true }
+
+-- Werte, die bei "Standardwerte" bleiben, aber zum Bags-Profil gehoeren (ab 0.12, Kern-API 30 keepInProfile).
+-- Bis 0.11 standen sie in keepOnReset und galten damit fuer das ganze Konto.
+local IN_PROFILE = { "groups", "groupItems", "catOrder", "zones", "zoneCats", "bagCatsOff", "bankCatsOff", "guildCatsOff",
+                     "bagGroupsOff", "bankGroupsOff", "guildGroupsOff", "bagZonesOff", "bankZonesOff", "guildZonesOff",
+                     "bagWidths", "bankWidths", "guildWidths" }
 
 -- Automatische Kategorien in ihrer Standardreihenfolge (ab 0.5, Konzept Peon_Bags_Anordnung.md)
 ns.CATS = { "new", "quest", "equip", "food", "potion", "bandage", "consumable", "trade", "reagent", "recipe",
@@ -41,7 +51,32 @@ local OLD_CATS = { equip = true, consumable = true, food = true, potion = true, 
 
 -- Alte Anordnung "Taschenreihenfolge" / "Nach Art" in die neuen drei uebernehmen (einmal, layoutVer = 2).
 -- Mit eigenen Bereichen wird Individuell daraus, sonst Klassisch bzw. Nach Art. "Neu" bleibt anfangs aus.
+local function CopyValue(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = CopyValue(x) end
+    return t
+end
+
 local function Migrate(_, acc)
+    -- ab 0.12: "Abschnitte nicht verschieben" wird eine Auswahl (an = solange die Maus im Fenster ist).
+    -- Andere Profile bekommen die bisher kontoweiten Werte (eigene Kategorien, Reihenfolge ...) als Kopie.
+    local function Hold(t)
+        if t.holdLayout == true then t.holdLayout = "mouse" elseif t.holdLayout == false then t.holdLayout = "off" end
+    end
+    Hold(acc)
+    if type(acc._profiles) == "table" then
+        for _, prof in pairs(acc._profiles) do
+            if type(prof) == "table" then
+                Hold(prof)
+                if (acc.layoutVer or 0) < 3 and next(prof) ~= nil then
+                    for _, k in ipairs(IN_PROFILE) do
+                        if prof[k] == nil and acc[k] ~= nil then prof[k] = CopyValue(acc[k]) end
+                    end
+                end
+            end
+        end
+    end
     -- ab 0.11: Zeilen ausgleichen und Stapeln nur dort einschalten, wo bisher Ausgewogen oder Kompakt galt
     -- (Luecken fuellen und schmaler beide an), sonst bliebe eine gewaehlte Vorauswahl nicht erhalten
     for _, k in ipairs({ "bag", "bank", "guild" }) do
@@ -50,7 +85,7 @@ local function Migrate(_, acc)
             acc[k .. "Balance"], acc[k .. "Stack"] = on, on
         end
     end
-    if acc.layoutVer == 2 then return end
+    if (acc.layoutVer or 0) >= 2 then acc.layoutVer = 3 return end
     local hasGroups = type(acc.groups) == "table" and #acc.groups > 0
     local function Off(keepOld)
         local t = {}
@@ -70,10 +105,23 @@ local function Migrate(_, acc)
             acc[k .. "CatsOff"] = Off(true)
         end
     end
-    acc.layoutVer = 2
+    acc.layoutVer = 3
 end
 
 local function CatList() local t = {} for i, c in ipairs(ns.CATS) do t[i] = c end return t end
+
+-- Ab Kern-API 30 wandern eigene Kategorien, Bereiche und Auswahl je Fenster mit dem Profil. Mit aelterem Kern
+-- bleiben sie wie bis 0.11 in keepOnReset (sonst wuerde "Standardwerte" sie loeschen).
+local function KeepOnReset()
+    local t = { pos = true, layoutVer = true }
+    if (Peon.API or 0) < 30 then for _, k in ipairs(IN_PROFILE) do t[k] = true end end
+    return t
+end
+local function KeepInProfile()
+    local t = {}
+    for _, k in ipairs(IN_PROFILE) do t[k] = true end
+    return t
+end
 
 local mod = Peon:NewModule(ADDON_NAME, {
     key      = "bags",
@@ -102,8 +150,12 @@ local mod = Peon:NewModule(ADDON_NAME, {
         autoTrade    = true,
         autoGuild    = true,
         pos          = {},        -- [Fenster] = { x, y } linke obere Ecke in UIParent-Einheiten
-        groups       = {},        -- eigene Bereiche, siehe Groups.lua
-        groupItems   = {},        -- [Gegenstand] = Bereich
+        groups       = {},        -- eigene Kategorien (bis 0.11 "eigene Bereiche"), siehe Groups.lua
+        groupItems   = {},        -- [Gegenstand] = eigene Kategorie
+        -- ab 0.12: Bereiche gliedern das Fenster (Zones.lua)
+        zones        = {},        -- { { id, name } } in ihrer Reihenfolge
+        zoneCats     = {},        -- [Abschnitt] = Bereich
+        bagZonesOff  = {}, bankZonesOff = {}, guildZonesOff = {},
         -- ab 0.5: je Fenster abgewaehlte Kategorien und Bereiche, eingeklappte Abschnitte
         bagCatsOff   = {}, bankCatsOff = {}, guildCatsOff = {},
         bagGroupsOff = {}, bankGroupsOff = {}, guildGroupsOff = {},   -- Gildenbank ab 0.8
@@ -118,23 +170,31 @@ local mod = Peon:NewModule(ADDON_NAME, {
         bagFreeStack = false, bankFreeStack = false, guildFreeStack = false, -- freie Plaetze als ein Platz
         bagEmpty     = "slot", bankEmpty = "slot", guildEmpty = "slot",   -- leere eigene Bereiche
         bagAutoCols  = false, bankAutoCols = false, guildAutoCols = false, -- Spaltenzahl automatisch
+        bagMerge     = false, bankMerge = false, guildMerge = false,      -- ab 0.12: gleiche Gegenstaende als ein Platz
         bagWidths    = {}, bankWidths = {}, guildWidths = {},             -- [Abschnitt] = Spalten
         setupTab     = "cats",                                           -- zuletzt gewaehlter Reiter
         keyWithBags  = false,     -- ab 0.10: Schluesselbund als Abschnitt im Taschenfenster statt eigenem Fenster
-        holdLayout   = true,      -- ab 0.10: Abschnitte springen beim Umraeumen nicht, neu geordnet beim Oeffnen
-        layoutVer    = 2,
+        holdLayout   = "mouse",   -- ab 0.10 an/aus, ab 0.12 off | mouse (solange die Maus im Fenster ist) | close
+        -- ab 0.12: Aussehen, Schnellfilter, Fusszeile
+        style        = "peon",    -- peon (wie Broker) | blizzard (wie bis 0.11), wirkt nach /reload
+        transparency = 0,         -- Transparenz des Hintergrunds in Prozent
+        filterBar    = true,      -- Schnellfilter unter der Suche
+        filterOff    = {},        -- [Filter] = true: Knopf ausgeblendet (new, quest, equip, z:<id>)
+        footParts    = { gold = true },   -- Teile der Fusszeile: gold, free, vendor, market
+        footCurrencies = {},      -- Waehrungen in der Fusszeile (Nummern)
+        layoutVer    = 3,
     },
     ranges = {
         bagCols = { 6, 24, 1 }, bankCols = { 6, 24, 1 }, guildCols = { 6, 24, 1 },
         bagScale = { 50, 200, 5 }, bankScale = { 50, 200, 5 }, guildScale = { 50, 200, 5 },
+        transparency = { 0, 90, 5 },
     },
     choices  = { bagLayout = LAYOUTS, bankLayout = LAYOUTS, guildLayout = LAYOUTS,
                  bagEmpty = EMPTY_MODES, bankEmpty = EMPTY_MODES, guildEmpty = EMPTY_MODES,
-                 setupTab = { cats = true, layout = true } },
+                 setupTab = { cats = true, layout = true }, holdLayout = HOLD_MODES, style = STYLES },
     migrate  = Migrate,
-    keepOnReset = { pos = true, groups = true, groupItems = true, catOrder = true, layoutVer = true,
-                    bagCatsOff = true, bankCatsOff = true, guildCatsOff = true, bagGroupsOff = true, bankGroupsOff = true,
-                    guildGroupsOff = true, bagWidths = true, bankWidths = true, guildWidths = true },
+    keepOnReset = KeepOnReset(),
+    keepInProfile = KeepInProfile(),
     onSlash  = function(m, cmd)
         if cmd == "optionen" or cmd == "options" or cmd == "config" then
             m:OpenOptions()
@@ -541,9 +601,24 @@ mod:On("LOGIN", function()
 end)
 ns.OnCursor = OnCursor
 
--- Eine geaenderte Einstellung ordnet neu (ab 0.10). Nur das Zuordnen eines Gegenstands zu einem eigenen
--- Bereich (groupItems) ist Umraeumen: Dabei bleibt die Anordnung fest, solange das Fenster offen ist.
+-- Anordnung festhalten (ab 0.12): "off", "mouse" oder "close"
+function ns.HoldMode()
+    local v = mod.db and mod.db.holdLayout
+    if v == true or v == nil then return "mouse" end
+    if v == false then return "off" end
+    return HOLD_MODES[v] and v or "mouse"
+end
+
+-- Peon-Design (ab 0.12): gilt ab dem Laden, ein Wechsel wirkt nach /reload
+function ns.PeonStyle()
+    if ns.styleAtLoad == nil then ns.styleAtLoad = (mod.db and mod.db.style or "peon") ~= "blizzard" end
+    return ns.styleAtLoad
+end
+
+-- Eine geaenderte Einstellung ordnet neu (ab 0.10). Nur das Zuordnen eines Gegenstands zu einer eigenen
+-- Kategorie (groupItems) ist Umraeumen: Dabei bleibt die Anordnung fest, solange das Fenster offen ist.
 local function ApplyAll(key)
+    if key == "style" and ns.PeonStyle() ~= (mod.db.style ~= "blizzard") then mod:Print(L.MSG_STYLE_RELOAD) end
     for _, w in pairs(ns.windows or {}) do
         if key ~= "groupItems" then w.frozen = nil end
         if w.Apply then mod:Call("Anwenden", w.Apply, w) end
@@ -556,5 +631,5 @@ mod:On("RESET", ApplyAll)
 
 if Peon.SetFeedbackAreas then
     Peon.SetFeedbackAreas(ADDON_NAME, { "Taschen", "Bank", "Gildenbank", "Anordnung", "Einstellen", "Kategorien", "Bereiche", "Suche", "Plätze",
-        "Öffnen/Schließen", "Taschenleiste", "Optionen" })
+        "Öffnen/Schließen", "Taschenleiste", "Optionen", "Schnellfilter", "Fußzeile", "Aussehen", "Profile" })
 end

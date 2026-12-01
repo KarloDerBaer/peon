@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.30.0
+
+Kurz: Ein Charakter kann jetzt für ein einzelnes Peon-Modul ein eigenes Profil wählen, zum Beispiel nur für Bags. Die anderen Module behalten ihr Profil.
+
+- 0.30.0 (01.12.2026, Wunsch KarloDerBaer, Konzept `docs/konzepte/bags/Peon_Bags_Bereiche_und_Design.md` Abschnitt 4a): **Neu, Kern-API 30:**
+  - **Profil je Modul:** `Peon.Profiles.UseFor(mod, name)` (fehlt das Profil, entsteht es als Kopie, `nil` = wie Peon), `Peon.Profiles.CurrentFor(mod)`, `Peon.Profiles.Override(mod)`. `mod` ist das Modul oder sein Schlüssel. Gespeichert je Charakter in `PeonCharDB.modProfiles[Schlüssel]`. `Peon.Profiles.Use` lässt Module mit eigenem Profil stehen. Wird ein Profil gelöscht, folgen Module, die es auf diesem Charakter nutzten, wieder Peon. Neue Profile kopieren je Modul dessen aktuelles Profil.
+  - **`opts.keepInProfile`:** Werte darin bleiben bei „Standardwerte“ erhalten, wandern aber mit dem Profil. `keepOnReset` nimmt einen Wert wie bisher zusätzlich aus dem Profil heraus.
+  - Bestehendes bleibt unverändert.
+  - Tests: `test_profile.lua`.
+
 ## 0.29.1
 
 Kurz: Die Datei Peon.lua in den Spieldaten wird um 1,4 MB kleiner. Sie enthielt noch das Ergebnis einer alten Prüfung der Oberfläche.

@@ -267,6 +267,7 @@ local function ViewButton(w, i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if GameTooltip.SetHyperlink then pcall(GameTooltip.SetHyperlink, GameTooltip, info.itemString) end
         GameTooltip:Show()
+        ns.AddMergedTip(self)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Umschalt-Klick: Link in den Chat usw. (Blizzards Funktion), sonst nichts
@@ -289,6 +290,7 @@ local EMPTY_TEX = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local function FillButton(b, info, bag, slot, fam)
     b.peonInfo, b.peonBag, b.peonSlot, b.peonFam = info, bag, slot, fam or 0
     b.peonQuest, b.peonIsNew, b.peonFree = false, false, nil
+    b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil
     local f = rawget(_G, "SetItemButtonTexture")
     if f then pcall(f, b, info and info.iconFileID or EMPTY_TEX) elseif b.icon then b.icon:SetTexture(info and info.iconFileID or EMPTY_TEX) end
     f = rawget(_G, "SetItemButtonCount")
@@ -341,8 +343,31 @@ local function Current()
     return view.char or ns.CharName()
 end
 
+-- Reiter unten im Peon-Design (ab 0.12): gewaehlt, waehlbar oder grau
+local function UpdateTabs(w)
+    local tabs = w.bottomTabs
+    if not tabs then return end
+    local cur = Current()
+    local sel = ns.keyTab and "key" or view.ort
+    for _, t in ipairs(tabs) do
+        local has = true
+        if t.key == "bank" or t.key == "guild" then has = mod:HasSaved(cur, t.key) end
+        if t.key == "key" then has = ns.KeyringID() ~= nil and not mod.db.keyWithBags end
+        t.peonHas = has
+        local fn = has and rawget(_G, "PanelTemplates_EnableTab") or rawget(_G, "PanelTemplates_DisableTab")
+        if type(fn) == "function" then pcall(fn, t) end
+        t:SetShown(t.key ~= "key" or ns.KeyringID() ~= nil)
+    end
+    if tabs.selected ~= sel and tabs.Select then
+        tabs.selecting = true
+        tabs:Select(sel)
+        tabs.selecting = nil
+    end
+end
+
 -- Knoepfe Taschen, Bank, Gildenbank: gewaehlt, waehlbar oder grau (ab 0.10 auch fuer die echten Taschen)
 local function OrtButtons(w)
+    UpdateTabs(w)
     local cur = Current()
     local d = CharData(cur, false) or {}
     for _, b in ipairs(w.ortBtns or {}) do
@@ -391,7 +416,8 @@ local function ApplyMode(w)
         LiveFrames(true)
         for _, b in ipairs(w.viewButtons or {}) do b:Hide() end
         local name = ns.CharName()
-        w.title:SetText(name and (name .. " – " .. L.TITLE_BAGS) or L.TITLE_BAGS)
+        local what = ns.keyTab and L.SEC_KEYRING or L.TITLE_BAGS
+        w.title:SetText(name and (name .. " – " .. what) or what)
     end
     if w.charDD and w.charDD.Update then w.charDD:Update() end
 end
@@ -402,6 +428,7 @@ function ns.SetView(name, ort)
     if not w then return false end
     ort = ORTE[ort or "bags"] and (ort or "bags") or "bags"
     local live = name == nil or (name == ns.CharName() and ort == "bags")
+    ns.keyTab = false   -- ab 0.12: Reiter Schluesselbund verlassen
     if InCombatLockdown() then
         -- die echten Taschenknoepfe lassen sich im Kampf nicht aus- und einblenden
         mod:Print(L.MSG_COMBAT)
@@ -543,15 +570,79 @@ end
 function ns.InitSavedView(w)
     w.baseMinW = w.minW
     w.charDD = BuildCharDropdown(w, DD_MIN)
-    BuildOrtBar(w)
+    -- ab 0.12: im Peon-Design Reiter unten statt der Knoepfe in der Mitte
+    if not (w.peon and ns.BuildBottomTabs(w)) then BuildOrtBar(w) end
     w.OnLayout = function(self, width) ns.PlaceCharDD(self, width) end
     ns.PlaceCharDD(w)
     OrtButtons(w)
     return w.charDD
 end
 
+-- Reiter Schluesselbund im Peon-Design (ab 0.12). toggle = true: ist er schon offen, schliesst das Fenster.
+function ns.ShowKeyTab(toggle)
+    local w = Bag()
+    if not w or not ns.KeyringID() then return false end
+    if toggle and w:IsShown() and ns.keyTab then w:Hide() return true end
+    if InCombatLockdown() then
+        mod:Print(L.MSG_COMBAT)
+        ns.Defer("bags:key", function() ns.ShowKeyTab() end)
+        return false
+    end
+    if view.char then
+        view.char, view.ort = nil, "bags"
+    end
+    ns.keyTab = true
+    ApplyMode(w)
+    if not w:IsShown() then w:Show() elseif w.Refresh then w.Refresh() end
+    return true
+end
+
+-- Reiter unten (ab 0.12, nur im Peon-Design): Taschen, Bank, Gilde, Schluesselbund
+local TAB_LIST = { { "bags", "SAVED_BTN_BAGS" }, { "bank", "SAVED_BTN_BANK" }, { "guild", "SAVED_BTN_GUILD" }, { "key", "SEC_KEYRING" } }
+local function BuildTabs(w)
+    local UI = rawget(Peon, "UI")
+    if type(UI) ~= "table" or type(UI.BottomTabs) ~= "function" then return false end
+    local defs = {}
+    for i, t in ipairs(TAB_LIST) do defs[i] = { t[1], L[t[2]] } end
+    local tabs
+    local ok = pcall(function()
+        tabs = UI.BottomTabs(w.frame, defs, function(key)
+            if w.bottomTabs and w.bottomTabs.selecting then return end
+            if key == "key" then ns.ShowKeyTab() else ns.SetView(Current(), key) end
+        end)
+    end)
+    if not ok or type(tabs) ~= "table" or not tabs[1] then return false end
+    for _, t in ipairs(tabs) do
+        if t.SetMotionScriptsWhileDisabled then t:SetMotionScriptsWhileDisabled(true) end
+        t:HookScript("OnEnter", function(self)
+            local tip
+            if self.key == "guild" then tip = L.SAVED_GUILD_LATER
+            elseif not self.peonHas then tip = self.key == "bank" and L.SAVED_NO_BANK or nil
+            elseif self.key == "bank" then
+                local d = CharData(Current(), false) or {}
+                tip = L.SAVED_FROM:format(ns.AgeText(d.bank and d.bank.t))
+            end
+            if tip then
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(self.GetText and self:GetText() or "", 1, 1, 1)
+                GameTooltip:AddLine(tip, nil, nil, nil, true)
+                GameTooltip:Show()
+            end
+        end)
+        t:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    w.bottomTabs = tabs
+    return true
+end
+ns.BuildBottomTabs = BuildTabs
+
 -- beim Schliessen des Fensters wieder die echten Taschen
 function ns.ResetView()
+    if ns.keyTab then
+        ns.keyTab = false
+        local bw = Bag()
+        if bw and not view.char then ApplyMode(bw) end
+    end
     if not view.char then return end
     if InCombatLockdown() then ns.Defer("bags:reset", ns.ResetView) return end
     view.char, view.ort = nil, "bags"

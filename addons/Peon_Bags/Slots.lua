@@ -54,8 +54,17 @@ local function NewButton(bag, slot, parent)
             pcall(CN.RemoveNewItem, self.peonBag, self.peonSlot)
             ns.UpdateSlot(self)
         end
+        ns.AddMergedTip(self)
     end)
     return b
+end
+
+-- Zusammengefasste Stapel (ab 0.12): Zahl der Stapel und Gesamtzahl im Tooltip
+function ns.AddMergedTip(b)
+    if not b or not b.peonStacks or b.peonStacks < 2 or not GameTooltip then return end
+    if GameTooltip.IsOwned and not GameTooltip:IsOwned(b) then return end
+    GameTooltip:AddLine(ns.L.MERGED_TIP:format(b.peonStacks, b.peonMerged or 0), 0.6, 0.8, 1)
+    GameTooltip:Show()
 end
 
 -- Knopf fuer Tasche/Platz holen oder anlegen (nil im Kampf, wenn das Anlegen dort nicht geht)
@@ -84,6 +93,7 @@ function ns.UpdateSlot(b)
     local bag, slot = b.peonBag, b.peonSlot
     local info = ns.ItemInfo(bag, slot)
     b.peonInfo = info
+    b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil   -- ab 0.12, setzt ns.MergeSame neu
     b.hasItem = info and true or nil        -- fuer Blizzards Vorlage
     b.readable = info and info.isReadable or nil
 

@@ -18,6 +18,8 @@
 --       validate = { lure = function(v) ... return true end }, -- eigene Pruefung statt Typvergleich
 --       migrate  = function(mod, acc, char) ... end,           -- vor dem Anwenden der Standardwerte
 --       keepOnReset = { mode = true },                         -- bleibt bei "Standardwerte" erhalten (API 5)
+--       keepInProfile = { groups = true },                     -- bleibt bei "Standardwerte", wandert aber mit dem
+--                                                              -- Profil (API 30), keepOnReset gehoert nie zum Profil
 --       slash    = { "/fp", "/fishingplus" },
 --       onSlash  = function(mod, cmd, rest) ... end,
 --   })
@@ -191,9 +193,20 @@ end
 
 -- Alle Einstellungen auf Standard; except = { key = true } bleibt erhalten.
 -- Ohne except gilt opts.keepOnReset des Moduls (ab API 5), z. B. fuer Zustand oder gewaehlte Sets.
+-- Ab API 30 bleibt auch opts.keepInProfile erhalten: Werte, die bei "Standardwerte" bleiben, aber zum Profil gehoeren
+-- (keepOnReset nimmt einen Wert zusaetzlich aus dem Profil heraus).
 function Module:ResetDefaults(except)
     if not self.db then return end
-    except = except or self.opts.keepOnReset
+    if not except then
+        local keep, inProfile = self.opts.keepOnReset, self.opts.keepInProfile
+        if type(inProfile) == "table" then
+            except = {}
+            for k in pairs(type(keep) == "table" and keep or {}) do except[k] = true end
+            for k in pairs(inProfile) do except[k] = true end
+        else
+            except = keep
+        end
+    end
     for k, v in pairs(self.opts.defaults or {}) do
         if not (except and except[k]) then self.db[k] = Peon.CopyTable(v) end
     end

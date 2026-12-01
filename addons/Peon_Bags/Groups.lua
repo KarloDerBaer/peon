@@ -1,6 +1,6 @@
 -- Peon_Bags - Groups.lua
--- Eigene Bereiche (ab 0.3): selbst benannte Abschnitte in Taschen und Bank, accountweit.
--- Konzept: Peon_Bags_Bereiche.md
+-- Eigene Kategorien (ab 0.3, bis 0.11 "eigene Bereiche"): selbst benannte Abschnitte in Taschen und Bank.
+-- Ab 0.12 gehoeren sie zum Bags-Profil. Konzept: Peon_Bags_Bereiche.md (die neuen Bereiche stehen in Zones.lua)
 --   PeonBagsDB.groups     = { { id = 1, name = "Behalten" }, ... }   Reihenfolge wie angezeigt
 --   PeonBagsDB.groupItems = { [itemID oder "itemID:voller Name"] = Bereich-id }
 -- Die Bereiche aendern nur die Anzeige, kein Gegenstand wird verschoben.
@@ -132,7 +132,8 @@ function ns.DeleteGroup(id)
         if g == id then items[key] = nil end
     end
     -- Die Nummer kann spaeter wieder vergeben werden: Abwahl, Einklappen und Breite je Fenster mit entfernen
-    for _, k in ipairs({ "bagGroupsOff", "bankGroupsOff", "bagCollapsed", "bankCollapsed", "bagWidths", "bankWidths" }) do
+    for _, k in ipairs({ "bagGroupsOff", "bankGroupsOff", "guildGroupsOff", "bagCollapsed", "bankCollapsed", "guildCollapsed",
+                         "bagWidths", "bankWidths", "guildWidths", "zoneCats" }) do
         local t = mod.db[k]
         if type(t) == "table" then t[id] = nil; t["g" .. id] = nil end
     end
@@ -195,6 +196,8 @@ local function NamePopup(key, text, prefill, accept)
         timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
     }
 end
+
+ns.NamePopup = NamePopup   -- ab 0.12 auch fuer Bereiche und Profile
 
 -- neu angelegter Bereich: fuer die Optionsseite, damit er gleich markiert ist
 NamePopup("PEON_BAGS_GROUP_NEW", L.GROUP_NEW_Q, function() return "" end, function(text)

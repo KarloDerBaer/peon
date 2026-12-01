@@ -206,13 +206,14 @@ local function check(c, m) if not c then error("FEHLER: " .. m, 2) end print("ok
 -- ===== Laden =====
 local peonNs = load("Peon", "Peon")
 fire("ADDON_LOADED", "Peon")
-PeonBagsDB = { bagCols = 99, bagLayout = "falsch", pos = { bag = { x = 10, y = 600 } } }
+-- ab 0.12: der grosse Test prueft das Blizzard-Aussehen und die Fusszeile mit freien Plaetzen, das Peon-Design steht am Ende
+PeonBagsDB = { bagCols = 99, bagLayout = "falsch", pos = { bag = { x = 10, y = 600 } }, style = "blizzard", footParts = { gold = true, free = true } }
 local ns = load("Peon_Bags", "Peon_Bags")
 fire("ADDON_LOADED", "Peon_Bags")
 local mod = ns.mod
 check(mod.initialized and mod.page, "Modul + Optionsseite")
 check(PeonBagsDB.bagCols == 24 and PeonBagsDB.bagLayout == "classic", "Einstellungen geprueft")
-check(PeonBagsDB.layoutVer == 2 and #PeonBagsDB.catOrder == 17, "0.5: Kategorien und Reihenfolge angelegt")
+check(PeonBagsDB.layoutVer == 3 and #PeonBagsDB.catOrder == 17, "0.5: Kategorien und Reihenfolge angelegt")
 PeonBagsDB.bagCols = 10
 fire("PLAYER_LOGIN")
 check(cats.Peon and cats.Peon.subs[1] == "Bags", "Seite unter Peon > Bags")
@@ -488,6 +489,8 @@ w.frame.scripts.OnDragStop(w.frame)
 check(PeonBagsDB.pos.bag.x == 100 and PeonBagsDB.pos.bag.y == 500, "Position gespeichert")
 mod:ResetDefaults()
 check(PeonBagsDB.bagCols == 10 and PeonBagsDB.pos.bag, "Standardwerte, Positionen bleiben")
+check(PeonBagsDB.footParts.gold and not PeonBagsDB.footParts.free, "0.12: Fusszeile nach Standardwerte nur mit Gold")
+PeonBagsDB.footParts = { gold = true, free = true }
 
 -- ===== Hauptschalter aus: Blizzard zurueck =====
 PeonBagsDB.replace = false
@@ -701,6 +704,7 @@ end
 -- Standardwerte lassen die Bereiche stehen
 mod:ResetDefaults()
 check(#PeonBagsDB.groups == 3 and PeonBagsDB.groupItems[25] == 1, "Standardwerte: Bereiche und Zuordnung bleiben")
+PeonBagsDB.footParts = { gold = true, free = true }
 
 -- Leiste: Umbenennen und Neu ueber die Zeile
 if not sp:IsShown() then w:ToggleSetup() end
@@ -780,7 +784,7 @@ do
   migrate(mod, acc)
   check(acc.bagLayout == "custom" and acc.bagCatsOff.equip and acc.bagCatsOff.new and acc.bagCatsOff.free, "mit Bereichen: Taschenreihenfolge wird Individuell ohne Kategorien")
   check(acc.bankLayout == "custom" and acc.bankCatsOff.new and not acc.bankCatsOff.equip and not acc.bankCatsOff.free, "mit Bereichen: Nach Art wird Individuell mit Kategorien ohne Neu")
-  check(acc.guildLayout == "classic" and acc.layoutVer == 2, "Gildenbank: Klassisch")
+  check(acc.guildLayout == "classic" and acc.layoutVer == 3, "Gildenbank: Klassisch")
   acc = { bagLayout = "bags", bankLayout = "type", guildLayout = "type", groups = {} }
   migrate(mod, acc)
   check(acc.bagLayout == "classic" and acc.bagCatsOff == nil and acc.bankLayout == "type" and acc.bankCatsOff.new and acc.guildLayout == "type", "ohne Bereiche: Klassisch bzw. Nach Art")
@@ -862,13 +866,27 @@ do
   local plan = P(start, o)
   local fr = ns.FreezePlan(start, plan, 10)
   check(fr.n >= 1 and fr.blocks.a.line == plan[1].line and fr.blocks.c.x == plan[3].x, "Plan festgehalten")
-  -- "a" waechst stark, "c" ist leer und faellt weg, "d" ist neu
-  local later = { B(9, { key = "a" }), B(12, { key = "b" }), B(4, { key = "d" }) }
+  -- "a" waechst um zwei Reihen, "c" ist leer und faellt weg, "d" ist neu
+  local later = { B(5, { key = "a" }), B(12, { key = "b" }), B(4, { key = "d" }) }
   local h, hh = ns.HoldLayout(later, fr, o)
   check(h[1].x == plan[1].x and h[1].y == plan[1].y and h[1].width == plan[1].width, "gewachsener Abschnitt bleibt an seiner Stelle")
   check(h[1].c == plan[1].c and h[1].height > plan[1].height, "er waechst nach unten statt in die Breite")
   check(h[2].x == plan[2].x and h[2].line == plan[2].line, "die anderen springen nicht")
   check(h[3].y >= hh - h[3].height and h[3].y > h[2].y, "neuer Abschnitt kommt unten dazu")
+  -- ab 0.12: Notbremse, mehr als zwei Reihen dazu ordnet neu
+  check(ns.HoldLayout({ B(9, { key = "a" }), B(12, { key = "b" }) }, fr, o) == nil, "0.12: Notbremse bei mehr als zwei neuen Reihen")
+  -- ab 0.12: neuer Abschnitt vor dem ersten festgehaltenen (wie Neu) kommt oben dazu
+  local top = ns.HoldLayout({ B(3, { key = "neu" }), B(2, { key = "a" }), B(12, { key = "b" }) }, fr, o)
+  check(top[1].y == 0 and top[2].y > top[1].y, "0.12: neuer Abschnitt vorne kommt oben dazu")
+  -- ab 0.12: Luecken statt Nachruecken
+  local x1, x2, x3, x4 = {}, {}, {}, {}
+  local fr2 = ns.FreezePlan({ B(3, { key = "g", items = { x1, x2, x3 } }) }, P({ B(3, { key = "g" }) }, o), 10)
+  local gb = B(2, { key = "g", items = { x1, x3, x4 } })
+  ns.HoldLayout({ gb }, fr2, o)
+  check(gb.items[1] == x1 and gb.items[2] == false and gb.items[3] == x3 and gb.items[4] == x4 and gb.n == 4, "0.12: Luecke an der alten Stelle, Neues hinten")
+  local gb2 = B(2, { key = "g", items = { x1, x2 } })
+  ns.HoldLayout({ gb2 }, fr2, o)
+  check(gb2.items[2] == x2 and #gb2.items == 2, "0.12: zurueckgelegt fuellt die Luecke, Luecken am Ende fallen weg")
 end
 
 -- ===== Zeilen ausgleichen und Stapeln (ab 0.11) =====
@@ -917,7 +935,7 @@ do
 
   -- festhalten: gestapelter Abschnitt waechst, der darunter rutscht nach unten statt zu ueberlappen
   local fr = ns.FreezePlan(st, s1, 10)
-  local grown = { B(9, { width = 3, key = "t" }), B(4, { key = "u" }), B(1, { key = "v" }) }
+  local grown = { B(9, { width = 3, key = "t" }), B(3, { key = "u" }), B(1, { key = "v" }) }
   local h = ns.HoldLayout(grown, fr, { cols = 10, pack = true, balance = true, stack = true })
   check(h[3].x == s1[3].x and h[3].y == h[2].y + h[2].height + 6 and not Overlap(h), "festhalten: Stapel rutscht nach")
 end
@@ -935,11 +953,11 @@ do
   check(w.frozen and w.frozen ~= fr, "geaenderte Einstellung ordnet neu")
   ns.HideBags()
   check(w.frozen == nil, "Schliessen vergisst die Anordnung")
-  mod.db.holdLayout = false
+  mod.db.holdLayout = "off"
   ns.ShowBags()
   check(w.frozen == nil, "ohne Einstellung nichts festgehalten")
   ns.HideBags()
-  mod.db.holdLayout = true
+  mod.db.holdLayout = "mouse"
 end
 
 -- ===== Vorauswahl (ab 0.7) =====
@@ -1230,6 +1248,322 @@ do
   realm[me] = nil
   fire("PLAYER_LOGOUT")
   check(realm[me] and realm[me].bags, "beim Abmelden gespeichert")
+end
+
+-- ===== 0.12: Festhalten solange die Maus im Fenster ist, Luecken, Neu ordnen beim Verlassen =====
+local now = 1
+GetTime = function() return now end
+do
+  check(ns.HoldMode() == "mouse" and PeonBagsDB.holdLayout == "mouse", "0.12: Festhalten Standard solange die Maus im Fenster ist")
+  w:Set("Layout", "type")
+  PeonBagsDB.bagCatsOff = {}
+  PeonBagsDB.bagBalance = true
+  ns.ShowBags()
+  local inside = true
+  w.frame.IsMouseOver = function() return inside end
+  ns.RefreshBags()
+  local cu = ns.slots[0][4]   -- kleiner Leinenstoff-Stapel unter Handwerkswaren, nach dem grossen
+  local before = { cu.points[1][4], cu.points[1][5] }
+  local keepLinen = bags[0].items[1]
+  bags[0].items[1] = nil
+  fire("BAG_UPDATE", 0); fire("BAG_UPDATE_DELAYED")
+  check(cu.points[1][4] == before[1] and cu.points[1][5] == before[2], "0.12: Maus im Fenster, grosser Stapel weg: der kleine bleibt an seiner Stelle (Luecke)")
+  check(w.heldDirty, "0.12: waehrend des Festhaltens umgeraeumt")
+  inside = false
+  w:WatchMouse(0.3)
+  now = now + 2
+  w:WatchMouse(0.3)
+  check(not w.heldDirty and (cu.points[1][4] ~= before[1] or cu.points[1][5] ~= before[2]), "0.12: Maus raus, nach einer Sekunde neu geordnet")
+  -- draussen wird jede Aenderung sofort neu geordnet (Post)
+  bags[0].items[1] = keepLinen
+  fire("BAG_UPDATE", 0); fire("BAG_UPDATE_DELAYED")
+  check(cu.points[1][4] == before[1] and cu.points[1][5] == before[2], "0.12: Maus draussen, sofort platzsparend")
+  -- bis zum Schliessen: auch draussen fest
+  mod.db.holdLayout = "close"
+  local fr = w.frozen
+  ns.RefreshBags()
+  check(w.frozen == fr and w.heldDirty, "0.12: bis zum Schliessen fest")
+  mod.db.holdLayout = "off"
+  ns.RefreshBags()
+  check(w.frozen == nil, "0.12: nie festhalten")
+  mod.db.holdLayout = "mouse"
+  w.frame.IsMouseOver = nil
+  ns.HideBags()
+  -- Uebernahme der alten Einstellung
+  local acc = { holdLayout = false, layoutVer = 2, _profiles = { Twink = { holdLayout = true, bagCols = 8 } }, groups = { { id = 1, name = "A" } } }
+  mod.opts.migrate(mod, acc)
+  check(acc.holdLayout == "off" and acc._profiles.Twink.holdLayout == "mouse", "0.12: an wird Maus, aus wird nie")
+  check(acc._profiles.Twink.groups and acc._profiles.Twink.groups[1].name == "A" and acc._profiles.Twink.groups ~= acc.groups and acc.layoutVer == 3, "0.12: andere Profile bekommen die eigenen Kategorien als Kopie")
+end
+
+-- ===== 0.12: Bereiche =====
+local function zoneHeaders(win)
+  local t = {}
+  for _, h in ipairs(win.zoneHeaders) do if h.shown then t[#t + 1] = h.text end end
+  return table.concat(t, ",")
+end
+local function zoneHeaderOf(win, name)
+  for _, h in ipairs(win.zoneHeaders) do if h.shown and h.text == name then return h end end
+end
+do
+  ns.ShowBags()
+  check(#ns.Zones() == 0 and zoneHeaders(w) == "", "0.12: anfangs keine Bereiche")
+  local z = ns.ApplyTemplate("craft")
+  check(z and z.name == "Handwerk" and ns.ZoneOf("c:trade") == z.id and ns.ZoneOf("c:quest") == nil, "0.12: Vorlage Handwerk mit Handwerkswaren")
+  check(zoneHeaders(w) == "Handwerk", "0.12: Bereich mit Ueberschrift im Fenster")
+  local zh = zoneHeaderOf(w, "Handwerk")
+  local th = headerOf(w, "Handwerkswaren")
+  local qh = headerOf(w, "Quest")
+  check(th.points[1][5] < zh.points[1][5] and zh.points[1][5] < qh.points[1][5], "0.12: lose Kategorien oben, der Bereich darunter")
+  local div = false
+  for _, d in ipairs(w.dividers) do if d.shown then div = true end end
+  check(div, "0.12: duenne Linie zwischen den Teilen")
+  -- einklappen
+  zh.scripts.OnClick(zh, "LeftButton")
+  check(PeonBagsDB.bagCollapsed["z:" .. z.id] and headerOf(w, "Handwerkswaren") == nil and not ns.slots[0][1].shown, "0.12: Bereich eingeklappt")
+  check(zoneHeaderOf(w, "Handwerk").label.text:find("%(") ~= nil, "0.12: eingeklappt mit Anzahl")
+  zoneHeaderOf(w, "Handwerk").scripts.OnClick(zoneHeaderOf(w, "Handwerk"), "LeftButton")
+  check(headerOf(w, "Handwerkswaren") ~= nil, "0.12: wieder ausgeklappt")
+  -- Menue einer Kategorie: in neuen Bereich (Ueberschrift wird zum Eingabefeld)
+  local items = ns.SectionMenuItems(w, headerOf(w, "Quest"))
+  local newWith
+  for _, it in ipairs(items) do if it.text == "In neuen Bereich" then newWith = it end end
+  check(newWith and not items[1].text:find("Bank"), "0.12: Menue der Ueberschrift, ohne Bank kein Einlagern")
+  newWith.fn()
+  local z2 = ns.Zones()[2]
+  check(z2 and z2.name == "Neuer Bereich" and ns.ZoneOf("c:quest") == z2.id, "0.12: neuer Bereich mit Quest")
+  check(w.zoneEdit and w.zoneEdit.shown and w.zoneEdit.text == "Neuer Bereich", "0.12: Ueberschrift wird zum Eingabefeld")
+  w.zoneEdit.text = "Aufgaben"
+  w.zoneEdit.scripts.OnEnterPressed(w.zoneEdit)
+  check(z2.name == "Aufgaben" and zoneHeaders(w) == "Handwerk,Aufgaben", "0.12: Name uebernommen")
+  check(ns.AddZone("Aufgaben").name == "Aufgaben 2", "0.12: belegter Name bekommt eine Zahl")
+  ns.DissolveZone(ns.Zones()[3].id)
+  -- Bereiche ordnen per Ziehen
+  local ah = zoneHeaderOf(w, "Aufgaben")
+  ah.scripts.OnDragStart(ah)
+  check(w.dragKey == "z:" .. z2.id, "0.12: Bereich wird gezogen")
+  local hw = zoneHeaderOf(w, "Handwerk")
+  hw.IsMouseOver = function() return true end
+  ah.scripts.OnDragStop(ah)
+  hw.IsMouseOver = nil
+  check(ns.Zones()[1].name == "Aufgaben" and zoneHeaders(w) == "Aufgaben,Handwerk", "0.12: Bereiche umsortiert")
+  -- Kategorie per Ziehen in einen Bereich, Feld "+ Neuer Bereich" beim Ziehen
+  local eh = headerOf(w, "Ausrüstung")
+  eh.scripts.OnDragStart(eh)
+  check(w.newZoneField and w.newZoneField.shown, "0.12: beim Ziehen erscheint + Neuer Bereich")
+  hw = zoneHeaderOf(w, "Handwerk")
+  hw.IsMouseOver = function() return true end
+  eh.scripts.OnDragStop(eh)
+  hw.IsMouseOver = nil
+  check(ns.ZoneOf("c:equip") == z.id and not w.newZoneField.shown, "0.12: Ausruestung in Handwerk gezogen")
+  -- auf eine lose Kategorie gezogen: wieder ohne Bereich
+  eh = headerOf(w, "Ausrüstung")
+  eh.scripts.OnDragStart(eh)
+  local nh = headerOf(w, "Neu") or headerOf(w, "Verbrauchbares")
+  nh.IsMouseOver = function() return true end
+  eh.scripts.OnDragStop(eh)
+  nh.IsMouseOver = nil
+  check(ns.ZoneOf("c:equip") == nil, "0.12: auf eine lose Kategorie gezogen: ohne Bereich")
+  -- auf das Feld: neuer Bereich
+  eh = headerOf(w, "Ausrüstung")
+  eh.scripts.OnDragStart(eh)
+  w.newZoneField.IsMouseOver = function() return true end
+  eh.scripts.OnDragStop(eh)
+  w.newZoneField.IsMouseOver = nil
+  local z3 = ns.Zones()[3]
+  check(z3 and ns.ZoneOf("c:equip") == z3.id, "0.12: auf + Neuer Bereich gezogen")
+  -- Menue des Bereichs
+  local zi = ns.ZoneMenuItems(w, z3.id)
+  local dissolve
+  for _, it in ipairs(zi) do if it.text == "Bereich auflösen" then dissolve = it end end
+  dissolve.fn()
+  check(#ns.Zones() == 2 and ns.ZoneOf("c:equip") == nil and out[#out]:find("aufgelöst"), "0.12: Bereich aufgeloest, ohne Rueckfrage, mit Meldung")
+  -- je Fenster abwaehlen
+  w:ToggleSetup()
+  check(#sp.zoneRows >= 2 and sp.zoneRows[1].name.text.text == "Aufgaben" and sp.zoneRows[1].check.enabled, "0.12: Einstellen zeigt die Bereiche")
+  sp.zoneRows[1].check.checked = false
+  sp.zoneRows[1].check.scripts.OnClick(sp.zoneRows[1].check)
+  check(PeonBagsDB.bagZonesOff[z2.id] and zoneHeaders(w) == "Handwerk" and headerOf(w, "Quest") ~= nil, "0.12: Bereich in den Taschen abgewaehlt, Quest steht lose")
+  sp.zoneRows[1].check.checked = true
+  sp.zoneRows[1].check.scripts.OnClick(sp.zoneRows[1].check)
+  local qrow
+  for _, r in ipairs(sp.catRows) do if r.cat == "quest" then qrow = r end end
+  check(qrow and qrow.label.text:find("Aufgaben") ~= nil, "0.12: Kategorie zeigt ihren Bereich: " .. tostring(qrow and qrow.label.text))
+  w:ToggleSetup()
+  -- Klassisch ohne Bereiche
+  w:Set("Layout", "classic")
+  check(zoneHeaders(w) == "", "0.12: Klassisch ohne Bereiche")
+  w:Set("Layout", "type")
+  -- eigene Kategorie loeschen entfernt ihre Zuordnung zum Bereich
+  local g = ns.AddGroup("Behalten2")
+  ns.SetZone("g" .. g.id, z.id)
+  ns.DeleteGroup(g.id)
+  check(PeonBagsDB.zoneCats["g" .. g.id] == nil, "0.12: geloeschte eigene Kategorie verlaesst ihren Bereich")
+end
+
+-- ===== 0.12: Schnellfilter =====
+do
+  check(w.filterBar.shown and #w.filterBtns >= 5, "0.12: Schnellfilter sichtbar mit Neu, Quest, Ausruestung und den Bereichen")
+  check(w.content.points[1][3] == -(84 + 22), "0.12: Inhalt rutscht unter die Schnellfilter")
+  local qb
+  for _, b in ipairs(w.filterBtns) do if b.fkey == "quest" then qb = b end end
+  qb.scripts.OnClick(qb, "LeftButton")
+  check(w.quickFilter == "quest" and ns.slots[0][6].shown and not ns.slots[0][3].shown, "0.12: Filter Quest zeigt nur Quest")
+  qb.scripts.OnClick(qb, "LeftButton")
+  check(w.quickFilter == nil and ns.slots[0][3].shown, "0.12: zweiter Klick zeigt alles")
+  local zb
+  for _, b in ipairs(w.filterBtns) do if b.fkey and b.fkey:find("^z:") and b.ftext == "Handwerk" then zb = b end end
+  zb.scripts.OnClick(zb, "LeftButton")
+  check(ns.slots[0][1].shown and not ns.slots[0][6].shown, "0.12: Filter Bereich zeigt nur den Bereich")
+  w:SetQuickFilter(nil)
+  local menu = ns.FilterMenuItems(w)
+  local equipItem
+  for _, it in ipairs(menu) do if it.text == "Ausrüstung" then equipItem = it end end
+  equipItem.fn()
+  check(PeonBagsDB.filterOff.equip and not equipItem.checked(), "0.12: Filter Ausruestung ausgeblendet")
+  equipItem.fn()
+  PeonBagsDB.filterBar = false
+  mod:Fire("CHANGED", "filterBar")
+  check(not w.filterBar.shown and w.content.points[1][3] == -84, "0.12: Schnellfilter aus")
+  PeonBagsDB.filterBar = true
+  mod:Fire("CHANGED", "filterBar")
+end
+
+-- ===== 0.12: Gleiche Gegenstaende zusammenfassen =====
+do
+  w:Set("Merge", true)
+  local a, b = ns.slots[0][1], ns.slots[0][4]   -- Leinenstoff 20 und 3
+  check(a.shown ~= b.shown and (a.shown and a or b)._count == 23 and (a.shown and a or b).peonStacks == 2, "0.12: zwei Stapel als ein Platz mit 23")
+  check(ns.CurrentPreset("bag") == "custom", "0.12: Zusammenfassen gehoert zur Vorauswahl")
+  w:Set("Merge", false)
+  check(a.shown and b.shown and a._count == 20 and b._count == 3, "0.12: aus: wieder einzeln")
+  check(ns.PRESETS[4].Merge == true and ns.PRESETS[3].Merge == false, "0.12: Kompakt fasst zusammen, Ausgewogen nicht")
+end
+
+-- ===== 0.12: Alles gesehen =====
+do
+  check(w.seenBtn and w.seenBtn.shown, "0.12: Knopf Alles gesehen an Neu")
+  local cleared2 = false
+  local keepNew = C_NewItems.IsNewItem
+  C_NewItems.ClearAll = function() cleared2 = true; C_NewItems.IsNewItem = function() return false end end
+  w.seenBtn.scripts.OnClick(w.seenBtn)
+  check(cleared2 and headerOf(w, "Neu") == nil and not w.seenBtn.shown, "0.12: Neu geleert, ohne das Fenster zu schliessen")
+  C_NewItems.IsNewItem = keepNew
+  C_NewItems.ClearAll = nil
+end
+
+-- ===== 0.12: Fusszeile =====
+do
+  PeonBagsDB.footParts = { gold = true }
+  ns.RefreshBags()
+  check(w.footLeft.text == "" and w.footRight.text == "123456c", "0.12: Standard nur Gold")
+  check(w.footerMenu, "0.12: Taschenfenster hat das Menue der Fusszeile")
+  local keepItem = C_Item.GetItemInfo
+  C_Item.GetItemInfo = function(id) return "x", "l", 1, 1, 1, "", "", 20, "", "i", id == 2589 and 10 or 0 end
+  C_CurrencyInfo = { GetCurrencyListSize = function() return 2 end,
+    GetCurrencyListInfo = function(i) if i == 1 then return { isHeader = true, name = "Kopf" } end return { name = "Ehre", currencyID = 1901 } end,
+    GetCurrencyInfo = function(id) return { quantity = 77, iconFileID = 99 } end }
+  local menu = ns.FooterMenuItems(w)
+  local byText = {}
+  for _, it in ipairs(menu) do if it.text then byText[it.text] = it end end
+  check(byText["Freie Plätze"] and byText["Händlerwert"] and byText["Marktwert (Broker)"].disabled and byText["Währungen"].sub[1].text == "Ehre", "0.12: Menue der Fusszeile, Marktwert ohne Broker grau")
+  byText["Händlerwert"].fn()
+  byText["Freie Plätze"].fn()
+  byText["Währungen"].sub[1].fn()
+  check(w.footLeft.text:find("frei") and w.footLeft.text:find("Händler 230c") and w.footLeft.text:find("77"), "0.12: Fusszeile mit freien Plaetzen, Haendlerwert und Waehrung: " .. w.footLeft.text)
+  byText["Gold"].fn()
+  check(w.footRight.text == "", "0.12: Gold abgeschaltet")
+  -- Kraeutertasche: eigene Angabe
+  local keepFree = C_Container.GetContainerNumFreeSlots
+  C_Container.GetContainerNumFreeSlots = function(b) local n = keepFree(b) return n, b == 2 and 32 or 0 end
+  ns.RefreshBags()
+  check(w.footLeft.text:find("Kräuter 6/6") ~= nil, "0.12: freie Plaetze je Taschenart: " .. w.footLeft.text)
+  C_Container.GetContainerNumFreeSlots = keepFree
+  C_Item.GetItemInfo = keepItem
+  C_CurrencyInfo = nil
+  PeonBagsDB.footParts = { gold = true, free = true }
+  PeonBagsDB.footCurrencies = {}
+  ns.RefreshBags()
+end
+
+-- ===== 0.12: Alles in die Bank =====
+do
+  local used = {}
+  C_Container.UseContainerItem = function(bag, slot) used[#used + 1] = bag .. ":" .. slot end
+  check(ns.MoveTargetText(w) == nil, "0.12: ohne Bank kein Einlagern")
+  ns.bankOpen = true
+  local h = headerOf(w, "Handwerkswaren")
+  local items = ns.SectionMenuItems(w, h)
+  check(items[1].text == "Alles in die Bank", "0.12: bei offener Bank steht Einlagern oben im Menue")
+  items[1].fn()
+  check(#used >= 2 and used[1] == "0:1", "0.12: Gegenstaende der Kategorie werden nacheinander verschoben: " .. table.concat(used, ","))
+  check(out[#out]:find("verschoben") ~= nil, "0.12: Meldung am Ende")
+  used = {}
+  local zi = ns.ZoneMenuItems(w, ns.Zones()[2].id)
+  check(zi[1].text == "Alles in die Bank", "0.12: auch fuer einen ganzen Bereich")
+  zi[1].fn()
+  check(#used >= 1, "0.12: Bereich eingelagert")
+  -- Bank voll
+  used = {}
+  local keepFree = C_Container.GetContainerNumFreeSlots
+  C_Container.GetContainerNumFreeSlots = function(b) if b == 6 or b == 7 then return 0 end return keepFree(b) end
+  items[1].fn()
+  check(#used == 0 and out[#out]:find("voll") ~= nil, "0.12: Bank voll: nichts verschoben, Meldung")
+  C_Container.GetContainerNumFreeSlots = keepFree
+  ns.bankOpen = false
+  C_Container.UseContainerItem = nil
+end
+
+-- ===== 0.12: Bags-Profil (Kern-API 30) =====
+do
+  check(ns.ProfilesAvailable() and ns.ProfileLabel() == "Wie Peon (Standard)", "0.12: Bags folgt dem Peon-Profil")
+  local keyCount = 0
+  for _, k in ipairs(mod:_ProfileKeys()) do if k == "groups" or k == "zones" or k == "groupItems" or k == "bagCatsOff" then keyCount = keyCount + 1 end end
+  check(keyCount == 4, "0.12: eigene Kategorien, Bereiche und Auswahl gehoeren zum Profil")
+  local g = ns.AddGroup("Gifte")
+  PeonBagsDB.groupItems[2581] = g.id
+  local zonesBefore = #ns.Zones()
+  check(ns.UseProfile("Schurke") and ns.ProfileLabel() == "Schurke", "0.12: eigenes Profil fuer Bags")
+  check(#PeonBagsDB.groups == 1 and PeonBagsDB.groupItems[2581] == g.id, "0.12: neues Profil ist eine Kopie")
+  ns.DeleteGroup(g.id)
+  ns.DissolveZone(ns.Zones()[1].id)
+  check(#PeonBagsDB.groups == 0 and #ns.Zones() == zonesBefore - 1, "0.12: im Profil Schurke ohne Gifte")
+  ns.UseProfile(nil)
+  check(#PeonBagsDB.groups == 1 and PeonBagsDB.groupItems[2581] == g.id and #ns.Zones() == zonesBefore, "0.12: zurueck zu Peon: Gifte wieder da")
+  local pm = ns.ProfileMenuItems()
+  check(pm[2].radio() and pm[#pm].text:find("Neues Profil"), "0.12: Auswahl im Menue")
+  mod:ResetDefaults()
+  check(#PeonBagsDB.groups == 1 and #ns.Zones() == zonesBefore, "0.12: Standardwerte lassen eigene Kategorien und Bereiche stehen")
+  PeonBagsDB.footParts = { gold = true, free = true }
+  ns.DeleteGroup(g.id)
+  ns.HideBags()
+end
+
+-- ===== 0.12: Peon-Design mit Reitern unten und Schluesselbund als Reiter =====
+do
+  mod.db.style = "peon"
+  mod.db.transparency = 40
+  ns.styleAtLoad = nil
+  ns.InitInventory()
+  local pw = ns.windows.bag
+  check(pw ~= w and pw.peon and pw.template == "PortraitFrameTemplate", "0.12: Peon-Design mit Metallrahmen")
+  check(pw.inset and pw.footStrip, "0.12: dunkler Bereich und Leiste der Fusszeile")
+  check(pw.bottomTabs and #pw.bottomTabs == 4 and pw.ortBar == nil, "0.12: Reiter unten statt der Knoepfe in der Mitte")
+  check(pw.bgAlpha and math.abs(pw.bgAlpha - 0.6) < 0.01, "0.12: Transparenz 40 Prozent")
+  check(not ns.KeyringSeparate(), "0.12: im Peon-Design kein eigenes Schluesselbund-Fenster")
+  ToggleKeyRing()
+  check(pw:IsShown() and ns.keyTab and pw.title.text:find("Schlüsselbund") and ns.slots[-1][2].shown and not ns.slots[0][3].shown, "0.12: Knopf Schluesselbund oeffnet den Reiter")
+  check(pw.bottomTabs.selected == "key", "0.12: Reiter Schluesselbund gewaehlt")
+  pw.bottomTabs[1].scripts.OnClick(pw.bottomTabs[1])
+  check(not ns.keyTab and ns.slots[0][3].shown and not ns.slots[-1][2].shown, "0.12: Reiter Taschen")
+  ToggleKeyRing()
+  ToggleKeyRing()
+  check(not pw:IsShown() and not ns.keyTab, "0.12: zweiter Druck schliesst")
+  mod:Fire("CHANGED", "style")
+  mod.db.style = "blizzard"
+  out[#out + 1] = ""
+  mod:Fire("CHANGED", "style")
+  check(out[#out]:find("/reload") ~= nil, "0.12: Wechsel des Designs wirkt nach /reload")
 end
 
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") then n = n + 1 end end

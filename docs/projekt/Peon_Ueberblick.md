@@ -178,7 +178,10 @@ Peon.Profiles.Use("Hexer")            -- wechseln (fehlt es, entsteht es als Kop
 Peon.Profiles.Create("Leer", true)    -- neues Profil mit Standardwerten
 Peon.Profiles.Load("Hexer")           -- Werte von Hexer ins aktuelle Profil kopieren (API 25)
 Peon.Profiles.Save("Abend"); Peon.Profiles.List(); Peon.Profiles.Delete("Hexer")
+Peon.Profiles.UseFor("bags", "Schurke") -- API 30: nur dieses Modul nutzt auf diesem Charakter ein eigenes Profil (nil = wie Peon)
+Peon.Profiles.CurrentFor(mod); Peon.Profiles.Override(mod)   -- API 30: Profil des Moduls, eigenes Profil oder nil
 ```
+  Ab API 30 bleiben Werte in `opts.keepInProfile` bei „Standardwerte“ erhalten und wandern trotzdem mit dem Profil (Bags: eigene Kategorien und Bereiche). Gespeichert je Charakter in `PeonCharDB.modProfiles`.
   Dienstnamen: Buchstaben, Ziffern und `_`, höchstens 12 Zeichen. Daten: Tabellen, Texte, Zahlen, Wahrheitswerte, nach dem Verpacken höchstens acht Teile (rund 1.600 Zeichen).
 - **Fehlerspeicher (API 12, Core.lua):** `mod:ReportError(where, err)` und `mod:Call` speichern abgefangene Fehler automatisch in `PeonDB.errors` und nennen sie einmal pro Sitzung kurz im Chat. Den Text zeigen `/peon fehler` und der Reiter Rückmeldungen im Peon Manager, der sie einliest und im Spiel löschen lässt.
 ```lua

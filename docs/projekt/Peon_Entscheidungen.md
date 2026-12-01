@@ -3,6 +3,26 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 01.12.2026: Bags 0.12.0 und Peon 0.30.0 gebaut (Konzept Bereiche und Design)
+
+- **Alles in einem Schritt** (KarloDerBaer: „Baue gleich alles“): B1 bis B6 in Bags 0.12.0, das Profil je Modul in Peon 0.30.0 (API 30).
+- **Lose Kategorien stehen immer oben, die Bereiche darunter** (Claude, Abweichung vom Konzept 2.1, wo lose Kategorien auch zwischen Bereichen stehen könnten): einfacher zu bedienen und vorherzusehen. Wer eine Kategorie weiter unten will, legt sie in einen eigenen Bereich. Rückfrage offen.
+- **Design wechselt nach /reload** (Claude): Der Rahmen eines Fensters entsteht beim Laden aus einer Vorlage und lässt sich danach nicht tauschen. Die Transparenz wirkt sofort.
+- **Notbremse bei mehr als zwei Reihen, Neu ordnen eine Sekunde nach dem Verlassen** (Claude, Werte aus dem Konzept). Hängt ein Gegenstand am Mauszeiger, wartet Bags.
+- **Einlagern über `C_Container.UseContainerItem` mit 0,15 Sekunden Pause** (Claude), nur Taschen und Bank, nicht die Gildenbank. Im Spiel noch nicht gesehen.
+- **Schlüsselbund-Fenster nur im Blizzard-Design** (Claude): Im Peon-Design ist der Schlüsselbund ein Reiter, ein zweites Fenster wäre doppelt.
+- **Fußzeile mit Menü auch im Bankfenster** (Claude), dieselben Einstellungen wie in den Taschen.
+
+## 01.12.2026: Konzept Bags Bereiche und Design (`Peon_Bags_Bereiche_und_Design.md`)
+
+- **Festhalten nur, solange die Maus über dem Fenster ist, mit Lücken und Notbremse** (Vorschlag Claude, KarloDerBaer stimmt zu): Das Festhalten bis zum Schließen ließ kleine Abschnitte bei vielen neuen Stapeln zu Türmen wachsen.
+- **Bereiche gliedern das Fenster** (KarloDerBaer, Vorbild Baganator): ausklappbar, durch dünne Linien getrennt, Kategorien werden hineingezogen und bleiben dort, Bereiche sind sortierbar. Die bisherigen eigenen Bereiche heißen künftig eigene Kategorien (Vorschlag Claude, KarloDerBaer wählte Weg A).
+- **Peon-Design wird Standard** (KarloDerBaer), mit einstellbarer Transparenz, das alte Aussehen bleibt wählbar. Reiter unten vorerst nur im Peon-Design.
+- **Anfangs keine Bereiche** (KarloDerBaer). Anlegen über Rechtsklick, Ziehen auf „+ Neuer Bereich“ oder „Einstellen“, Vorlagen zum Anklicken, Auflösen ohne Rückfrage (Vorschläge Claude, KarloDerBaer stimmt zu). Rechtsklick auf eine Überschrift öffnet immer ein Menü, Einlagern steht darin.
+- **Schlüsselbund im Peon-Design als Reiter** (KarloDerBaer). **Fußzeile standardmäßig nur Gold**, weiteres per Rechtsklick (KarloDerBaer).
+- **Profil je Modul** (Wunsch KarloDerBaer, Weg Claude): Der Kern bekommt mit API 30 ein abweichendes Profil je Modul und `keepInProfile`. Eigene Kategorien und ihre Zuordnungen gehören zum Bags-Profil (KarloDerBaer, Beispiel Gifte beim Schurken).
+- **Komfort** (Vorschläge Claude, Auswahl KarloDerBaer): Zusammenfassen, Einlagern ganzer Kategorien, Schnellfilter, Fußzeile mit einzeln schaltbaren Teilen (Broker-Marktwert optional, lockert „schlank“), Alles gesehen. Kein Müllverkauf und keine Markierungen wie „besser als angelegt“ in Bags (Pawn). Stapel zusammenführen entfällt wegen Zusammenfassen.
+
 ## 01.12.2026: Obsidian-Canvas Broker (Broker 0.177.0, Manager 0.60.0)
 
 - **Lockangebot stehen lassen = letzte Preisstufe minus 1** (KarloDerBaer, Beispiel 1 + 100 Stück zu 2s, gekauft 100): Massenware verkauft von unten, also kann nur das teuerste gekaufte Stück liegen bleiben. Nur im Limitkauf (Claude), im Direktkauf will man die Ware.

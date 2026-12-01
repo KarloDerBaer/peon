@@ -13,9 +13,21 @@ local w
 local COLS = 8
 local ICON = "Interface\\Icons\\INV_Misc_Key_03"
 
--- eigenes Fenster statt Abschnitt im Taschenfenster?
+-- eigenes Fenster statt Abschnitt im Taschenfenster? Ab 0.12 im Peon-Design nie: dort ist der Schluesselbund ein
+-- Reiter des Taschenfensters (Wunsch KarloDerBaer).
 function ns.KeyringSeparate()
-    return ns.KeyringID() ~= nil and not mod.db.keyWithBags
+    return ns.KeyringID() ~= nil and not mod.db.keyWithBags and not ns.PeonStyle()
+end
+
+-- Knopf Schluesselbund (des Spiels oder in der Taschenleiste)
+function ns.KeyringPressed()
+    if ns.KeyringSeparate() and ns.ToggleKeyring then
+        ns.ToggleKeyring()
+    elseif ns.PeonStyle() and not mod.db.keyWithBags and ns.ShowKeyTab then
+        ns.ShowKeyTab(true)
+    else
+        ns.ToggleBags()
+    end
 end
 
 local function Refresh()
@@ -43,7 +55,7 @@ function ns.ToggleKeyring()
 end
 
 function ns.InitKeyring()
-    if not ns.KeyringID() then return end
+    if not ns.KeyringID() or ns.PeonStyle() then return end
     w = ns.NewWindow("key", {
         title = L.SEC_KEYRING, searchable = false, topH = 34, minWidth = 200,
         template = "PortraitFrameFlatTemplate", portrait = ICON, portraitSize = 36, border = "HeldBagLayout",

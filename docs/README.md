@@ -42,6 +42,7 @@ Für Nutzer: [Hilfe.md](Hilfe.md) erklärt kurz jedes Addon und den Peon Manager
 | Bags | [Peon_Bags_Bereiche.md](konzepte/bags/Peon_Bags_Bereiche.md) | Eigene Bereiche in Taschen und Bank |
 | Bags | [Peon_Bags_Anordnung.md](konzepte/bags/Peon_Bags_Anordnung.md) | Anordnung Klassisch, Nach Art, Individuell |
 | Bags | [Peon_Bags_Layout.md](konzepte/bags/Peon_Bags_Layout.md) | Layout und Platzsparen |
+| Bags | [Peon_Bags_Bereiche_und_Design.md](konzepte/bags/Peon_Bags_Bereiche_und_Design.md) | Festhalten, Bereiche, Peon-Design, Komfort (Entwurf) |
 | Panel | [Peon_Panel_Konzept.md](konzepte/panel/Peon_Panel_Konzept.md) | Leiste und Panel für Symbole und kurze Texte |
 | Profession | [Peon_Profession_Konzept.md](konzepte/profession/Peon_Profession_Konzept.md) | Berufe: Guide zum Leveln, später auch Brokers Teil im Berufsfenster |
 | Profession | [Peon_Profession_Codex.md](konzepte/profession/Peon_Profession_Codex.md) | Codex und Sammelstellen |

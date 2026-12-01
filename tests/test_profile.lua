@@ -269,4 +269,43 @@ do
   Peon.RealmName()
 end
 
+-- ===== API 30: Profil je Modul und keepInProfile =====
+do
+  check(Peon.API >= 30 and P.UseFor and P.CurrentFor and P.Override, "API 30: Profil je Modul vorhanden")
+  for i = 3, 12 do P.Delete("P" .. i) end
+  P.Use("Standard")
+  local ok, nm = P.UseFor(A, "Nur A")
+  check(ok and nm == "Nur A" and TestADB._profile == "Nur A" and TestCDB._profile == "Standard" and P.Current() == "Standard", "API 30: eigenes Profil nur fuer ein Modul")
+  check(P.CurrentFor(A) == "Nur A" and P.CurrentFor("testc") == "Standard" and PeonCharDB.modProfiles.testa == "Nur A", "API 30: CurrentFor je Modul, gespeichert beim Charakter")
+  A.db.size = 33
+  P.Use("Abend")
+  check(TestADB._profile == "Nur A" and A.db.size == 33 and TestCDB._profile == "Abend", "API 30: Peon wechselt, das Modul mit eigenem Profil bleibt")
+  -- neu einloggen: das Modul bekommt sein eigenes Profil wieder
+  local charA, cdb = TestACharDB, PeonCharDB
+  Login("Borin Stein", nil)
+  check(TestADB._profile == "Standard" and TestCDB._profile == "Standard", "API 30: anderer Charakter ohne eigene Wahl")
+  CHAR, PeonCharDB, TestACharDB = "Arnulf Stein", cdb, charA
+  P.Init()
+  for _, m in ipairs({ A, B, C }) do m.initialized = false; m:_Init() end
+  check(TestADB._profile == "Nur A" and A.db.size == 33 and TestCDB._profile == "Abend", "API 30: nach dem Einloggen wieder je Modul")
+  check(P.UseFor(A, nil) and TestADB._profile == "Abend" and PeonCharDB.modProfiles.testa == nil, "API 30: wieder wie Peon")
+  P.UseFor(A, "Weg2")
+  check(P.Delete("Weg2") and TestADB._profile == "Abend" and PeonCharDB.modProfiles.testa == nil, "API 30: geloeschtes eigenes Profil, Modul folgt wieder Peon")
+  check(not P.UseFor(B, "X") and not P.UseFor("gibtsnicht", "X"), "API 30: Modul ohne Profil oder unbekannt")
+  -- keepInProfile: bleibt bei Standardwerte, wandert aber mit dem Profil
+  TestDDB = {}
+  local D = Peon:NewModule("Peon_TestD", { key = "testd", db = "TestDDB", defaults = { groups = {}, size = 1 }, keepInProfile = { groups = true } })
+  D:_Init()
+  check(table.concat(D:_ProfileKeys(), ",") == "groups,size", "API 30: keepInProfile gehoert zum Profil")
+  D.db.groups, D.db.size = { 7 }, 5
+  D:ResetDefaults()
+  check(D.db.groups[1] == 7 and D.db.size == 1, "API 30: Standardwerte lassen keepInProfile stehen")
+  P.Create("Leer D", true)
+  P.UseFor(D, "Leer D")
+  check(#D.db.groups == 0, "API 30: anderes Profil, andere Werte")
+  P.UseFor(D, nil)
+  check(D.db.groups[1] == 7, "API 30: zurueck, Werte wieder da")
+  check(#reported == 0, "API 30: keine Fehler: " .. table.concat(reported, " | "))
+end
+
 print("ALLE TESTS OK")

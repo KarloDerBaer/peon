@@ -1,7 +1,10 @@
 -- Peon_Bags - Window.lua
 -- Gemeinsames Fenster fuer Taschen, Bank und Gildenbank: Rahmen mit Titel und Schliessen-Knopf,
--- Leiste (Taschen/Faecher), Suchfeld, Knopfreihe, Inhalt in Abschnitten (Ueberschrift + Raster), Fusszeile.
+-- Leiste (Taschen/Faecher), Suchfeld, Knopfreihe, Schnellfilter (ab 0.12), Inhalt in Abschnitten
+-- (Ueberschrift + Raster), ab 0.12 gegliedert in Bereiche, Fusszeile mit Menue (ab 0.12).
 -- Position (Ziehen am Kopf) und Groesse je Fenster in PeonBagsDB.
+-- Ab 0.12 im Peon-Design (wie Broker): Metallrahmen mit rundem Bild, dunkler Bereich mit feinem Rahmen,
+-- goldene Ueberschriften, Transparenz einstellbar. Das alte Aussehen bleibt waehlbar (style = "blizzard").
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -13,6 +16,7 @@ ns.windows = {}
 local SLOT, GAP, PAD = 37, 4, 10
 local HDR_H, SEC_GAP, PACK_GAP = 16, 6, 14
 local TOP_H, FOOT_H, MIN_W = 84, 28, 330
+local ZONE_H, SEG_GAP, NEWZONE_H, FILTER_H = 20, 13, 30, 22
 ns.SLOT, ns.GAP = SLOT, GAP
 
 local Window = {}
@@ -24,6 +28,11 @@ local function Rel(f)
     local e = f:GetEffectiveScale()
     if not p or p <= 0 or not e or e <= 0 then return 1 end
     return e / p
+end
+
+local function UIKit()
+    local UI = rawget(Peon, "UI")
+    return type(UI) == "table" and UI or nil
 end
 
 local function SmallButton(parent, text, width, tip, onClick)
@@ -48,14 +57,19 @@ ns.SmallButton = SmallButton
 -- opts: title, point = { Punkt, x, y } (Standardposition), onHide = fn(w), searchable = true,
 --       searchWidth (Breite des Suchfelds), topH (Abstand des Inhalts von oben, ab 0.10 fuer den Schluesselbund)
 function ns.NewWindow(key, opts)
-    local w = setmetatable({ key = key, opts = opts, headers = {}, used = {}, keepNew = {},
-                             minW = opts.minWidth or MIN_W, topH = opts.topH or TOP_H }, Window)
+    local peon = ns.PeonStyle and ns.PeonStyle() or false
+    local w = setmetatable({ key = key, opts = opts, headers = {}, zoneHeaders = {}, dividers = {}, used = {}, keepNew = {},
+                             minW = opts.minWidth or MIN_W, topH = opts.topH or TOP_H, peon = peon }, Window)
+    w.baseTopH = w.topH
     local name = "PeonBags" .. key:gsub("^%l", string.upper) .. "Frame"
     -- Rahmen wie Blizzards Fenster (ab 0.2): Taschen = PortraitFrameFlatTemplate (wie Blizzards Taschen),
     -- Bank = PortraitFrameTemplate (wie Blizzards Bank), Gildenbank = BasicFrameTemplate (wie Blizzards
     -- Gildenbank). Rueckfall: BasicFrameTemplateWithInset, dann einfacher Rahmen.
+    -- Ab 0.12 im Peon-Design immer der Metallrahmen mit grossem rundem Bild (PortraitFrameTemplate wie Peon.UI).
+    local template, portraitSize = opts.template, opts.portraitSize
+    if peon and template then template, portraitSize = "PortraitFrameTemplate", nil end
     local f
-    local templates = { opts.template, "BasicFrameTemplateWithInset" }
+    local templates = { template, "BasicFrameTemplateWithInset" }
     for _, t in ipairs(templates) do
         if t then
             local ok, fr = pcall(CreateFrame, "Frame", name, UIParent, t)
@@ -77,12 +91,12 @@ function ns.NewWindow(key, opts)
     w.portrait = (w.template == "PortraitFrameFlatTemplate" or w.template == "PortraitFrameTemplate")
         and (type(f.SetPortraitToAsset) == "function" or type(f.PortraitContainer) == "table" or type(f.portrait) == "table")
     if w.portrait then
-        if opts.portraitSize and type(f.SetPortraitTextureSizeAndOffset) == "function" then
+        if portraitSize and type(f.SetPortraitTextureSizeAndOffset) == "function" then
             -- kleiner Ring wie Blizzards Taschen: Die Vorlage bringt sonst den grossen Ring mit, der
             -- nicht zum kleinen Bild passt und in die Taschenleiste ragt
             if opts.border and type(f.SetBorder) == "function" then pcall(f.SetBorder, f, opts.border) end
-            pcall(f.SetPortraitTextureSizeAndOffset, f, opts.portraitSize, -4, 1)
-            if type(f.SetTitleOffsets) == "function" then pcall(f.SetTitleOffsets, f, opts.portraitSize - 1) end
+            pcall(f.SetPortraitTextureSizeAndOffset, f, portraitSize, -4, 1)
+            if type(f.SetTitleOffsets) == "function" then pcall(f.SetTitleOffsets, f, portraitSize - 1) end
             -- runde Maske genau auf das kleine Bild legen (wie Blizzards Taschen in Forever)
             local pc = f.PortraitContainer
             if type(pc) == "table" and type(pc.CircleMask) == "table" and type(pc.portrait) == "table" then
@@ -109,6 +123,9 @@ function ns.NewWindow(key, opts)
     f:SetScript("OnHide", function()
         wipe(w.keepNew)   -- "Neu" gilt bis zum Schliessen
         w.frozen = nil    -- beim naechsten Oeffnen wieder platzsparend anordnen (ab 0.10)
+        w.quickFilter = nil
+        w.heldDirty, w.leftAt = nil, nil
+        if w.zoneEdit then w.zoneEdit:Hide() end
         if opts.onHide then mod:Call("Schliessen", opts.onHide, w) end
         if ns.focusBag then ns.focusBag = nil end
     end)
@@ -116,6 +133,8 @@ function ns.NewWindow(key, opts)
         if opts.portrait == "npc" then w:SetPortrait("npc") end   -- Bank: Bild des Bankiers
         if opts.onShow then mod:Call("Oeffnen", opts.onShow, w) end
     end)
+    -- ab 0.12: Maus verlaesst das Fenster -> nach kurzer Pause neu ordnen (Festhalten "solange die Maus im Fenster ist")
+    f:HookScript("OnUpdate", function(_, elapsed) w:WatchMouse(elapsed) end)
     -- ESC schliesst (nur Eintrag hinzufuegen, Blizzard-Tabelle nicht neu zuweisen)
     local special = rawget(_G, "UISpecialFrames")
     if type(special) == "table" then table.insert(special, name) end
@@ -132,7 +151,7 @@ function ns.NewWindow(key, opts)
 
     -- Leiste (Taschen/Faecher), links unter dem Titel
     w.bar = CreateFrame("Frame", nil, f)
-    w.barX = w.portrait and (opts.portraitSize and 42 or 58) or PAD
+    w.barX = w.portrait and (portraitSize and 42 or 58) or PAD
     w.bar:SetPoint("TOPLEFT", w.barX, -28)
     w.bar:SetSize(1, 24)
 
@@ -151,9 +170,42 @@ function ns.NewWindow(key, opts)
 
     -- Knopfreihe
     w.buttons = CreateFrame("Frame", nil, f)
-    w.buttons:SetPoint("TOPLEFT", (w.portrait and not opts.portraitSize) and 58 or PAD, -54)
+    w.buttons:SetPoint("TOPLEFT", (w.portrait and not portraitSize) and 58 or PAD, -54)
     w.buttons:SetSize(1, 22)
     w.btnX = 0
+
+    -- Schnellfilter (ab 0.12): Reihe kleiner Knoepfe unter der Knopfreihe
+    if w.search then
+        w.filterBar = CreateFrame("Frame", nil, f)
+        w.filterBar:SetPoint("TOPLEFT", PAD, -(w.baseTopH - 2))
+        w.filterBar:SetSize(1, FILTER_H - 4)
+        w.filterBar:EnableMouse(true)
+        w.filterBar:SetScript("OnMouseUp", function(_, button)
+            if button == "RightButton" then ns.ShowMenu(w.filterBar, ns.FilterMenuItems(w)) end
+        end)
+        w.filterBtns = {}
+        w.filterBar:Hide()
+    end
+
+    -- Peon-Design (ab 0.12): dunkler Bereich mit feinem Rahmen hinter dem Inhalt, Leiste hinter der Fusszeile
+    if peon then
+        local UI = UIKit()
+        if UI and UI.Panel then
+            local ok, p = pcall(UI.Panel, f, "list")
+            if ok and p then w.inset = p end
+        end
+        if w.inset then
+            w.inset:SetFrameLevel(math.max(1, (f:GetFrameLevel() or 1) + 1))
+        end
+        local strip
+        local ok3 = pcall(function() strip = CreateFrame("Frame", nil, f, "InsetFrameTemplate") end)
+        if ok3 and strip then
+            strip:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 4)
+            strip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+            strip:SetHeight(FOOT_H - 6)
+            w.footStrip = strip
+        end
+    end
 
     -- Inhalt
     w.content = CreateFrame("Frame", nil, f)
@@ -167,8 +219,26 @@ function ns.NewWindow(key, opts)
     w.footRight = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     w.footRight:SetPoint("BOTTOMRIGHT", -PAD - 2, 10)
     w.footRight:SetJustifyH("RIGHT")
+    -- Rechtsklick auf die Fusszeile: was sie zeigt (ab 0.12, nur wo das Fenster ein Menue anbietet)
+    w.footBtn = CreateFrame("Button", nil, f)
+    w.footBtn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 6, 4)
+    w.footBtn:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+    w.footBtn:SetHeight(FOOT_H - 6)
+    w.footBtn:RegisterForClicks("RightButtonUp")
+    w.footBtn:SetScript("OnClick", function(self)
+        if ns.FooterMenuItems and w.footerMenu then ns.ShowMenu(self, ns.FooterMenuItems(w)) end
+    end)
+    w.footBtn:SetScript("OnEnter", function(self)
+        if not w.footerMenu then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.FOOT_TIP_TITLE, 1, 1, 1)
+        GameTooltip:AddLine(L.FOOT_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    w.footBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     ns.windows[key] = w
+    w:ApplyAlpha()
     return w
 end
 
@@ -207,11 +277,16 @@ function Window:Set(name, value)
     if mod.page and mod.page.Refresh then pcall(mod.page.Refresh, mod.page) end
 end
 
--- Tabelle des Fensters (CatsOff, GroupsOff, Collapsed), fehlt sie, wird sie angelegt
+-- Tabelle des Fensters (CatsOff, GroupsOff, ZonesOff, Collapsed), fehlt sie, wird sie angelegt
 function Window:Table(name)
     local k = self:SKey() .. name
     if type(mod.db[k]) ~= "table" then mod.db[k] = {} end
     return mod.db[k]
+end
+
+-- Bereiche gibt es mit Nach Art und Individuell (ab 0.12)
+function Window:ZonesUsable()
+    return self.key ~= "key" and self:Layout() ~= "classic"
 end
 
 -- Alles, was ns.BuildSections fuer dieses Fenster braucht (ab 0.5)
@@ -221,13 +296,23 @@ function Window:SectionConfig()
     return { layout = layout, catsOff = self:Table("CatsOff"), groupsOff = self.useGroups and self:Table("GroupsOff") or {},
              collapsed = self:Table("Collapsed"), useGroups = self.useGroups, keepNew = self.keepNew,
              freeStack = self:Setting("FreeStack") and true or false, emptyMode = empty,
-             dragging = empty == "drag" and ns.CursorItem() or false }
+             dragging = empty == "drag" and ns.CursorItem() or false,
+             merge = self:Setting("Merge") and true or false,                      -- ab 0.12
+             useZones = self:ZonesUsable(), zonesOff = self:Table("ZonesOff") }    -- ab 0.12
 end
 
 -- Abschnitt ein- oder ausklappen (Klick auf die Ueberschrift ohne Gegenstand am Mauszeiger)
 function Window:ToggleCollapse(key)
     local t = self:Table("Collapsed")
     t[key] = (not t[key]) or nil
+    self.frozen = nil
+    mod:Fire("CHANGED", self:SKey() .. "Collapsed")
+end
+
+-- Alle Bereiche ein- oder ausklappen (Umschalt-Klick auf eine Bereich-Ueberschrift)
+function Window:CollapseAllZones(fold)
+    local t = self:Table("Collapsed")
+    for _, z in ipairs(ns.Zones()) do t["z:" .. z.id] = fold or nil end
     self.frozen = nil
     mod:Fire("CHANGED", self:SKey() .. "Collapsed")
 end
@@ -260,6 +345,21 @@ function Window:SetPortrait(asset)
     end
 end
 
+-- Transparenz des Hintergrunds (ab 0.12): nur die Hintergruende, Plaetze, Schrift und Rahmen bleiben voll sichtbar
+function Window:ApplyAlpha()
+    local t = tonumber(mod.db and mod.db.transparency) or 0
+    local a = math.max(0.1, 1 - t / 100)
+    local f = self.frame
+    local list = { rawget(f, "Bg"), rawget(f, "Background"), rawget(f, "TopTileStreaks"),
+                   self.inset and rawget(self.inset, "Background"), self.inset and rawget(self.inset, "Bg"),
+                   self.footStrip and rawget(self.footStrip, "Bg") }
+    for i = 1, 6 do
+        local tex = list[i]
+        if type(tex) == "table" and type(tex.SetAlpha) == "function" then pcall(tex.SetAlpha, tex, a) end
+    end
+    self.bgAlpha = a
+end
+
 ---------------------------------------------------------------------------
 -- Position und Groesse
 ---------------------------------------------------------------------------
@@ -285,24 +385,48 @@ function Window:ApplyPosition()
         local d = self.opts.point or { "CENTER", 0, 0 }
         f:SetPoint(d[1], UIParent, d[1], d[2], d[3])
     end
+    self:ApplyAlpha()
 end
 
 ---------------------------------------------------------------------------
--- Abschnitte anordnen
--- sections = { { title = Text oder nil, items = { Knopf, ... }, keepEmpty, target }, ... }
--- keepEmpty = Ueberschrift auch ohne Gegenstaende zeigen
--- target = nimmt abgelegte Gegenstaende an (Bereich-id oder ns.GROUP_NONE, siehe Groups.lua), nil = reine Schrift
+-- Maus im Fenster (ab 0.12, Festhalten "solange die Maus im Fenster ist")
 ---------------------------------------------------------------------------
+function Window:MouseInside()
+    local f = self.frame
+    if type(f.IsMouseOver) ~= "function" then return false end
+    local ok, v = pcall(f.IsMouseOver, f)
+    return ok and v and true or false
+end
+
+-- Aus OnUpdate: Verlaesst die Maus das Fenster, nachdem waehrend des Festhaltens umgeraeumt wurde, wird nach etwa
+-- einer Sekunde neu geordnet. Haengt ein Gegenstand am Mauszeiger, wird gewartet.
+function Window:WatchMouse(elapsed)
+    self.mouseT = (self.mouseT or 0) + (tonumber(elapsed) or 0)
+    if self.mouseT < 0.2 then return end
+    self.mouseT = 0
+    if ns.HoldMode() ~= "mouse" or not self.heldDirty then self.leftAt = nil return end
+    local now = GetTime and GetTime() or 0
+    if self:MouseInside() or ns.CursorItem() then self.leftAt = nil return end
+    if not self.leftAt then self.leftAt = now return end
+    if now - self.leftAt >= 1 then
+        self.leftAt, self.heldDirty = nil, nil
+        self.frozen = nil
+        if self.Refresh then mod:Call("Neu ordnen", self.Refresh) end
+    end
+end
+
 ---------------------------------------------------------------------------
--- Ueberschrift ziehen: Reihenfolge von Kategorien und eigenen Bereichen (ab 0.6)
+-- Ueberschrift ziehen: Reihenfolge von Kategorien, eigenen Kategorien und Bereichen (ab 0.6, Bereiche ab 0.12)
 ---------------------------------------------------------------------------
--- Art und Schluessel einer verschiebbaren Ueberschrift: "c:<Kategorie>" oder "g<Bereich-id>"
+-- Art und Schluessel einer verschiebbaren Ueberschrift: "c:<Kategorie>", "g<id>" oder "z:<Bereich>"
 function ns.Movable(key)
     if type(key) ~= "string" then return nil end
     local cat = key:match("^c:(.+)$")
     if cat then return "cat", cat end
     local id = tonumber(key:match("^g(%d+)$") or "")
     if id then return "group", id end
+    local zid = tonumber(key:match("^z:(%d+)$") or "")
+    if zid then return "zone", zid end
     return nil
 end
 
@@ -327,34 +451,84 @@ local function Ghost()
     return ghost
 end
 
+-- Beim Ziehen erscheinen leere Bereiche und das Feld "+ Neuer Bereich" (ab 0.12). Dafuer wird neu angeordnet,
+-- der gezogene Schluessel steht in w.dragKey (die Ueberschrift selbst kann dabei einen anderen Abschnitt bekommen).
 function ns.StartHeaderDrag(w, h)
-    w.dragHeader = h
+    w.dragHeader, w.dragKey = h, h.key
     h:SetAlpha(0.4)
     local g = Ghost()
     g.text:SetText(h.text or "")
     g:Show()
+    if w:ZonesUsable() and w.Refresh then
+        w.frozen = nil
+        mod:Call("Ziehen", w.Refresh)
+    end
 end
 
--- Loslassen ueber einer anderen Ueberschrift derselben Art: davor bzw. dahinter einsortieren
+local function Over(f)
+    if not f or not f:IsShown() or type(f.IsMouseOver) ~= "function" then return false end
+    local ok, v = pcall(f.IsMouseOver, f)
+    return ok and v and true or false
+end
+
+-- Loslassen: auf "+ Neuer Bereich", auf einer Bereich-Ueberschrift (hineinlegen bzw. Bereiche ordnen) oder auf einer
+-- Ueberschrift derselben Art (davor bzw. dahinter einsortieren, ab 0.12 auch in deren Bereich legen)
 function ns.StopHeaderDrag(w, h)
     if ghost then ghost:Hide() end
     h:SetAlpha(1)
-    w.dragHeader = nil
-    local kind, from = ns.Movable(h.key)
-    if not kind then return end
-    for _, other in ipairs(w.headers) do
-        if other ~= h and other:IsShown() and other:IsMouseOver() then
-            local k2, to = ns.Movable(other.key)
-            if k2 == kind then
-                if kind == "cat" then ns.MoveCatTo(from, to) else ns.MoveGroupTo(from, to) end
-            end
-            return
+    local key = w.dragKey or h.key
+    w.dragHeader, w.dragKey = nil, nil
+    local kind, from = ns.Movable(key)
+    local zones = w:ZonesUsable()
+    if kind then
+        local done = false
+        if zones and kind ~= "zone" and Over(w.newZoneField) then
+            ns.NewZoneWith(w, key)
+            done = true
         end
+        if not done and zones then
+            for _, zh in ipairs(w.zoneHeaders) do
+                if Over(zh) then
+                    if kind == "zone" then
+                        if zh.zoneID ~= from then ns.MoveZoneTo(from, zh.zoneID) end
+                    else
+                        ns.SetZone(key, zh.zoneID)
+                    end
+                    done = true
+                    break
+                end
+            end
+        end
+        if not done then
+            for _, other in ipairs(w.headers) do
+                if other.key ~= key and Over(other) then
+                    local k2, to = ns.Movable(other.key)
+                    if kind ~= "zone" then
+                        if zones and other.key then ns.SetZone(key, ns.ZoneOf(other.key)) end
+                        if k2 == kind then
+                            if kind == "cat" then ns.MoveCatTo(from, to) else ns.MoveGroupTo(from, to) end
+                        end
+                    end
+                    break
+                end
+            end
+        end
+    end
+    if zones and w.Refresh then
+        w.frozen = nil
+        mod:Call("Ziehen", w.Refresh)
     end
 end
 
 local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:12:12:0:0|t "
 local MINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:12:12:0:0|t "
+local ZPLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14:0:0|t "
+local ZMINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:14:14:0:0|t "
+
+local function CursorKind()
+    local cursor = rawget(_G, "GetCursorInfo")
+    return type(cursor) == "function" and cursor() or nil
+end
 
 local function Header(w, i)
     local h = w.headers[i]
@@ -367,21 +541,25 @@ local function Header(w, i)
         h.label:SetPoint("TOPRIGHT", 0, 0)
         h.label:SetJustifyH("LEFT")
         h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        h:RegisterForClicks("LeftButtonUp")
+        h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         h:RegisterForDrag("LeftButton")
         local function Drop(self) if self.target ~= nil then mod:Call("Bereich", ns.DropOnHeader, self.target) end end
-        -- Klick: mit Gegenstand am Mauszeiger ablegen, mit leerem Mauszeiger ein- oder ausklappen (ab 0.5)
-        h:SetScript("OnClick", function(self)
-            local cursor = rawget(_G, "GetCursorInfo")
-            local kind = type(cursor) == "function" and cursor() or nil
+        -- Klick: mit Gegenstand am Mauszeiger ablegen, mit leerem Mauszeiger ein- oder ausklappen (ab 0.5),
+        -- Rechtsklick: Menue (ab 0.12)
+        h:SetScript("OnClick", function(self, button)
+            local kind = CursorKind()
             if kind then
                 if kind == "item" then Drop(self) end
+                return
+            end
+            if button == "RightButton" then
+                ns.ShowMenu(self, ns.SectionMenuItems(w, self))
                 return
             end
             if self.key then w:ToggleCollapse(self.key) end
         end)
         h:SetScript("OnReceiveDrag", Drop)
-        -- Ziehen an der Ueberschrift: Kategorien und eigene Bereiche umsortieren (ab 0.6), sonst das Fenster bewegen
+        -- Ziehen an der Ueberschrift: Kategorien und eigene Kategorien umsortieren (ab 0.6), sonst das Fenster bewegen
         h:SetScript("OnDragStart", function(self)
             if ns.Movable(self.key) then ns.StartHeaderDrag(w, self) else w.frame:StartMoving(); w.movingByHeader = true end
         end)
@@ -403,6 +581,7 @@ local function Header(w, i)
             end
             if self.key then GameTooltip:AddLine(L.COLLAPSE_TIP, nil, nil, nil, true) end
             if ns.Movable(self.key) then GameTooltip:AddLine(L.DRAG_TIP, nil, nil, nil, true) end
+            if self.key then GameTooltip:AddLine(L.MENU_TIP, nil, nil, nil, true) end
             GameTooltip:Show()
         end)
         h:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -411,13 +590,97 @@ local function Header(w, i)
     return h
 end
 
+-- Ueberschrift eines Bereichs (ab 0.12): groesser, mit Plus und Minus, Rechtsklick fuer das Menue
+local function ZoneHeader(w, i)
+    local h = w.zoneHeaders[i]
+    if h then return h end
+    h = CreateFrame("Button", nil, w.content)
+    h:SetHeight(ZONE_H)
+    h.label = h:CreateFontString(nil, "OVERLAY", w.peon and "GameFontNormalMed2" or "GameFontNormal")
+    h.label:SetPoint("LEFT", 0, 0)
+    h.label:SetPoint("RIGHT", 0, 0)
+    h.label:SetJustifyH("LEFT")
+    h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    h:RegisterForDrag("LeftButton")
+    h:SetScript("OnClick", function(self, button)
+        if CursorKind() then return end
+        if button == "RightButton" then
+            ns.ShowMenu(self, ns.ZoneMenuItems(w, self.zoneID))
+            return
+        end
+        if IsShiftKeyDown and IsShiftKeyDown() then w:CollapseAllZones(not self.folded) return end
+        w:ToggleCollapse(self.key)
+    end)
+    h:SetScript("OnDoubleClick", function(self) w:StartZoneRename(self.zoneID) end)
+    h:SetScript("OnDragStart", function(self) ns.StartHeaderDrag(w, self) end)
+    h:SetScript("OnDragStop", function(self) ns.StopHeaderDrag(w, self) end)
+    h:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.text or "", 1, 1, 1)
+        GameTooltip:AddLine(L.ZONE_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    w.zoneHeaders[i] = h
+    return h
+end
+
+local function Divider(w, i)
+    local d = w.dividers[i]
+    if d then return d end
+    d = w.content:CreateTexture(nil, "ARTWORK")
+    d:SetColorTexture(1, 1, 1, w.peon and 0.18 or 0.12)
+    d:SetHeight(1)
+    w.dividers[i] = d
+    return d
+end
+
+-- Feld "+ Neuer Bereich" (ab 0.12): erscheint unten, solange eine Ueberschrift gezogen wird
+local function NewZoneField(w)
+    if w.newZoneField then return w.newZoneField end
+    local b = CreateFrame("Button", nil, w.content)
+    b:SetHeight(NEWZONE_H - 6)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(1, 0.82, 0, 0.08)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.text:SetPoint("CENTER", 0, 0)
+    b.text:SetText(L.ZONE_NEW_FIELD)
+    b:Hide()
+    w.newZoneField = b
+    return b
+end
+
+-- Knopf "Alles gesehen" an der Ueberschrift von Neu (ab 0.12)
+local function SeenButton(w)
+    if w.seenBtn then return w.seenBtn end
+    local b = CreateFrame("Button", nil, w.content)
+    b:SetSize(14, 14)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", function() mod:Call("Alles gesehen", ns.MarkAllSeen, w) end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.NEW_SEEN, 1, 1, 1)
+        GameTooltip:AddLine(L.NEW_SEEN_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
+    w.seenBtn = b
+    return b
+end
+
 -- Breite einer Ueberschrift in Pixeln (Text plus etwas Luft), 0, wenn das Spiel sie nicht misst
 local function TextWidth(h)
     local ok, wdt = pcall(h.label.GetStringWidth, h.label)
     return (ok and ns.Num(wdt)) and math.ceil(wdt) + 4 or 0
 end
 
--- Ablage-Platz fuer einen leeren eigenen Bereich (ab 0.7, Einstellung <Fenster>Empty = "slot" oder "drag"):
+-- Ablage-Platz fuer eine leere eigene Kategorie (ab 0.7, Einstellung <Fenster>Empty = "slot" oder "drag"):
 -- ein leerer Platz statt des langen Hinweises in der Ueberschrift. Kein Taschenknopf, nimmt nur Zuordnungen an.
 local function DropSlot(w, i)
     w.dropSlots = w.dropSlots or {}
@@ -446,6 +709,179 @@ local function DropSlot(w, i)
     return b
 end
 
+---------------------------------------------------------------------------
+-- Bereich umbenennen: die Ueberschrift wird zum Eingabefeld (ab 0.12)
+---------------------------------------------------------------------------
+local function ZoneEdit(w)
+    if w.zoneEdit then return w.zoneEdit end
+    local e
+    local ok = pcall(function() e = CreateFrame("EditBox", nil, w.content, "InputBoxTemplate") end)
+    if not ok or not e then e = CreateFrame("EditBox", nil, w.content) end
+    e:SetHeight(ZONE_H)
+    e:SetAutoFocus(false)
+    if e.SetMaxLetters then e:SetMaxLetters(30) end
+    e:SetScript("OnEnterPressed", function(self)
+        local id = self.zoneID
+        self:Hide()
+        if id then mod:Call("Bereich", ns.RenameZone, id, self:GetText() or "") end
+    end)
+    e:SetScript("OnEscapePressed", function(self) self:Hide() end)
+    e:SetScript("OnEditFocusLost", function(self) self:Hide() end)
+    e:Hide()
+    w.zoneEdit = e
+    return e
+end
+
+function Window:StartZoneRename(id)
+    local z = ns.ZoneByID(id)
+    if not z then return false end
+    for _, h in ipairs(self.zoneHeaders) do
+        if h:IsShown() and h.zoneID == id then
+            local e = ZoneEdit(self)
+            e.zoneID = id
+            e:ClearAllPoints()
+            e:SetPoint("TOPLEFT", h, "TOPLEFT", 6, 0)
+            e:SetWidth(math.max(120, math.min(240, (h:GetWidth() or 200) - 10)))
+            e:SetText(z.name)
+            e:Show()
+            if e.HighlightText then e:HighlightText() end
+            if e.SetFocus then e:SetFocus() end
+            return true
+        end
+    end
+    -- Bereich gerade nicht zu sehen (leer): Rueckfrage mit Eingabefeld
+    if StaticPopup_Show then StaticPopup_Show("PEON_BAGS_ZONE_RENAME", nil, nil, id) end
+    return true
+end
+
+-- Schluessel der Abschnitte eines Bereichs, wie zuletzt angeordnet (fuer "Alles in die Bank")
+function Window:ZoneSectionKeys(id)
+    return (self.zoneKeys or {})[id] or {}
+end
+
+---------------------------------------------------------------------------
+-- Schnellfilter (ab 0.12, Konzept 4.6): Neu, Quest, Ausruestung und je ein Knopf fuer jeden Bereich.
+-- Ein Klick blendet alles andere aus, ein zweiter hebt es auf.
+---------------------------------------------------------------------------
+local FILTERS = { { "new", "CAT_NEW" }, { "quest", "CAT_QUEST" }, { "equip", "CAT_EQUIP" } }
+ns.FILTERS = FILTERS
+
+-- passt der Platz zum Filter?
+function ns.QuickMatch(key, b, w)
+    local info = b.peonInfo
+    if not info then return false end
+    if key == "new" then
+        return ns.IsNewSlot and ns.IsNewSlot(b, w and w.keepNew) or (b.peonIsNew and true or false)
+    end
+    local cls = ns.ItemClass(info.itemID)
+    if key == "quest" then return b.peonQuest or cls == 12 end
+    if key == "equip" then return cls == 2 or cls == 4 end
+    return false
+end
+
+-- verfuegbare Filter dieses Fensters: { { key, text } }
+function Window:FilterList(all)
+    local list = {}
+    local off = type(mod.db.filterOff) == "table" and mod.db.filterOff or {}
+    for _, f in ipairs(FILTERS) do
+        if all or not off[f[1]] then list[#list + 1] = { key = f[1], text = L[f[2]] } end
+    end
+    if self:ZonesUsable() then
+        local zoff = self:Table("ZonesOff")
+        for _, z in ipairs(ns.Zones()) do
+            local k = "z:" .. z.id
+            if not zoff[z.id] and (all or not off[k]) then list[#list + 1] = { key = k, text = z.name } end
+        end
+    end
+    return list
+end
+
+function Window:SetQuickFilter(key)
+    if self.quickFilter == key then key = nil end
+    self.quickFilter = key
+    self.frozen = nil
+    if self.Refresh then mod:Call("Filter", self.Refresh) end
+end
+
+local function FilterButton(w, i)
+    local b = w.filterBtns[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, w.filterBar, "UIPanelButtonTemplate")
+    b:SetHeight(FILTER_H - 4)
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then ns.ShowMenu(self, ns.FilterMenuItems(w)) return end
+        mod:Call("Filter", w.SetQuickFilter, w, self.fkey)
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(self.ftext or "", 1, 1, 1)
+        GameTooltip:AddLine(L.FILTER_TIP, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    w.filterBtns[i] = b
+    return b
+end
+
+-- Leiste der Schnellfilter aufbauen. Rueckgabe: sichtbar?
+function Window:UpdateFilterBar()
+    local bar = self.filterBar
+    if not bar then return false end
+    local list = mod.db.filterBar and self:FilterList() or {}
+    local valid = false
+    for _, f in ipairs(list) do if f.key == self.quickFilter then valid = true end end
+    if not valid then self.quickFilter = nil end
+    local x, maxW = 0, (self.frame:GetWidth() or MIN_W) - 2 * PAD
+    for i, f in ipairs(list) do
+        local b = FilterButton(self, i)
+        b.fkey, b.ftext = f.key, f.text
+        b:SetText(f.text)
+        local fs = b.GetFontString and b:GetFontString()
+        local tw = fs and fs.GetStringWidth and fs:GetStringWidth()
+        local bw = math.max(40, (ns.Num(tw) and tw or (#f.text * 6)) + 16)
+        b:SetWidth(bw)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", bar, "LEFT", x, 0)
+        b:SetShown(x + bw <= maxW or i == 1)
+        ns.SetButtonOn(b, self.quickFilter == nil or self.quickFilter == f.key)
+        x = x + bw + 3
+    end
+    for i = #list + 1, #self.filterBtns do self.filterBtns[i]:Hide() end
+    bar:SetWidth(math.max(1, x))
+    local on = #list > 0
+    bar:SetShown(on)
+    return on
+end
+
+-- Abschnitte nach dem gewaehlten Filter
+function Window:FilterSections(sections)
+    local fk = self.quickFilter
+    if not fk then return sections end
+    local zid = tonumber(fk:match("^z:(%d+)$") or "")
+    local out = {}
+    for _, sec in ipairs(sections) do
+        if zid then
+            if sec.zone == zid then out[#out + 1] = sec end
+        else
+            local items = {}
+            for _, b in ipairs(sec.items) do
+                if ns.QuickMatch(fk, b, self) then items[#items + 1] = b end
+            end
+            if #items > 0 then
+                local s2 = {}
+                for k, v in pairs(sec) do s2[k] = v end
+                s2.items, s2.keepEmpty, s2.dropSlot = items, nil, nil
+                out[#out + 1] = s2
+            end
+        end
+    end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Planung
+---------------------------------------------------------------------------
 -- Abschnitte auf Zeilen verteilen, rein rechnerisch (ab 0.7, vorher Teil von Arrange).
 -- blocks: { n = Plaetze, titled = mit Ueberschrift, headerW = Breite der Ueberschrift, folded, width = eigene Spalten }
 -- o: { cols, pack, fill, narrow }
@@ -660,34 +1096,80 @@ function ns.PlanBalanced(blocks, o)
     return res, y
 end
 
--- Anordnung festhalten (ab 0.10, Einstellung holdLayout): Solange das Fenster offen ist, bleibt jeder Abschnitt
--- in seiner Zeile an seiner Stelle und behaelt seine Breite. Waechst er, bekommt er weitere Reihen, statt dass
--- die anderen Abschnitte springen. Leere Abschnitte lassen ihren Platz frei, ganz leere Zeilen fallen weg.
--- Neue Abschnitte (zum Beispiel "Neu") kommen unten dazu. Beim naechsten Oeffnen wird wieder neu geplant.
--- frozen = { cols, n = Zahl der Zeilen, blocks = { [Schluessel] = { line, x, c, width, alone } } }
+-- Anordnung festhalten (ab 0.10, Einstellung holdLayout): Jeder Abschnitt bleibt in seiner Zeile an seiner Stelle und
+-- behaelt seine Breite. Waechst er, bekommt er weitere Reihen, statt dass die anderen Abschnitte springen. Leere
+-- Abschnitte lassen ihren Platz frei, ganz leere Zeilen fallen weg. Beim naechsten Oeffnen wird wieder neu geplant.
+-- Ab 0.12:
+--   * Luecken statt Nachruecken: Wer einen Abschnitt verlaesst, hinterlaesst eine Luecke (false in bl.items), damit
+--     der naechste Gegenstand nicht unter die Maus rutscht. Neue Gegenstaende kommen hinten an.
+--   * Notbremse: Wuerde ein Abschnitt mehr als 2 Reihen dazubekommen, gibt HoldLayout nil zurueck (neu planen).
+--   * Neue Abschnitte vor dem ersten festgehaltenen (zum Beispiel "Neu") kommen oben dazu, die anderen unten.
+-- frozen = { cols, n = Zahl der Zeilen, blocks = { [Schluessel] = { line, x, c, width, alone, dy, rows, items } } }
+local MAX_GROW = 2
 function ns.FreezePlan(blocks, plan, cols)
     local fr = { cols = cols, n = 0, blocks = {} }
     for i, bl in ipairs(blocks) do
         local p = plan[i]
         if bl.key and p then
-            fr.blocks[bl.key] = { line = p.line, x = p.x, c = p.c, width = p.width, alone = p.alone, dy = p.dy or 0 }
+            local n = bl.folded and 0 or (bl.n or 0)
+            local items
+            if type(bl.items) == "table" then
+                items = {}
+                for k, b in ipairs(bl.items) do items[k] = b end
+            end
+            fr.blocks[bl.key] = { line = p.line, x = p.x, c = p.c, width = p.width, alone = p.alone, dy = p.dy or 0,
+                                  rows = n > 0 and math.ceil(n / math.max(1, p.c)) or 0, items = items }
         end
         if p and p.line and p.line > fr.n then fr.n = p.line end
     end
     return fr
 end
 
+-- Luecken einsetzen: Reihenfolge wie festgehalten, Gegangene als false, Neue hinten.
+-- Rueckgabe: Liste mit Luecken, Reihenfolge fuer das naechste Mal (ohne Luecken: Wer zurueckkommt, nimmt seinen Platz)
+local function WithGaps(old, now)
+    local present, used, list, order = {}, {}, {}, {}
+    for _, b in ipairs(now) do if b then present[b] = true end end
+    for _, b in ipairs(old) do
+        if b then order[#order + 1] = b end
+        if b and present[b] and not used[b] then
+            list[#list + 1] = b
+            used[b] = true
+        else
+            list[#list + 1] = false
+        end
+    end
+    for _, b in ipairs(now) do
+        if b and not used[b] then
+            list[#list + 1] = b
+            order[#order + 1] = b
+        end
+    end
+    while #list > 0 and list[#list] == false do list[#list] = nil end
+    return list, order
+end
+ns.WithGaps = WithGaps
+
 function ns.HoldLayout(blocks, frozen, o)
     local step = SLOT + GAP
     local res, lines, rest = {}, {}, {}
+    local firstFrozen
+    local gapped = {}
     for i, bl in ipairs(blocks) do
         local f = bl.key and frozen.blocks[bl.key]
         if f then
-            local n = bl.folded and 0 or bl.n
+            firstFrozen = firstFrozen or i
+            local items, n, order = bl.items, bl.folded and 0 or bl.n, nil
+            if f.items and type(bl.items) == "table" and not bl.folded then
+                items, order = WithGaps(f.items, bl.items)
+                n = #items
+            end
             -- in die festgehaltene Breite hinein wachsen (sie kann wegen der Ueberschrift breiter sein)
             local c = f.alone and f.c or math.max(f.c, math.floor((f.width + GAP) / step))
             c = math.max(1, math.min(c, o.cols))
             local rows = n > 0 and math.ceil(n / c) or 0
+            if f.rows and rows > f.rows + MAX_GROW then return nil end   -- Notbremse (ab 0.12)
+            gapped[i] = { items, order }
             local p = { c = c, x = f.x, width = f.width, alone = f.alone, line = f.line, order = f.dy or 0,
                         height = (bl.titled and HDR_H or 0) + rows * step }
             res[i] = p
@@ -698,7 +1180,33 @@ function ns.HoldLayout(blocks, frozen, o)
             rest[#rest + 1] = i
         end
     end
+    -- erst jetzt (ohne Notbremse) die Luecken uebernehmen
+    for i, g in pairs(gapped) do
+        local bl = blocks[i]
+        if g[2] then
+            bl.items, bl.n = g[1], #g[1]
+            frozen.blocks[bl.key].items = g[2]
+        end
+    end
+    local top, bottom = {}, {}
+    for _, i in ipairs(rest) do
+        if firstFrozen and i < firstFrozen then top[#top + 1] = i else bottom[#bottom + 1] = i end
+    end
     local y, first = 0, true
+    local function PlanRest(list)
+        if #list == 0 then return end
+        local sub = {}
+        for k, i in ipairs(list) do sub[k] = blocks[i] end
+        local p2, h2 = ns.PlanLayout(sub, o)
+        if not first then y = y + SEC_GAP end
+        first = false
+        for k, i in ipairs(list) do
+            p2[k].y = p2[k].y + y
+            res[i] = p2[k]
+        end
+        y = y + h2
+    end
+    PlanRest(top)
     for k = 1, frozen.n do
         local l = lines[k]
         if l then
@@ -716,46 +1224,163 @@ function ns.HoldLayout(blocks, frozen, o)
             y = y + l.h
         end
     end
-    if #rest > 0 then
-        local sub = {}
-        for k, i in ipairs(rest) do sub[k] = blocks[i] end
-        local p2, h2 = ns.PlanLayout(sub, o)
-        if not first then y = y + SEC_GAP end
-        for k, i in ipairs(rest) do
-            p2[k].y = p2[k].y + y
-            res[i] = p2[k]
-        end
-        y = y + h2
-    end
+    PlanRest(bottom)
     return res, y
 end
 
+---------------------------------------------------------------------------
+-- Bereiche (ab 0.12): Abschnitte ohne Bereich oben, dann je Bereich ein eigener Teil mit Ueberschrift.
+-- Jeder Teil wird fuer sich ueber die volle Breite geplant, dazwischen eine duenne Linie.
+-- seg = { key = "loose" | "z:<id>" | "new", zone, list = { Nummern der Bloecke }, folded, count }
+---------------------------------------------------------------------------
+function Window:BuildSegments(blocks)
+    local loose = { key = "loose", list = {} }
+    local segs, byZone = { loose }, {}
+    local zonesOn = self:ZonesUsable()
+    if zonesOn then
+        local off, col = self:Table("ZonesOff"), self:Table("Collapsed")
+        for _, z in ipairs(ns.Zones()) do
+            if not off[z.id] then
+                local s = { key = "z:" .. z.id, zone = z, list = {}, folded = col["z:" .. z.id] and true or false, count = 0 }
+                byZone[z.id] = s
+                segs[#segs + 1] = s
+            end
+        end
+    end
+    for i, bl in ipairs(blocks) do
+        local s = bl.zone and byZone[bl.zone] or loose
+        s.list[#s.list + 1] = i
+        if s ~= loose then
+            for _, b in ipairs(bl.sec.items) do if b and b.peonInfo then s.count = s.count + 1 end end
+        end
+    end
+    local out = {}
+    for _, s in ipairs(segs) do
+        if #s.list > 0 or (s.zone and self.dragKey) then out[#out + 1] = s end
+    end
+    local kind = self.dragKey and ns.Movable(self.dragKey)
+    if zonesOn and kind and kind ~= "zone" then out[#out + 1] = { key = "new", newZone = true, list = {} } end
+    return out
+end
+
+local function SegSig(segs)
+    local t = {}
+    for i, s in ipairs(segs) do t[i] = s.key .. (s.folded and "-" or "+") end
+    return table.concat(t, "|")
+end
+
+local function SubBlocks(blocks, s)
+    local sub = {}
+    for j, i in ipairs(s.list) do sub[j] = blocks[i] end
+    return sub
+end
+
+-- Hoehe aller Teile (ohne die Plaene zu veraendern)
+local function TotalHeight(segs, heights)
+    local y = 0
+    for k, s in ipairs(segs) do
+        if k > 1 then y = y + SEG_GAP end
+        if s.zone then y = y + ZONE_H end
+        if s.newZone then y = y + NEWZONE_H end
+        if not s.folded then y = y + (heights[k] or 0) end
+    end
+    return y
+end
+
+-- Lage der Teile festlegen und die Plaene um ihren Anfang verschieben. Rueckgabe: Gesamthoehe
+local function Compose(segs, plans, heights)
+    local y = 0
+    for k, s in ipairs(segs) do
+        s.divY = nil
+        if k > 1 then
+            s.divY = y + math.floor(SEG_GAP / 2)
+            y = y + SEG_GAP
+        end
+        s.y = y
+        if s.zone then y = y + ZONE_H end
+        if s.newZone then y = y + NEWZONE_H end
+        s.by = y
+        local plan = plans[k]
+        if plan and not s.folded then
+            for j = 1, #s.list do if plan[j] then plan[j].y = plan[j].y + y end end
+            y = y + (heights[k] or 0)
+        end
+    end
+    return y
+end
+
+local function PlanSegments(segs, blocks, o)
+    local plans, heights = {}, {}
+    for k, s in ipairs(segs) do
+        if not s.folded and #s.list > 0 then
+            plans[k], heights[k] = ns.PlanLayout(SubBlocks(blocks, s), o)
+        else
+            heights[k] = 0
+        end
+    end
+    return plans, heights
+end
+
 -- Zeilen neu planen, bei "Spaltenzahl automatisch" mit der Spaltenzahl der kleinsten Flaeche.
--- Rueckgabe: Spalten, Plan, Hoehe
-function Window:PlanFresh(blocks, opts)
+-- Rueckgabe: Spalten, Plaene je Teil, Hoehen je Teil
+function Window:PlanFresh(segs, blocks, opts)
     local cols = self:Cols()
     opts.cols = cols
-    local plan, height = ns.PlanLayout(blocks, opts)
+    local plans, heights = PlanSegments(segs, blocks, opts)
     if self:Setting("AutoCols") then
         local minW = self.minW or MIN_W
         local function Area(c, h) return math.max(minW, PAD * 2 + c * (SLOT + GAP) - GAP) * math.max(h, SLOT) end
-        local best = Area(cols, height)
+        local best = Area(cols, TotalHeight(segs, heights))
         for c = cols - 1, 6, -1 do
             local o2 = { cols = c, pack = opts.pack, fill = opts.fill, narrow = opts.narrow,
                          balance = opts.balance, stack = opts.stack }
-            local p2, h2 = ns.PlanLayout(blocks, o2)
-            local a = Area(c, h2)
-            if a < best then best, cols, plan, height = a, c, p2, h2 end
+            local p2, h2 = PlanSegments(segs, blocks, o2)
+            local a = Area(c, TotalHeight(segs, h2))
+            if a < best then best, cols, plans, heights = a, c, p2, h2 end
         end
     end
-    return cols, plan, height
+    opts.cols = cols
+    return cols, plans, heights
 end
 
--- Abschnitte anordnen. Mit "nebeneinander" (ab 0.6, Einstellung <Fenster>Pack) teilen sich kleine Abschnitte
--- eine Zeile, wenn sie zusammen in die Breite passen. Ein Abschnitt ist dann so breit wie seine Plaetze,
--- mindestens aber wie seine Ueberschrift. Abschnitte ohne Ueberschrift und volle Zeilen stehen allein.
--- Ab 0.7: Luecken fuellen, grosse Abschnitte schmaler, Breite je Abschnitt, Spaltenzahl automatisch
--- (die Spaltenzahl bis zur eingestellten, bei der das Fenster am kleinsten ist), Ablage-Platz leerer Bereiche.
+local function FreezeSegments(segs, blocks, plans, cols)
+    local fr = { cols = cols, segs = {} }
+    for k, s in ipairs(segs) do
+        if plans[k] then fr.segs[s.key] = ns.FreezePlan(SubBlocks(blocks, s), plans[k], cols) end
+    end
+    return fr
+end
+
+-- festgehaltene Teile planen. Rueckgabe: Plaene, Hoehen oder nil (Notbremse, neu planen)
+local function HoldSegments(segs, blocks, frozen, o)
+    local plans, heights = {}, {}
+    for k, s in ipairs(segs) do
+        if not s.folded and #s.list > 0 then
+            local sub = SubBlocks(blocks, s)
+            local fz = frozen.segs[s.key]
+            if fz then
+                local p, h = ns.HoldLayout(sub, fz, o)
+                if not p then return nil end
+                plans[k], heights[k] = p, h
+            else
+                plans[k], heights[k] = ns.PlanLayout(sub, o)
+            end
+        else
+            heights[k] = 0
+        end
+    end
+    return plans, heights
+end
+
+---------------------------------------------------------------------------
+-- Abschnitte anordnen.
+-- sections = { { title = Text oder nil, items = { Knopf, ... }, keepEmpty, target, key, zone }, ... }
+-- keepEmpty = Ueberschrift auch ohne Gegenstaende zeigen
+-- target = nimmt abgelegte Gegenstaende an (Kategorie-id oder ns.GROUP_NONE, siehe Groups.lua), nil = reine Schrift
+-- Mit "nebeneinander" (ab 0.6, Einstellung <Fenster>Pack) teilen sich kleine Abschnitte eine Zeile, wenn sie
+-- zusammen in die Breite passen. Ab 0.7: Luecken fuellen, grosse Abschnitte schmaler, Breite je Abschnitt,
+-- Spaltenzahl automatisch, Ablage-Platz leerer eigener Kategorien. Ab 0.12: Bereiche, Schnellfilter, Luecken.
+---------------------------------------------------------------------------
 function Window:Arrange(sections, allButtons)
     local f = self.frame
     -- im Kampf: geschuetzte Knoepfe nicht bewegen, spaeter nachholen
@@ -773,14 +1398,24 @@ function Window:Arrange(sections, allButtons)
                    balance = pack and self:Setting("Balance") and true or false }
     opts.stack = opts.balance and self:Setting("Stack") and true or false
     local widths = self:Table("Widths")
-    local hi, di = 0, 0
+    local hi, di, zi, dvi = 0, 0, 0, 0
     local shown = {}
     local list = {}
 
+    -- 0. Schnellfilter (ab 0.12) und Abstand des Inhalts von oben
+    local filterOn = self:UpdateFilterBar()
+    self.topH = self.baseTopH + (filterOn and FILTER_H or 0)
+    self.content:ClearAllPoints()
+    self.content:SetPoint("TOPLEFT", PAD, -self.topH)
+    sections = self:FilterSections(sections)
+
     -- 1. Bloecke: Ueberschrift beschriften, Breite der Ueberschrift messen
     local blocks = {}
+    self.secItems = {}
+    local seen
     for _, sec in ipairs(sections) do
         local items = sec.items
+        if sec.key then self.secItems[sec.key] = items end
         if #items == 0 and sec.dropSlot and sec.target ~= nil then
             di = di + 1
             local d = DropSlot(self, di)
@@ -792,7 +1427,7 @@ function Window:Arrange(sections, allButtons)
             local folded = sec.collapsed and sec.title ~= nil
             local wc = sec.key and widths[sec.key]
             local bl = { sec = sec, items = items, n = n, folded = folded, titled = sec.title ~= nil, key = sec.key,
-                         width = ns.Num(wc) and wc or nil, headerW = 0 }
+                         width = ns.Num(wc) and wc or nil, headerW = 0, zone = sec.zone }
             if sec.title then
                 hi = hi + 1
                 local h = Header(self, hi)
@@ -803,8 +1438,14 @@ function Window:Arrange(sections, allButtons)
                 h.label:SetText(label)
                 h.text, h.target, h.key, h.folded = sec.title, sec.target, sec.key, folded
                 h:EnableMouse(sec.target ~= nil or sec.key ~= nil)
+                h:SetAlpha((self.dragKey and self.dragKey == sec.key) and 0.4 or 1)
                 bl.header = h
                 bl.headerW = TextWidth(h)
+                -- Alles gesehen: kleiner Knopf hinter "Neu" (ab 0.12)
+                if sec.key == "c:new" and not folded and not (ns.SavedActive and ns.SavedActive()) then
+                    seen = h
+                    bl.headerW = bl.headerW + 18
+                end
                 if sec.key then
                     bl.entry = { key = sec.key, title = sec.name or sec.title }
                     list[#list + 1] = bl.entry
@@ -815,65 +1456,173 @@ function Window:Arrange(sections, allButtons)
     end
     self.lastSections = list
 
+    -- 1b. Teile: lose Abschnitte, dann die Bereiche (ab 0.12)
+    local segs = self:BuildSegments(blocks)
+    self.zoneKeys = {}
+    for _, s in ipairs(segs) do
+        if s.zone then
+            local keys = {}
+            for _, i in ipairs(s.list) do if blocks[i].key then keys[#keys + 1] = blocks[i].key end end
+            self.zoneKeys[s.zone.id] = keys
+        end
+    end
+
     -- 2. Zeilen planen, bei "Spaltenzahl automatisch" die Spaltenzahl mit der kleinsten Flaeche waehlen
-    -- Ab 0.10: Solange das Fenster offen ist, bleibt die Anordnung beim Umraeumen fest (holdLayout).
-    local hold = mod.db.holdLayout ~= false
-    local frozen = hold and self.frozen
-    if frozen and frozen.skey ~= self:SKey() then frozen = nil end
-    local cols, plan, height
+    -- Ab 0.10 bleibt die Anordnung beim Umraeumen fest, ab 0.12 nur solange die Maus im Fenster ist (Standard).
+    local mode = ns.HoldMode()
+    local useHold = mode == "close" or (mode == "mouse" and self:MouseInside())
+    local frozen = useHold and self.frozen or nil
+    local sig = SegSig(segs)
+    if frozen and (frozen.skey ~= self:SKey() or frozen.sig ~= sig or not frozen.segs) then frozen = nil end
+    local cols, plans, heights
     if frozen then
         cols = frozen.cols
         opts.cols = cols
-        plan, height = ns.HoldLayout(blocks, frozen, opts)
-    else
-        cols, plan, height = self:PlanFresh(blocks, opts)
-        if hold and f:IsShown() then
-            self.frozen = ns.FreezePlan(blocks, plan, cols)
-            self.frozen.skey = self:SKey()
+        plans, heights = HoldSegments(segs, blocks, frozen, opts)
+        if plans then
+            self.heldDirty = true
+        else
+            frozen = nil
+            -- Luecken aus einem abgebrochenen Festhalten entfernen
+            for _, bl in ipairs(blocks) do
+                if type(bl.items) == "table" then
+                    local clean = {}
+                    for _, b in ipairs(bl.items) do if b then clean[#clean + 1] = b end end
+                    bl.items, bl.n = clean, #clean
+                end
+            end
+        end
+    end
+    if not frozen then
+        cols, plans, heights = self:PlanFresh(segs, blocks, opts)
+        if mode ~= "off" and f:IsShown() then
+            local keep = self.frozen
+            local fr = FreezeSegments(segs, blocks, plans, cols)
+            fr.skey, fr.sig = self:SKey(), sig
+            -- dieselbe Tabelle behalten, wenn es sie schon gibt (andere halten sie fest)
+            if keep and keep.skey == fr.skey then
+                wipe(keep)
+                for k, v in pairs(fr) do keep[k] = v end
+                self.frozen = keep
+            else
+                self.frozen = fr
+            end
         else
             self.frozen = nil
         end
     end
+    local height = Compose(segs, plans, heights)
     self.usedCols = cols
-    for i, bl in ipairs(blocks) do
-        if bl.entry then bl.entry.c = plan[i].c end   -- Spalten fuer "Breite je Abschnitt" in Einstellen
-    end
     local step = SLOT + GAP
     local full = cols * step - GAP
 
+    -- Plan je Block
+    local plan = {}
+    for k, s in ipairs(segs) do
+        if plans[k] and not s.folded then
+            for j, i in ipairs(s.list) do plan[i] = plans[k][j] end
+        end
+    end
+    for i, bl in ipairs(blocks) do
+        if bl.entry then bl.entry.c = plan[i] and plan[i].c or nil end   -- Spalten fuer "Breite je Abschnitt" in Einstellen
+    end
+
     -- 3. setzen
+    local hiddenHeaders = {}
     for i, bl in ipairs(blocks) do
         local p = plan[i]
-        local top = p.y
-        if bl.header then
-            local h = bl.header
-            h:ClearAllPoints()
-            h:SetPoint("TOPLEFT", self.content, "TOPLEFT", p.x, -top)
-            h:SetWidth(p.width)
-            h:Show()
-            top = top + HDR_H
+        if p then
+            local top = p.y
+            if bl.header then
+                local h = bl.header
+                h:ClearAllPoints()
+                h:SetPoint("TOPLEFT", self.content, "TOPLEFT", p.x, -top)
+                h:SetWidth(p.width)
+                h:Show()
+                top = top + HDR_H
+            end
+            for j, b in ipairs(bl.folded and {} or bl.items) do
+                if b then
+                    local row, col = math.floor((j - 1) / p.c), (j - 1) % p.c
+                    b:ClearAllPoints()
+                    b:SetPoint("TOPLEFT", self.content, "TOPLEFT", p.x + col * step, -(top + row * step))
+                    b:Show()
+                    shown[b] = true
+                end
+            end
+        elseif bl.header then
+            hiddenHeaders[bl.header] = true   -- Abschnitt in einem eingeklappten Bereich
         end
-        for j, b in ipairs(bl.folded and {} or bl.items) do
-            local row, col = math.floor((j - 1) / p.c), (j - 1) % p.c
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", self.content, "TOPLEFT", p.x + col * step, -(top + row * step))
-            b:Show()
-            shown[b] = true
+    end
+    for h in pairs(hiddenHeaders) do h:Hide() end
+    -- Bereich-Ueberschriften, Linien, Feld "+ Neuer Bereich"
+    local field = self.newZoneField
+    if field then field:Hide() end
+    for _, s in ipairs(segs) do
+        if s.divY then
+            dvi = dvi + 1
+            local d = Divider(self, dvi)
+            d:ClearAllPoints()
+            d:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -s.divY)
+            d:SetWidth(full)
+            d:Show()
+        end
+        if s.zone then
+            zi = zi + 1
+            local h = ZoneHeader(self, zi)
+            h.zoneID, h.key, h.text, h.folded = s.zone.id, s.key, s.zone.name, s.folded
+            local label = (s.folded and ZPLUS or ZMINUS) .. s.zone.name
+            if s.folded or #s.list == 0 then label = label .. " (" .. s.count .. ")" end
+            h.label:SetText(label)
+            h:SetAlpha((self.dragKey and self.dragKey == s.key) and 0.4 or 1)
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -s.y)
+            h:SetWidth(full)
+            h:Show()
+        end
+        if s.newZone then
+            field = NewZoneField(self)
+            field:ClearAllPoints()
+            field:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -s.y - 3)
+            field:SetWidth(full)
+            field:Show()
         end
     end
 
     for i = hi + 1, #self.headers do self.headers[i]:Hide() end
+    for i = zi + 1, #self.zoneHeaders do self.zoneHeaders[i]:Hide() end
+    for i = dvi + 1, #self.dividers do self.dividers[i]:Hide() end
     for _, d in ipairs(self.dropSlots or {}) do
         if not shown[d] then d:Hide() end
     end
     for _, b in ipairs(allButtons or {}) do
         if not shown[b] then b:Hide() end
     end
+    -- Knopf "Alles gesehen"
+    if seen and seen:IsShown() then
+        local sb = SeenButton(self)
+        sb:ClearAllPoints()
+        sb:SetPoint("LEFT", seen, "LEFT", TextWidth(seen), 0)
+        sb:Show()
+    elseif self.seenBtn then
+        self.seenBtn:Hide()
+    end
     local width = math.max(self.minW or MIN_W, PAD * 2 + full)
     local frameH = self.topH + math.max(height, SLOT) + FOOT_H + 6
     self.content:SetSize(full, math.max(1, height))
     if not ns.Locked(f) then f:SetSize(width, frameH) end
+    if self.inset then
+        self.inset:ClearAllPoints()
+        self.inset:SetPoint("TOPLEFT", f, "TOPLEFT", PAD - 6, -(self.topH - 6))
+        self.inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -(PAD - 6), FOOT_H - 2)
+    end
     if self.OnLayout then self:OnLayout(width) end
+    -- neuer Bereich: Ueberschrift gleich zum Umbenennen oeffnen
+    if self.renameAfter then
+        local id = self.renameAfter
+        self.renameAfter = nil
+        self:StartZoneRename(id)
+    end
     return true
 end
 

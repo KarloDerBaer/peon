@@ -62,6 +62,7 @@ end
 local function UpdateGuildSlot(b)
     local info = SlotInfo(b)
     b.peonInfo = info
+    b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil
     b.hasItem = info and true or nil
     local SIT, SIC, SID = rawget(_G, "SetItemButtonTexture"), rawget(_G, "SetItemButtonCount"), rawget(_G, "SetItemButtonDesaturated")
     if SIT then pcall(SIT, b, info and info.iconFileID or nil) elseif b.icon then b.icon:SetTexture(info and info.iconFileID or nil) end
@@ -127,6 +128,7 @@ local function NewGuildSlot(i)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if GameTooltip.SetGuildBankItem then pcall(GameTooltip.SetGuildBankItem, GameTooltip, CurrentTab(), self.slot) end
         GameTooltip:Show()
+        ns.AddMergedTip(self)
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- Stapel teilen: Blizzards Teilen-Fenster ruft SplitStack(Knopf, Menge) auf

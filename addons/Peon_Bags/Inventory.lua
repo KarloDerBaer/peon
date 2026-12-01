@@ -42,6 +42,37 @@ local function IsNew(b, keepNew)
     if b.peonIsNew then keepNew[k] = info.itemID return true end
     return keepNew[k] == info.itemID
 end
+ns.IsNewSlot = IsNew
+
+-- Gleiche Gegenstaende zusammenfassen (ab 0.12, Einstellung <Fenster>Merge): Mehrere Stapel desselben Gegenstands
+-- (gleiche Nummer, bei Varianten gleicher Name) erscheinen als ein Platz mit der Gesamtzahl. Der erste Stapel
+-- bleibt sichtbar, Klick, Ziehen und Ablegen wirken auf ihn. Die anderen merkt er sich in peonMergedWith.
+local function MergeSame(sec)
+    local keep, byKey = {}, {}
+    for _, b in ipairs(sec.items) do b.peonMerged, b.peonStacks, b.peonMergedWith = nil, nil, nil end
+    for _, b in ipairs(sec.items) do
+        local info = b.peonInfo
+        local k = info and ns.ItemKey(info.itemID, info.hyperlink)
+        local rep = k ~= nil and byKey[k] or nil
+        if rep then
+            rep.peonMerged = (rep.peonMerged or rep.peonInfo.stackCount or 1) + (info.stackCount or 1)
+            rep.peonStacks = (rep.peonStacks or 1) + 1
+            rep.peonMergedWith = rep.peonMergedWith or {}
+            table.insert(rep.peonMergedWith, b)
+        else
+            if k ~= nil then byKey[k] = b end
+            keep[#keep + 1] = b
+        end
+    end
+    for _, b in ipairs(keep) do
+        if b.peonMerged then
+            local f = rawget(_G, "SetItemButtonCount")
+            if f then pcall(f, b, b.peonMerged) end
+        end
+    end
+    sec.items = keep
+end
+ns.MergeSame = MergeSame
 
 -- Freie Plaetze zusammenfassen (ab 0.7, Einstellung <Fenster>FreeStack): Statt aller leeren Plaetze eines
 -- Abschnitts steht dort einer je Taschenart, mit der Zahl der freien Plaetze. Es ist ein echter leerer Platz,
@@ -164,9 +195,16 @@ function ns.BuildSections(cfg, main, extra)
         end
         sections[#sections + 1] = { title = sec.title, items = items, target = target, key = sec.key }
     end
+    local zonesOff = cfg.zonesOff or {}
     for _, sec in ipairs(sections) do
         if sec.title and sec.key and collapsed[sec.key] then sec.collapsed = true end
         if cfg.freeStack then StackFree(sec) end
+        if cfg.merge then MergeSame(sec) end
+        -- Bereich des Abschnitts (ab 0.12, nicht bei Klassisch)
+        if cfg.useZones and layout ~= "classic" and sec.title and sec.key and ns.ZoneOf then
+            local z = ns.ZoneOf(sec.key)
+            if z and not zonesOff[z] then sec.zone = z end
+        end
     end
     return sections
 end
@@ -197,21 +235,39 @@ local function BagSlots(bag, parent, list, all)
 end
 ns.CollectBagSlots = BagSlots
 
+-- Plaetze der Taschen und der Reagenzientasche (fuer den Wert in der Fusszeile)
+local function ForSlotsList()
+    local list = {}
+    local ids = ns.BagIDs()
+    local rb = ns.ReagentBagID()
+    if rb then ids[#ids + 1] = rb end
+    for _, bag in ipairs(ids) do
+        for s = 1, ns.NumSlots(bag) do
+            local b = ns.slots[bag] and ns.slots[bag][s]
+            if b then list[#list + 1] = b end
+        end
+    end
+    return list
+end
+
+-- Fusszeile (ab 0.12 einstellbar per Rechtsklick, Standard nur Gold, siehe Extras.lua)
 local function UpdateFooter()
     if not w or (ns.SavedActive and ns.SavedActive()) then return end
-    local free, total = 0, 0
-    for _, bag in ipairs(ns.BagIDs()) do
-        free = free + ns.FreeSlots(bag)
-        total = total + ns.NumSlots(bag)
+    if ns.keyTab and ns.KeyringID() then
+        local kb = ns.KeyringID()
+        local n = ns.NumSlots(kb)
+        w:SetFooter(L.FREE_KEYRING:format(n - ns.FreeSlots(kb), n), "")
+        return
     end
-    local left = L.FREE:format(free, total)
+    local extra = {}
     local rb = ns.ReagentBagID()
     local rn = rb and ns.NumSlots(rb) or 0
-    if rn > 0 then left = left .. "   " .. L.FREE_REAGENT:format(ns.FreeSlots(rb), rn) end
+    if rn > 0 then extra[#extra + 1] = L.FREE_REAGENT:format(ns.FreeSlots(rb), rn) end
     local kb = ns.KeyringID()
     local kn = (kb and mod.db.keyWithBags) and ns.NumSlots(kb) or 0
-    if kn > 0 then left = left .. "   " .. L.FREE_KEYRING:format(kn - ns.FreeSlots(kb), kn) end
-    w:SetFooter(left, ns.Money(GetMoney and GetMoney() or 0))
+    if kn > 0 then extra[#extra + 1] = L.FREE_KEYRING:format(kn - ns.FreeSlots(kb), kn) end
+    local left, right = ns.FooterText(ns.BagIDs(), extra, ForSlotsList())
+    w:SetFooter(left, right)
 end
 
 local function UpdateBar()
@@ -225,6 +281,20 @@ local function Refresh()
     if ns.SavedActive and ns.SavedActive() then ns.RefreshSaved() return end
     local main, all, extra = {}, {}, {}
     local complete = true
+    -- Reiter Schluesselbund (ab 0.12 im Peon-Design): nur die Schluessel, die Taschen sind ausgeblendet
+    local keyID = ns.KeyringID()
+    if ns.keyTab and keyID then
+        for _, bag in ipairs(ns.BagIDs()) do BagSlots(bag, w.content, {}, all) end
+        local rb0 = ns.ReagentBagID()
+        if rb0 then BagSlots(rb0, w.content, {}, all) end
+        if not BagSlots(keyID, w.content, main, all) then complete = false end
+        if not complete then ns.Defer("bags:refresh", Refresh) end
+        w:Arrange({ { title = nil, items = main, key = "keyring" } }, all)
+        UpdateFooter()
+        UpdateBar()
+        if ns.UpdateOrtButtons then ns.UpdateOrtButtons() end
+        return
+    end
     for _, bag in ipairs(ns.BagIDs()) do
         if not BagSlots(bag, w.content, main, all) then complete = false end
     end
@@ -326,7 +396,7 @@ local function NewBarButton(parent, bag, x, forSlots)
     b:SetScript("OnClick", function(self)
         if CursorHasItem and CursorHasItem() then Drop(self)
         elseif keyring then
-            if ns.ToggleKeyring and ns.KeyringSeparate() then ns.ToggleKeyring() end
+            if ns.KeyringPressed then ns.KeyringPressed() end
         elseif self.bag ~= 0 then
             local inv = InvID(self.bag)
             if inv and PickupBagFromSlot then PickupBagFromSlot(inv) end
@@ -343,7 +413,7 @@ local function NewBarButton(parent, bag, x, forSlots)
         local has = inv and GameTooltip.SetInventoryItem and GameTooltip:SetInventoryItem("player", inv)
         if not has then
             GameTooltip:SetText(keyring and L.SEC_KEYRING or self.bag == 0 and L.BACKPACK or L.EMPTY_BAG, 1, 1, 1)
-            if keyring and ns.KeyringSeparate and ns.KeyringSeparate() then GameTooltip:AddLine(L.KEYRING_OPEN_TIP, nil, nil, nil, true) end
+            if keyring and not mod.db.keyWithBags then GameTooltip:AddLine(L.KEYRING_OPEN_TIP, nil, nil, nil, true) end
         end
         GameTooltip:Show()
         ns.focusBag = self.bag
@@ -403,10 +473,9 @@ local function HookToggles()
             if not s:find("ToggleAllBags") and not s:find("Manager") then ns.ToggleBags() end
         end)
     end
-    -- Schluesselbund-Knopf des Spiels (ab 0.8): ab 0.10 eigenes Fenster, mit keyWithBags das Taschenfenster
-    local function KeyringPressed()
-        if ns.KeyringSeparate() and ns.ToggleKeyring then ns.ToggleKeyring() else ns.ToggleBags() end
-    end
+    -- Schluesselbund-Knopf des Spiels (ab 0.8): ab 0.10 eigenes Fenster, mit keyWithBags das Taschenfenster,
+    -- ab 0.12 im Peon-Design der Reiter Schluesselbund (Keyring.lua)
+    local function KeyringPressed() ns.KeyringPressed() end
     if type(rawget(_G, "ToggleKeyRing")) == "function" then
         hooksecurefunc("ToggleKeyRing", function()
             if ns.Replacing() and ns.KeyringID() and not Stack():find("Manager") then KeyringPressed() end
@@ -529,6 +598,7 @@ function ns.InitInventory()
     local name = UnitName and UnitName("player")
     if name then w.title:SetText(name .. " – " .. L.TITLE_BAGS) end
     w.useGroups = true
+    w.footerMenu = true   -- ab 0.12: Rechtsklick auf die Fusszeile
     w.Refresh = function() Refresh() end
     local C = ns.C()
     if type(C.SortBags) == "function" then

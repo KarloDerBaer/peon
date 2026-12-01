@@ -86,6 +86,30 @@ function ns.AddAutoOptions(page, col)
     return page:Add(col, c)
 end
 
+-- Bags-Profil (ab 0.12, Kern-API 30): Name des Profils und Knopf mit Auswahl
+function ns.AddProfileOptions(page, col)
+    local mod = ns.mod
+    local c = page:NewContainer(46)
+    c.label = L.PROFILE_LABEL
+    local title = c:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    title:SetPoint("TOPLEFT", 0, 0)
+    title:SetText(L.PROFILE_LABEL)
+    local b = ns.SmallButton(c, "", 220, nil, function(self)
+        if ns.ShowMenu and ns.ProfileMenuItems then ns.ShowMenu(self, ns.ProfileMenuItems()) end
+    end)
+    b:SetPoint("TOPLEFT", 0, -16)
+    c.button = b
+    page:AddHint(c, L.PROFILE_TIP, -42)
+    c.Refresh = function()
+        if not mod.db then return end
+        local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
+        b:SetText(has and ns.ProfileLabel() or L.PROFILE_OLD_PEON)
+        if has then b:Enable() else b:Disable() end
+    end
+    ns.OnProfileChanged = function() c.Refresh() end
+    return page:Add(col, c)
+end
+
 -- Seite (ab 0.9.0 mit den Reitern Allgemein, Anzeige, Erweitert nach dem Leitfaden fuer Einstellungen)
 function ns.CreateOptions()
     local mod = ns.mod
@@ -98,10 +122,17 @@ function ns.CreateOptions()
     local left = page:Column(16, -96, "general")
     page:Add(left, page:Check("replace", L.REPLACE, L.REPLACE_HINT), 4)
     page:Add(left, page:Check("replaceGuild", L.REPLACE_GUILD, L.REPLACE_GUILD_HINT), 8)
-    page:Add(left, page:Text(function() return ns.BagnonLoaded() and L.STATUS_BAGNON or L.STATUS_OK end))
+    page:Add(left, page:Text(function() return ns.BagnonLoaded() and L.STATUS_BAGNON or L.STATUS_OK end), 16)
+    page:Add(left, page:Header(L.HDR_PROFILE), 6)   -- ab 0.12
+    ns.AddProfileOptions(page, left)
     local right = page:Column(330, -96, "general")
     page:Add(right, page:Header(L.HDR_AUTO), 6)
     ns.AddAutoOptions(page, right)
+    -- ab 0.12: Aussehen
+    page:Add(right, page:Header(L.HDR_LOOK), 6)
+    page:Add(right, page:Dropdown("style", L.STYLE, { { "peon", L.STYLE_PEON }, { "blizzard", L.STYLE_BLIZZARD } }, L.STYLE_HINT))
+    page:Add(right, page:Slider("transparency", L.TRANSPARENCY, L.TRANSPARENCY_HINT, "%"))
+    page:Add(right, page:Check("filterBar", L.FILTERBAR, L.FILTERBAR_HINT), 4)
 
     -- Anzeige: Fenster und Plaetze
     local look = page:Column(16, -96, "display")
@@ -111,7 +142,8 @@ function ns.CreateOptions()
     page:Add(look, page:Dropdown("bagLayout", L.LAYOUT, layouts, L.LAYOUT_HINT))
     page:Add(look, page:Check("bagBar", L.BAGBAR, L.BAGBAR_HINT), 4)
     page:Add(look, page:Check("keyWithBags", L.KEY_WITH_BAGS, L.KEY_WITH_BAGS_HINT), 4)   -- ab 0.10
-    page:Add(look, page:Check("holdLayout", L.HOLD_LAYOUT, L.HOLD_LAYOUT_HINT), 20)       -- ab 0.10
+    page:Add(look, page:Dropdown("holdLayout", L.HOLD_LAYOUT, { { "mouse", L.HOLD_MOUSE }, { "close", L.HOLD_CLOSE },
+        { "off", L.HOLD_OFF } }, L.HOLD_LAYOUT_HINT), 14)                                  -- ab 0.10, ab 0.12 Auswahl
     page:Add(look, page:Header(L.HDR_SLOTS), 6)
     page:Add(look, page:Check("quality", L.QUALITY, L.QUALITY_HINT), 4)
     page:Add(look, page:Check("newGlow", L.NEWGLOW, L.NEWGLOW_HINT), 4)

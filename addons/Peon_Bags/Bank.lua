@@ -115,15 +115,18 @@ local function ForSlots(fn)
     end
 end
 
+-- Fusszeile wie im Taschenfenster (ab 0.12 per Rechtsklick einstellbar)
 local function UpdateFooter()
-    local free, total = 0, 0
+    local ids, buttons = {}, {}
     for _, b in ipairs(ActiveBags()) do
-        if b.kind == "bank" then
-            free = free + ns.FreeSlots(b.id)
-            total = total + ns.NumSlots(b.id)
+        if b.kind == "bank" then ids[#ids + 1] = b.id end
+        for s = 1, ns.NumSlots(b.id) do
+            local sb = ns.slots[b.id] and ns.slots[b.id][s]
+            if sb then buttons[#buttons + 1] = sb end
         end
     end
-    w:SetFooter(L.FREE:format(free, total), ns.Money(GetMoney and GetMoney() or 0))
+    local left, right = ns.FooterText(ids, nil, buttons)
+    w:SetFooter(left, right)
 end
 
 local function Refresh()
@@ -204,6 +207,7 @@ function ns.InitBank()
         end,
     })
     w.useGroups = true
+    w.footerMenu = true   -- ab 0.12: Rechtsklick auf die Fusszeile
     w.Refresh = function() Refresh() end
     local C = ns.C()
     if type(C.SortBankBags) == "function" then

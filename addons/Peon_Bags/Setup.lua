@@ -100,6 +100,32 @@ end
 ---------------------------------------------------------------------------
 -- Zeilen (werden wiederverwendet)
 ---------------------------------------------------------------------------
+-- Rechtsklick auf eine Zeile: in einen Bereich legen (ab 0.12)
+local function ZoneMenuOnRow(r, keyOf)
+    r:EnableMouse(true)
+    r:SetScript("OnMouseUp", function(self, button)
+        if button ~= "RightButton" or not ns.ShowMenu then return end
+        local key = keyOf(self)
+        if not key then return end
+        local items = { { title = L.ZONE_MOVE_TO } }
+        items[#items + 1] = { text = L.ZONE_NONE, radio = function() return ns.ZoneOf(key) == nil end, fn = function() ns.SetZone(key, nil) end }
+        for _, z in ipairs(ns.Zones()) do
+            local id = z.id
+            items[#items + 1] = { text = z.name, radio = function() return ns.ZoneOf(key) == id end, fn = function() ns.SetZone(key, id) end }
+        end
+        items[#items + 1] = { divider = true }
+        items[#items + 1] = { text = L.ZONE_NEW_WITH, fn = function() ns.NewZoneWith(w, key) end }
+        ns.ShowMenu(self, items)
+    end)
+end
+
+-- Name eines Bereichs als grauer Zusatz hinter einer Kategorie
+local function ZoneSuffix(key)
+    local id = ns.ZoneOf and ns.ZoneOf(key)
+    local z = id and ns.ZoneByID(id)
+    return z and ("  |cff888888" .. z.name .. "|r") or ""
+end
+
 local function CatRow(w, i)
     local p = w.setup
     local r = p.catRows[i]
@@ -110,6 +136,7 @@ local function CatRow(w, i)
         w:Table("CatsOff")[row.cat] = (not on) or nil
         mod:Fire("CHANGED", w.key .. "CatsOff")
     end)
+    ZoneMenuOnRow(r, function(row) return row.cat and ("c:" .. row.cat) end)
     r.label = Text(r)
     r.label:SetPoint("LEFT", r.check, "RIGHT", 2, 0)
     r.down = Arrow(r, "Down", function(row) ns.MoveCat(row.cat, 1) end)
@@ -130,6 +157,7 @@ local function GroupRow(w, i)
         w:Table("GroupsOff")[row.id] = (not on) or nil
         mod:Fire("CHANGED", w.key .. "GroupsOff")
     end)
+    ZoneMenuOnRow(r, function(row) return row.id and ("g" .. row.id) end)
     -- Name: Klick benennt um
     r.name = CreateFrame("Button", nil, r)
     r.name:SetSize(INNER - 22 - 2 - 30 - 36 - 22, ROW)
@@ -153,6 +181,41 @@ local function GroupRow(w, i)
     r.count:SetWidth(28)
     r.count:SetPoint("RIGHT", r.up, "LEFT", -2, 0)
     p.grpRows[i] = r
+    return r
+end
+
+-- Bereich (ab 0.12): Haken je Fenster, Name (Klick benennt um), Zahl der Kategorien, Pfeile, X loest auf
+local function ZoneRow(w, i)
+    local p = w.setup
+    local r = p.zoneRows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, p.content)
+    r:SetSize(INNER, ROW)
+    r.check = Check(r, function(row, on)
+        w:Table("ZonesOff")[row.id] = (not on) or nil
+        mod:Fire("CHANGED", w.key .. "ZonesOff")
+    end)
+    r.name = CreateFrame("Button", nil, r)
+    r.name:SetSize(INNER - 22 - 2 - 30 - 36 - 22, ROW)
+    r.name:SetPoint("LEFT", r.check, "RIGHT", 2, 0)
+    r.name.text = Text(r.name)
+    r.name.text:SetAllPoints()
+    r.name:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    r.name:SetScript("OnClick", function(self)
+        mod:Call("Einstellen", StaticPopup_Show, "PEON_BAGS_ZONE_RENAME", nil, nil, self:GetParent().id)
+    end)
+    Tip(r.name, L.ZONE_RENAME, L.ZONE_RENAME_TIP)
+    r.del = ns.SmallButton(r, "X", 20, L.ZONE_DISSOLVE_TIP, function(self) ns.DissolveZone(self:GetParent().id) end)
+    r.del:SetPoint("RIGHT", 0, 0)
+    r.down = Arrow(r, "Down", function(row) ns.MoveZone(row.id, 1) end)
+    r.down:SetPoint("RIGHT", r.del, "LEFT", -2, 0)
+    r.up = Arrow(r, "Up", function(row) ns.MoveZone(row.id, -1) end)
+    r.up:SetPoint("RIGHT", r.down, "LEFT", -2, 0)
+    r.count = Text(r)
+    r.count:SetJustifyH("RIGHT")
+    r.count:SetWidth(28)
+    r.count:SetPoint("RIGHT", r.up, "LEFT", -2, 0)
+    p.zoneRows[i] = r
     return r
 end
 
@@ -207,7 +270,7 @@ local function RefreshCats(w)
         local r = CatRow(w, i)
         r.cat = cat
         r.check:SetChecked(not off[cat])
-        r.label:SetText(ns.CAT_TITLE[cat] or cat)
+        r.label:SetText((ns.CAT_TITLE[cat] or cat) .. (catsOn and ZoneSuffix("c:" .. cat) or ""))
         SetEnabled(r.check, catsOn)
         SetEnabled(r.up, catsOn and i > 1)
         SetEnabled(r.down, catsOn and i < #order)
@@ -229,7 +292,7 @@ local function RefreshCats(w)
             local r = GroupRow(w, i)
             r.id = g.id
             r.check:SetChecked(not goff[g.id])
-            r.name.text:SetText(g.name)
+            r.name.text:SetText(g.name .. (grpOn and ZoneSuffix("g" .. g.id) or ""))
             r.count:SetText(ns.CountGroup(g.id))
             SetEnabled(r.check, grpOn)
             SetEnabled(r.name, grpOn)
@@ -248,6 +311,50 @@ local function RefreshCats(w)
         end
         SetEnabled(p.newBtn, grpOn)
         y = Place(c, p.newBtn, y - 4, 30)
+    end
+
+    -- Bereiche (ab 0.12): mit Nach Art und Individuell
+    local zonesOn = layout ~= "classic"
+    y = Place(c, p.zoneHdr, y - 6, 20)
+    p.zoneHdr:SetAlpha(zonesOn and 1 or 0.45)
+    local zoff, zones = w:Table("ZonesOff"), ns.Zones()
+    for i, z in ipairs(zones) do
+        local r = ZoneRow(w, i)
+        r.id = z.id
+        r.check:SetChecked(not zoff[z.id])
+        r.name.text:SetText(z.name)
+        r.count:SetText(ns.CountZone(z.id))
+        SetEnabled(r.check, zonesOn)
+        SetEnabled(r.name, zonesOn)
+        SetEnabled(r.del, zonesOn)
+        SetEnabled(r.up, zonesOn and i > 1)
+        SetEnabled(r.down, zonesOn and i < #zones)
+        r:SetAlpha(zonesOn and 1 or 0.45)
+        r:Show()
+        y = Place(c, r, y, ROW)
+    end
+    for i = #zones + 1, #p.zoneRows do p.zoneRows[i]:Hide() end
+    p.zoneEmpty:SetShown(#zones == 0)
+    if #zones == 0 then
+        p.zoneEmpty:SetAlpha(zonesOn and 1 or 0.45)
+        y = Place(c, p.zoneEmpty, y, (p.zoneEmpty:GetStringHeight() or 12) + 6)
+    end
+    SetEnabled(p.zoneNewBtn, zonesOn)
+    SetEnabled(p.zoneTplBtn, zonesOn)
+    p.zoneTplBtn:ClearAllPoints()
+    p.zoneTplBtn:SetPoint("LEFT", p.zoneNewBtn, "RIGHT", 4, 0)
+    y = Place(c, p.zoneNewBtn, y - 4, 30)
+
+    -- Bags-Profil (ab 0.12, Kern-API 30)
+    if p.profileBtn then
+        local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
+        p.profileBtn:SetShown(has and true or false)
+        p.profileLbl:SetShown(has and true or false)
+        if has then
+            p.profileBtn:SetText(ns.ProfileLabel())
+            y = Place(c, p.profileLbl, y - 6, 16)
+            y = Place(c, p.profileBtn, y, 28)
+        end
     end
 
     y = Place(c, p.hint, y - 4, (p.hint:GetStringHeight() or 12) + 12)
@@ -289,6 +396,8 @@ local function RefreshLayout(w)
     y = Place(c, p.slotHdr, y, 20)
     p.freeRow.check:SetChecked(w:Setting("FreeStack") and true or false)
     y = Place(c, p.freeRow, y, ROW)
+    p.mergeRow.check:SetChecked(w:Setting("Merge") and true or false)   -- ab 0.12
+    y = Place(c, p.mergeRow, y, ROW)
     if w.useGroups then
         y = Place(c, p.emptyLbl, y - 4, 16)
         local mode = w:Setting("Empty") or "slot"
@@ -470,6 +579,7 @@ local function BuildLayoutTab(w, p)
     p.slotHdr = Text(c, "GameFontNormal")
     p.slotHdr:SetText(L.HDR_SLOTS_LAYOUT)
     p.freeRow = CheckRow(c, L.FREESTACK, L.FREESTACK_TIP, function(on) w:Set("FreeStack", on) end)
+    p.mergeRow = CheckRow(c, L.MERGE, L.MERGE_TIP, function(on) w:Set("Merge", on) end)
     if w.useGroups then
         p.emptyLbl = Text(c, "GameFontNormalSmall")
         p.emptyLbl:SetText(L.EMPTY)
@@ -534,6 +644,23 @@ local function BuildCatsTab(w, p)
         p.emptyGroups:SetText(L.GROUP_LIST_EMPTY)
         p.newBtn = ns.SmallButton(c, L.SETUP_NEW_GROUP, 130, nil, function() StaticPopup_Show("PEON_BAGS_GROUP_NEW") end)
     end
+    -- Bereiche (ab 0.12)
+    p.zoneHdr = Text(c, "GameFontNormal")
+    p.zoneHdr:SetText(L.SETUP_ZONES)
+    p.zoneRows = {}
+    p.zoneEmpty = Text(c, "GameFontDisableSmall")
+    p.zoneEmpty:SetWidth(INNER)
+    p.zoneEmpty:SetText(L.ZONE_LIST_EMPTY)
+    p.zoneNewBtn = ns.SmallButton(c, L.ZONE_NEW, 110, nil, function() StaticPopup_Show("PEON_BAGS_ZONE_NEW") end)
+    p.zoneTplBtn = ns.SmallButton(c, L.ZONE_TEMPLATE, 108, L.ZONE_TEMPLATE_TIP, function(self)
+        if ns.ShowMenu and ns.TemplateItems then ns.ShowMenu(self, ns.TemplateItems()) end
+    end)
+    -- Bags-Profil (ab 0.12)
+    p.profileLbl = Text(c, "GameFontNormal")
+    p.profileLbl:SetText(L.PROFILE_LABEL)
+    p.profileBtn = ns.SmallButton(c, "", INNER, L.PROFILE_TIP, function(self)
+        if ns.ShowMenu and ns.ProfileMenuItems then ns.ShowMenu(self, ns.ProfileMenuItems()) end
+    end)
     p.hint = Text(c, "GameFontNormalSmall")
     p.hint:SetWidth(INNER)
     p.hint:SetTextColor(0.8, 0.8, 0.8)

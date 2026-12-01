@@ -2,6 +2,33 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.12.0
+
+Kurz: Verschiebst du viele Gegenstände, zum Beispiel beim Öffnen der Post, ordnen sich die Taschen wieder sauber an. Nur solange die Maus im Fenster ist, bleiben Abschnitte und Plätze stehen, ein entnommener Gegenstand hinterlässt eine Lücke.
+Kurz: Neu sind Bereiche. Sie gliedern das Fenster wie Überschriften, sind durch dünne Linien getrennt und lassen sich einklappen. Lege sie mit Rechtsklick auf eine Überschrift an oder ziehe eine Überschrift auf „+ Neuer Bereich“.
+Kurz: Die bisherigen eigenen Bereiche heißen jetzt eigene Kategorien.
+Kurz: Die Taschen sehen jetzt aus wie Broker, mit Reitern unten für Taschen, Bank, Gilde und Schlüsselbund. Die Transparenz stellst du in den Optionen ein, das alte Aussehen ist dort weiter wählbar.
+Kurz: Neue Helfer: Schnellfilter unter der Suche, gleiche Gegenstände als ein Platz, „Alles in die Bank“ im Menü einer Überschrift und „Alles gesehen“ an der Kategorie Neu.
+Kurz: Die Fußzeile zeigt anfangs nur dein Gold. Mit Rechtsklick wählst du freie Plätze, Händlerwert, Marktwert und Währungen dazu.
+Kurz: Jeder Charakter kann für Bags ein eigenes Profil nutzen, mit eigenen Kategorien und Bereichen.
+
+- 0.12.0 (01.12.2026, Konzept `docs/konzepte/bags/Peon_Bags_Bereiche_und_Design.md`, mit KarloDerBaer abgestimmt, braucht Peon 0.30 für das Profil):
+  - **Geändert, Festhalten:** `holdLayout` ist eine Auswahl: „Solange die Maus im Fenster ist“ (Standard), „Bis zum Schließen“, „Nie“. Bisher an wird zur Maus, aus zu „Nie“. Verlässt die Maus das Fenster, nachdem umgeräumt wurde, ordnet Bags nach etwa einer Sekunde neu (nicht, solange ein Gegenstand am Mauszeiger hängt).
+  - **Neu, Lücken:** Ein entnommener Gegenstand hinterlässt beim Festhalten eine Lücke an seinem Platz, ein zurückgelegter nimmt sie wieder ein. So rutscht beim Einlagern nichts unter die Maus.
+  - **Neu, Notbremse:** Würde ein festgehaltener Abschnitt um mehr als zwei Reihen wachsen, wird neu angeordnet. Es entstehen keine hohen Türme mehr.
+  - **Geändert:** Neue Abschnitte vor dem ersten festgehaltenen (wie „Neu“) kommen oben dazu statt unten.
+  - **Neu, Bereiche** (`Zones.lua`, `zones`, `zoneCats`, `<Fenster>ZonesOff`): Kategorien ohne Bereich stehen oben, darunter die Bereiche mit großer Überschrift, getrennt durch eine dünne Linie. Anfangs gibt es keine. Anlegen über Rechtsklick auf eine Überschrift („In neuen Bereich“, die Überschrift wird gleich zum Eingabefeld), über das Feld „+ Neuer Bereich“ beim Ziehen einer Überschrift oder in „Einstellen“. Vorlagen Handwerk, Verbrauch und Sonstiges. Umbenennen per Doppelklick oder Menü, Reihenfolge per Ziehen, Menü oder Pfeilen, Auflösen ohne Rückfrage. Einklappen per Klick, mit Umschalttaste alle. Je Fenster abwählbar. Nicht bei Klassisch.
+  - **Geändert:** Rechtsklick auf eine Überschrift öffnet ein Menü (Alles in die Bank, In neuen Bereich, Verschieben nach, Vorlagen, Einklappen). Ziehen einer Überschrift auf eine andere legt sie zusätzlich in deren Bereich.
+  - **Geändert, Begriffe:** „Eigene Bereiche“ heißen jetzt „eigene Kategorien“. Gespeicherte Daten bleiben gleich.
+  - **Neu, Peon-Design** (`style`, Standard für alle, wirkt nach /reload): Metallrahmen mit rundem Bild, dunkler Bereich hinter den Plätzen, Leiste hinter der Fußzeile, goldene Überschriften der Bereiche. Reiter unten Taschen, Bank, Gilde, Schlüsselbund statt der Knöpfe in der Mitte. Der Schlüsselbund ist dort ein Reiter, das eigene Fenster gibt es nur im Blizzard-Design. Transparenz des Hintergrunds 0 bis 90 Prozent (`transparency`).
+  - **Neu, Schnellfilter** (`filterBar`, `filterOff`): Knöpfe Neu, Quest, Ausrüstung und je Bereich unter der Suche. Rechtsklick wählt die Knöpfe.
+  - **Neu, Zusammenfassen** (`<Fenster>Merge`, in der Vorauswahl Kompakt): mehrere Stapel eines Gegenstands als ein Platz mit Gesamtzahl, der Tooltip nennt die Stapel.
+  - **Neu, Alles in die Bank / in die Taschen:** im Menü einer Kategorie oder eines Bereichs bei offener Bank. Die Gegenstände wandern nacheinander, bei voller Bank oder im Kampf hört es mit einer Meldung auf.
+  - **Neu, Alles gesehen:** Häkchen an der Überschrift „Neu“ und Eintrag im Menü.
+  - **Geändert, Fußzeile** (`footParts`, `footCurrencies`): Standard nur Gold. Rechtsklick wählt freie Plätze (mit Angaben je Taschenart wie Kräuter), Händlerwert, Marktwert aus Broker (nur mit Broker) und Währungen.
+  - **Neu, Bags-Profil:** Auswahl in den Optionen unter Allgemein und in „Einstellen“. Eigene Kategorien mit Zuordnungen, Bereiche, Reihenfolge und Auswahl je Fenster gehören ab jetzt zum Profil (Kern-API 30 `keepInProfile`). Andere vorhandene Profile bekommen beim ersten Laden eine Kopie. Fensterpositionen und gespeicherte Taschen bleiben für das ganze Konto.
+  - Tests: `test_bags.lua`.
+
 ## 0.11.0
 
 Kurz: Die Taschen nutzen den Platz besser. Abschnitte brechen in mehrere Reihen um, damit mehr nebeneinander passen, und kleine Abschnitte stehen übereinander neben einem hohen.
