@@ -982,11 +982,22 @@ function M.Flush()
     M.pending = nil
     if not b then return end
     local vendorList = {}
+    -- Post zaehlt nicht zum Bestand (ab 0.7.2): Aenderungen im Briefkasten sind keine Bewegung,
+    -- erst das Nehmen (Taschen +) ist ein Zugang
+    -- ab 0.19.1: Abgaenge vor Zugaengen verbuchen (beim Herstellen erst das Material, dann das Ergebnis). So sortiert
+    -- auch Cost beim Nachspielen, nur dann kann Cost die Bewegungen nachtragen statt alles neu zu rechnen.
+    local order = {}
     for id, d in pairs(b.items) do
-        -- Post zaehlt nicht zum Bestand (ab 0.7.2): Aenderungen im Briefkasten sind keine Bewegung,
-        -- erst das Nehmen (Taschen +) ist ein Zugang
         local net = 0
         for place, v in pairs(d) do if place ~= "mail" then net = net + v end end
+        order[#order + 1] = { id = id, d = d, net = net }
+    end
+    table.sort(order, function(x, y)
+        if (x.net < 0) ~= (y.net < 0) then return x.net < 0 end
+        return x.id < y.id
+    end)
+    for _, o in ipairs(order) do
+        local id, d, net = o.id, o.d, o.net
         if net ~= 0 then
             local k, x, letter = M.ItemReason(id, net, d)
             if k == nil and x == "draft" then

@@ -2443,6 +2443,35 @@ end)()
   time = keepTime
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
   C.Invalidate()
+
+  -- ----- 0.19.1: Herstellen nachtragen statt alles neu zu rechnen (Ruckeln bei jedem Verband) -----
+  t0 = t0 + 2000
+  me.start = { t = t0, places = { bags = { t = t0, items = { [7400] = 4 } } } }
+  realm.moves = { { t = t0 + 10, c = who, k = "vendor", id = 7400, n = 10, m = -1000 } }
+  C.Invalidate()
+  C.State()
+  st = C.state
+  time = function(x) if x then return keepTime(x) end return now end
+  local Mv = ns.Moves
+  local keepPending, keepCtx = Mv.pending, Mv.ctx
+  Mv.ctx = {}
+  for i = 1, 3 do
+    now = t0 + 100 + i * 3
+    Mv.Note("craft", { name = "Verband" })
+    -- Ergebnis zuerst in der Sammlung: verbucht wird trotzdem erst das Material
+    Mv.pending = { items = { [7401] = { bags = 1 }, [7400] = { bags = -2 } }, money = {}, gen = 0 }
+    Mv.Flush()
+  end
+  local n = #realm.moves
+  check(realm.moves[n - 1].k == "craft" and realm.moves[n - 1].n == -2 and realm.moves[n].n == 1,
+    "0.19.1: beim Verbuchen zuerst das Material, dann das Ergebnis")
+  check(not C.dirty and C.state == st and Same(), "0.19.1: Herstellen nachgetragen, gleich wie volles Nachspielen")
+  local info = C.Info(7401, who)
+  check(info and info.n == 3, "0.19.1: hergestellte Stueck in den Posten")
+  Mv.pending, Mv.ctx = keepPending, keepCtx
+  time = keepTime
+  me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
+  C.Invalidate()
 end)()
 
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") then n = n + 1 end end

@@ -853,7 +853,9 @@ end
 -- liegt, was schon gerechnet ist. Waechst ein Tageseintrag (Beute, Benutzt: Moves.Add zaehlt dazu), kommt nur der
 -- Zuwachs dazu, wenn seit seiner letzten Rechnung nichts anderes denselben Gegenstand dieses Charakters beruehrt hat.
 -- Dann ist das Ergebnis dasselbe wie beim vollen Nachspielen. Sonst Rueckgabe false: voll neu rechnen (C.dirty).
-C.ADD_KINDS = { loot = true, use = true, quest = true, destroy = true }
+-- Ab 0.19.1 auch Herstellen: vorher rechnete jedes hergestellte Stueck 2 Sekunden spaeter den ganzen Verlauf neu
+-- (kurzes Ruckeln bei jedem Verband). Moves.Flush verbucht Abgaenge vor Zugaengen, wie das Nachspielen sortiert.
+C.ADD_KINDS = { loot = true, use = true, quest = true, destroy = true, craft = true }
 
 local function Grow(st, e, dn, dm, oldT)
     local seq = st.at[e]

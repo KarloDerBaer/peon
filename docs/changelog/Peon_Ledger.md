@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.19.1
+
+Kurz: Beim Herstellen ruckelt das Spiel nicht mehr nach jedem fertigen Stück.
+
+- 0.19.1 (02.12.2026):
+  - **Behoben, Kosten beim Herstellen (`Cost.ADD_KINDS`):** Hergestelltes und verbrauchtes Material trägt Ledger jetzt direkt in die Kostenrechnung ein. Bisher rechnete Ledger 2 Sekunden nach jedem hergestellten Stück den ganzen Verlauf neu. Bei vielen Stück hintereinander (Verbände) gab das jedes Mal ein kurzes Ruckeln und bis zu 25 % CPU bei Peon.
+  - **Geändert, Reihenfolge beim Verbuchen (`Moves.Flush`):** Abgänge vor Zugängen, also erst das Material, dann das Ergebnis. So sortiert auch das volle Nachrechnen, beide Wege kommen zum selben Ergebnis.
+  - Tests: drei Herstellungen nacheinander, gleich wie volles Nachrechnen, ohne Neurechnen (`test_ledger.lua`).
+
 ## 0.19.0
 
 Kurz: Broker kann jetzt alle deine Verkäufe im Auktionshaus der letzten Tage lesen und daraus einen Verkaufspreis bilden.
