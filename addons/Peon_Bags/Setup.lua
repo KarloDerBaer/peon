@@ -567,6 +567,13 @@ local function RefreshLayout(w)
     y = Place(c, p.mergeRow, y, ROW)
     p.freeRow.check:SetChecked(w:Setting("FreeStack") and true or false)
     y = Place(c, p.freeRow, y, ROW)
+    -- Reagenzientasche (ab 0.21): nur im Taschenfenster und nur, wenn es eine gibt
+    if p.reagentRow then
+        local has = ns.ReagentBagID() ~= nil
+        p.reagentRow:SetShown(has)
+        p.reagentRow.check:SetChecked(w:Setting("ReagentOwn") and true or false)
+        if has then y = Place(c, p.reagentRow, y, ROW) end
+    end
     y = y - 10
 
     -- Feinheiten (eingeklappt)
@@ -778,6 +785,9 @@ local function BuildLayoutTab(w, p)
     end
     p.mergeRow = CheckRow(c, L.MERGE, L.MERGE_TIP, function(on) w:Set("Merge", on) end)
     p.freeRow = CheckRow(c, L.FREESTACK, L.FREESTACK_TIP, function(on) w:Set("FreeStack", on) end)
+    if w.key == "bag" then   -- ab 0.21
+        p.reagentRow = CheckRow(c, L.REAGENT_OWN, L.REAGENT_OWN_TIP, function(on) w:Set("ReagentOwn", on) end)
+    end
 
     -- Feinheiten (ab 0.19)
     p.fineBtn = FoldRow(c, L.FINE, L.FINE_TIP, function()

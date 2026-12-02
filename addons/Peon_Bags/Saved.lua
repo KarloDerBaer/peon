@@ -315,6 +315,8 @@ local function BuildButtons(w, data, ort)
         local list = main
         if bag.kind == "keyring" and noKeys then
             list = nil
+        elseif bag.kind == "reagent" and ort ~= "bank" and not ns.ReagentSeparate() then
+            list = main   -- ab 0.21 wie im echten Taschenfenster
         elseif bag.kind then
             local key = (ort == "bank" and bag.kind == "reagent") and "reagent_bank" or bag.kind
             if not byKind[key] then

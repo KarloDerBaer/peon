@@ -1,5 +1,5 @@
 -- Peon_Bags - Inventory.lua
--- Taschenfenster: alle Taschen in einem Fenster, Reagenzientasche als eigener Abschnitt, Anordnung (ab 0.5)
+-- Taschenfenster: alle Taschen in einem Fenster, Reagenzientasche ab 0.21 nur auf Wunsch als eigener Abschnitt, Anordnung (ab 0.5)
 -- Klassisch, Nach Art oder Individuell, Taschenleiste, Suche, freie Plaetze, Gold.
 -- Oeffnen ueber Blizzards Taschen-Funktionen (nur mitgelesen) und automatisch an Haendler, Bank usw.
 
@@ -304,10 +304,13 @@ local function Refresh()
         if not BagSlots(bag, w.content, main, all) then complete = false end
     end
     local rb = ns.ReagentBagID()
-    if rb and ns.NumSlots(rb) > 0 then
+    if rb and ns.NumSlots(rb) > 0 and ns.ReagentSeparate() then
         local r = {}
         if not BagSlots(rb, w.content, r, all) then complete = false end
         extra[1] = { title = L.SEC_REAGENT, items = r, key = "reagent" }
+    elseif rb and ns.NumSlots(rb) > 0 then
+        -- ab 0.21 Standard: Plaetze der Reagenzientasche wie die der anderen Taschen (Kategorien, Klassisch hinten)
+        if not BagSlots(rb, w.content, main, all) then complete = false end
     elseif rb then
         BagSlots(rb, w.content, {}, all)
     end

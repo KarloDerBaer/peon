@@ -184,6 +184,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         bagMerge     = false, bankMerge = false, guildMerge = false,      -- ab 0.12: gleiche Gegenstaende als ein Platz
         bagShowCats  = true, bankShowCats = true, guildShowCats = true,  -- ab 0.16: Kategorien getrennt (Haekchen im Fenster)
         bagCatTitles = true, bankCatTitles = true, guildCatTitles = true, -- ab 0.17: Ueberschriften der Kategorien
+        bagReagentOwn = false,    -- ab 0.21: Reagenzientasche als eigener Abschnitt (vorher immer), sonst mit den Taschen
         bagWidths    = {}, bankWidths = {}, guildWidths = {},             -- [Abschnitt] = Spalten
         setupTab     = "cats",                                           -- zuletzt gewaehlter Reiter
         setupFine    = false,                                            -- ab 0.19: "Feinheiten" im Reiter Layout offen
@@ -268,6 +269,11 @@ function ns.BagIDs()
     local ids = {}
     for b = 0, last do ids[#ids + 1] = b end
     return ids
+end
+
+-- Reagenzientasche als eigener Abschnitt (ab 0.21, Wunsch KarloDerBaer: Standard aus, einstellbar im Reiter Layout)
+function ns.ReagentSeparate()
+    return mod.db and mod.db.bagReagentOwn == true or false
 end
 
 function ns.ReagentBagID()

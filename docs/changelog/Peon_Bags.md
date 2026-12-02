@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.21.0
+
+Kurz: Die Reagenzientasche hat keinen eigenen Abschnitt mehr. Ihre Gegenstände werden wie die der anderen Taschen einsortiert. Wer sie getrennt sehen möchte, setzt im Fenster „Einstellen“ im Reiter Layout das Häkchen „Reagenzientasche extra zeigen“.
+
+- 0.21.0 (02.12.2026):
+  - **Geändert:** Die Reagenzientasche ist standardmäßig kein eigener Abschnitt mehr. Ihre Plätze gehören zu den Taschen, bei Klassisch stehen sie hinten, sonst kommen sie in die passenden Kategorien. Gilt auch für die Ansicht anderer Charaktere. Die Fußzeile zeigt weiter „Reagenzien“ mit freien Plätzen.
+  - **Neu, Reiter Layout unter Anzeige:** Häkchen „Reagenzientasche extra zeigen“ (`bagReagentOwn`), nur im Taschenfenster und nur, wenn es eine Reagenzientasche gibt.
+  - Tests: `test_bags.lua`.
+
 ## 0.20.0
 
 Kurz: Das Taschenfenster wirkt ruhiger. Die Überschriften der Kategorien sind dezenter, das Minus zum Einklappen erscheint erst, wenn du mit der Maus darauf zeigst, und leere Plätze treten zurück.

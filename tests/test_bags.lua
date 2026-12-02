@@ -214,6 +214,8 @@ local mod = ns.mod
 check(mod.initialized and mod.page, "Modul + Optionsseite")
 check(PeonBagsDB.bagCols == 24 and PeonBagsDB.bagLayout == "classic", "Einstellungen geprueft")
 check(PeonBagsDB.layoutVer == 4 and #PeonBagsDB.catOrder == 17, "0.5: Kategorien und Reihenfolge angelegt")
+check(PeonBagsDB.bagReagentOwn == false, "0.21: Reagenzientasche anfangs nicht extra")
+PeonBagsDB.bagReagentOwn = true   -- die aelteren Tests rechnen mit dem eigenen Abschnitt
 PeonBagsDB.bagCols = 10
 fire("PLAYER_LOGIN")
 check(cats.Peon and cats.Peon.subs[1] == "Bags", "Seite unter Peon > Bags")
@@ -499,6 +501,7 @@ mod:ResetDefaults()
 check(PeonBagsDB.bagCols == 10 and PeonBagsDB.pos.bag, "Standardwerte, Positionen bleiben")
 check(PeonBagsDB.footParts.gold and not PeonBagsDB.footParts.free, "0.12: Fusszeile nach Standardwerte nur mit Gold")
 PeonBagsDB.footParts = { gold = true, free = true }
+PeonBagsDB.bagReagentOwn = true   -- 0.21: aeltere Tests mit eigenem Abschnitt
 
 -- ===== Hauptschalter aus: Blizzard zurueck =====
 PeonBagsDB.replace = false
@@ -719,6 +722,7 @@ end
 mod:ResetDefaults()
 check(#PeonBagsDB.groups == 3 and PeonBagsDB.groupItems[25] == 1, "Standardwerte: Bereiche und Zuordnung bleiben")
 PeonBagsDB.footParts = { gold = true, free = true }
+PeonBagsDB.bagReagentOwn = true
 
 -- Leiste: Umbenennen und Neu ueber die Zeile
 if not sp:IsShown() then w:ToggleSetup() end
@@ -1646,6 +1650,7 @@ do
   mod:ResetDefaults()
   check(#PeonBagsDB.groups == 1 and #ns.Zones() == zonesBefore, "0.12: Standardwerte lassen eigene Kategorien und Bereiche stehen")
   PeonBagsDB.footParts = { gold = true, free = true }
+  PeonBagsDB.bagReagentOwn = true
   ns.DeleteGroup(g.id)
   ns.HideBags()
 end
@@ -1898,6 +1903,28 @@ do
   ns.SlotFrameAlpha(stub, 1)
   check(fr.a == 1, "0.20: Rahmen wieder voll")
   bw6:Set("Layout", "classic")
+  ns.HideBags()
+end
+
+-- ===== 0.21: Reagenzientasche nicht extra (einstellbar) =====
+do
+  local bw7 = ns.windows.bag
+  bw7:Set("Layout", "classic")
+  ns.ShowBags()
+  check(headerOf(bw7, "Reagenzientasche") ~= nil, "0.21: angekreuzt mit eigenem Abschnitt")
+  bw7:Set("ReagentOwn", false)
+  check(headerOf(bw7, "Reagenzientasche") == nil and ns.slots[5][1].shown, "0.21: ohne eigenen Abschnitt, Plaetze bei den Taschen")
+  bw7:Set("Layout", "type")
+  check(headerOf(bw7, "Reagenzientasche") == nil, "0.21: auch Nach Art ohne Abschnitt Reagenzientasche: " .. headers(bw7))
+  if not bw7.setup or not bw7.setup:IsShown() then bw7:ToggleSetup() end
+  local row = bw7.setup.reagentRow
+  check(row and row.shown and row.check.checked == false, "0.21: Haekchen im Reiter Layout unter Anzeige")
+  row.check.checked = true
+  row.check.scripts.OnClick(row.check)
+  check(PeonBagsDB.bagReagentOwn == true and headerOf(bw7, "Reagenzientasche") ~= nil, "0.21: Haekchen zeigt sie wieder extra")
+  check(ns.windows.bank.setup == nil or ns.windows.bank.setup.reagentRow == nil, "0.21: nur im Taschenfenster")
+  bw7:ToggleSetup()
+  bw7:Set("Layout", "classic")
   ns.HideBags()
 end
 
