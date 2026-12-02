@@ -167,6 +167,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Optionsseite (ab 0.9.0, Leitfaden für Einstellungen): Reiter Allgemein, Anzeige, Erweitert. Eigene Bereiche nur im Fenster über „Einstellen“.
 - Befehle: `/peon bags`, `/peon bags optionen`, `/peon bags debug`.
 - Gebaut in 0.12.0, Anmerkungen von KarloDerBaer in 0.13.0 (Allgemein, leere Kategorien unten, hellerer Hintergrund, Plätze ohne Symbol, Schnellfilter aus) und 0.14.0 (Reiter der Bereiche, Allgemein verschiebbar, Übrige in Bereiche, brauner Hintergrund). Konzept `docs\konzepte\bags\Peon_Bags_Bereiche_und_Design.md` (B1 bis B6). Liegt KarloDerBaer zur Prüfung vor.
+- Offen: Fenster „Einstellen“ übersichtlicher und im Peon-Design, Konzept `docs\konzepte\bags\Peon_Bags_Einstellen.md` (von KarloDerBaer angenommen am 02.12.2026). Bauabschnitte E1 Aussehen, E2 Reiter Layout, E3 Reiter Kategorien und Bereiche, E4 Hauptfenster.
 - Offen: Gildenbank speichern und zeigen (Ledger-Konzept S6, erst wenn mit einer Gildenbank prüfbar). Ledger 0.18.0 nutzt `ShowSaved` und `HasSaved` für Taschen und Bank.
 
 ## Peon_Profession – 0.8.0 (Berufe)

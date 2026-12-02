@@ -3,6 +3,14 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 02.12.2026: Bags, Fenster „Einstellen“ (Konzept `Peon_Bags_Einstellen.md`)
+
+- **Vier Reiter:** Kategorien, Bereiche, Layout, Aussehen (KarloDerBaer).
+- **Optionsseite ohne Doppeltes** (KarloDerBaer): Was im Fenster „Einstellen“ geht, steht nicht mehr auf der Optionsseite. Dazu zählen auch Profil und Design (Claude, weil beide im Fenster stehen).
+- **„Einstellen“ als Zahnrad neben der Suche** (KarloDerBaer).
+- **Ausblenden statt Ausgrauen, Seltenes unter „Feinheiten“** (Claude, von KarloDerBaer angenommen).
+- **Überschriften der Kategorien getrennt vom Häkchen „Kategorien“** (KarloDerBaer, Bags 0.17.0): Das Häkchen im Fenster fasst die Kategorien zusammen, das Häkchen im Reiter Layout blendet nur die Überschriften aus.
+
 ## 01.12.2026: Bags 0.14.0, Anmerkungen zu 0.13
 
 - **Reiter der Bereiche oben im Inhalt** (KarloDerBaer): „Alles“ links, dann je Bereich einer, waagerecht rollbar. „Allgemein“ hat ebenfalls einen Reiter, in seiner Reihenfolge (Claude). Ein Reiter zeigt den Bereich ohne große Überschrift (Claude). Beim Schließen wieder „Alles“ (Claude).
