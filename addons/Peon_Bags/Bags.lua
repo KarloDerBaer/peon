@@ -186,6 +186,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         bagCatTitles = true, bankCatTitles = true, guildCatTitles = true, -- ab 0.17: Ueberschriften der Kategorien
         bagWidths    = {}, bankWidths = {}, guildWidths = {},             -- [Abschnitt] = Spalten
         setupTab     = "cats",                                           -- zuletzt gewaehlter Reiter
+        setupFine    = false,                                            -- ab 0.19: "Feinheiten" im Reiter Layout offen
         keyWithBags  = false,     -- ab 0.10: Schluesselbund als Abschnitt im Taschenfenster statt eigenem Fenster
         holdLayout   = "mouse",   -- ab 0.10 an/aus, ab 0.12 off | mouse (solange die Maus im Fenster ist) | close
         -- ab 0.12: Aussehen, Schnellfilter, Fusszeile
@@ -206,7 +207,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
     },
     choices  = { bagLayout = LAYOUTS, bankLayout = LAYOUTS, guildLayout = LAYOUTS,
                  bagEmpty = EMPTY_MODES, bankEmpty = EMPTY_MODES, guildEmpty = EMPTY_MODES,
-                 setupTab = { cats = true, layout = true }, holdLayout = HOLD_MODES, style = STYLES,
+                 setupTab = { cats = true, zones = true, layout = true, look = true },   -- ab 0.19 alle vier Reiter
+ holdLayout = HOLD_MODES, style = STYLES,
                  slotBg = { plain = true, icon = true }, bgStyle = { brown = true, light = true, grey = true } },
     migrate  = Migrate,
     keepOnReset = KeepOnReset(),

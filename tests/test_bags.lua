@@ -824,7 +824,7 @@ do
   check(gw:IsShown() and gw.setupBtn, "Gildenbank hat Einstellen")
   check(gw.template == "PortraitFrameTemplate" and gw.portrait, "Gildenbank: Rahmen mit Bild wie die Bank")
   gw:ToggleSetup()
-  check(#gw.setup.layoutBtns == 3 and gw.setup.grpHdr ~= nil and gw.setup.emptyRow ~= nil, "Gildenbank: drei Anordnungen, eigene Bereiche, leere Bereiche")
+  check(#gw.setup.layoutBtns == 3 and gw.setup.grpHdr ~= nil and gw.setup.emptyDD ~= nil, "Gildenbank: drei Anordnungen, eigene Bereiche, leere Bereiche")
   gw.setup.layoutBtns[2].scripts.OnClick(gw.setup.layoutBtns[2])
   check(PeonBagsDB.guildLayout == "type" and headers(gw) == "Freie Plätze", "Gildenbank nach Art (leeres Fach): " .. headers(gw))
   PeonBagsDB.guildEmpty = "slot"   -- ab 0.13 Standard: leere nur beim Ziehen
@@ -1053,10 +1053,15 @@ do
   sp.fillRow.check.checked = false
   sp.fillRow.check.scripts.OnClick(sp.fillRow.check)
   check(PeonBagsDB.bagFill == false and sp.preset.current == "custom", "einzelne Einstellung: Individuell")
-  check(sp.presetText.text:find("weichen") ~= nil, "Erklaerung zu Individuell")
+  check(sp.presetText.text:find("weichen") ~= nil and sp.presetText.shown, "Erklaerung zu Individuell")
+  -- ab 0.19: Feinheiten eingeklappt, oben Spalten und Anzeige
+  check(not sp.fineBtn.open and not sp.packRow.shown and not sp.widthHdr.shown and sp.mergeRow.shown and sp.colsRow.shown, "0.19: Feinheiten zu, oben Spalten und Anzeige")
+  sp.fineBtn.scripts.OnClick(sp.fineBtn)
+  check(PeonBagsDB.setupFine == true and sp.fineBtn.open and sp.packRow.shown and sp.widthHdr.shown, "0.19: Feinheiten aufgeklappt")
+  check(not sp.fillRow.shown and not sp.narrowRow.shown and sp.balanceRow.shown, "0.19: bei Zeilen ausgleichen keine Luecken und schmaler (ausgeblendet)")
   sp.packRow.check.checked = false
   sp.packRow.check.scripts.OnClick(sp.packRow.check)
-  check(PeonBagsDB.bagPack == false and sp.narrowRow.check.enabled == false and sp.narrowRow.alpha == 0.45, "ohne nebeneinander: Luecken und schmaler ausgegraut")
+  check(PeonBagsDB.bagPack == false and not sp.narrowRow.shown and not sp.balanceRow.shown and sp.packRow.shown, "ohne nebeneinander: die anderen ausgeblendet (ab 0.19)")
   sp.preset.Choose("balanced")
   -- Spalten
   local cols = PeonBagsDB.bagCols
@@ -1073,13 +1078,16 @@ do
   check(ns.CurrentPreset("bag") == "balanced", "Breite aendert die Vorauswahl nicht")
   row.value.scripts.OnClick(row.value)
   check(PeonBagsDB.bagWidths["c:quest"] == nil and row.value.text.text == "auto", "Klick auf den Wert: wieder auto")
-  -- leere eigene Bereiche: drei Knoepfe
-  check(#sp.emptyBtns == 3 and sp.emptyBtns[3].peonOn, "0.13: leere Kategorien: Beim Ziehen gewaehlt")
-  sp.emptyBtns[1].scripts.OnClick(sp.emptyBtns[1])
-  check(PeonBagsDB.bagEmpty == "hint" and sp.emptyBtns[1].peonOn and sp.preset.current == "custom", "Mit Hinweis gewaehlt")
+  -- leere eigene Kategorien: ab 0.19 Auswahlliste
+  check(sp.emptyDD.shown and sp.emptyDD.current == "drag", "0.13: leere Kategorien: Beim Ziehen gewaehlt")
+  sp.emptyDD.Choose("hint")
+  check(PeonBagsDB.bagEmpty == "hint" and sp.emptyDD.current == "hint" and sp.preset.current == "custom", "Mit Hinweis gewaehlt")
   sp.preset.Choose("balanced")
+  sp.fineBtn.scripts.OnClick(sp.fineBtn)
+  check(PeonBagsDB.setupFine == false and not sp.emptyDD.shown, "0.19: Feinheiten wieder zu")
   -- ab 0.18: Reiter Bereiche
   sp.tabs[2].scripts.OnClick(sp.tabs[2])
+  check(mod.opts.choices.setupTab.zones and mod.opts.choices.setupTab.look, "0.19: Reiter Bereiche und Aussehen bleiben nach /reload gemerkt")
   check(PeonBagsDB.setupTab == "zones" and sp.zonesScroll:IsShown() and not sp.catsScroll:IsShown(), "0.18: Reiter Bereiche")
   check(sp.zoneHdr:GetParent() == sp.zcontent and not sp.zoneHint.shown, "0.18: Bereiche im eigenen Reiter, ohne Hinweis bei Nach Art")
   -- ab 0.18: Reiter Aussehen, gilt fuer alle Fenster

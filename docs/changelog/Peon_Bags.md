@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.19.0
+
+Kurz: Im Reiter Layout stehen oben nur noch Vorauswahl, Spalten und Anzeige. Alles Seltene liegt unter „Feinheiten“ zum Aufklappen.
+Kurz: Einstellungen, die gerade nichts bewirken, verschwinden, statt ausgegraut dazustehen.
+Kurz: Der zuletzt gewählte Reiter bleibt jetzt auch bei Bereiche und Aussehen nach /reload erhalten.
+
+- 0.19.0 (02.12.2026, Konzept `Peon_Bags_Einstellen.md`, Bauabschnitt E2):
+  - **Geändert, Reiter Layout neu geordnet:** oben Vorauswahl, Spalten (mit „Spaltenzahl automatisch“) und Anzeige (Überschriften der Kategorien, Gleiche Gegenstände zusammenfassen, Freie Plätze als ein Platz). Darunter die Zeile „Feinheiten“, anfangs zu (`setupFine`). Darin Abschnitte, leere eigene Kategorien und Breite je Abschnitt.
+  - **Geändert, Ausblenden statt Ausgrauen:** Zeilen ausgleichen, Stapeln, Lücken füllen und Große Abschnitte schmaler erscheinen nur, wenn sie wirken.
+  - **Geändert:** Leere eigene Kategorien als Auswahlliste statt drei Knöpfen. Die Erklärungen der Vorauswahl und der leeren Kategorien stehen im Tooltip, im Fenster bleibt nur ein kurzer Hinweis bei Individuell. Der Hinweis zur Breite je Abschnitt ist kürzer.
+  - **Behoben:** Die Prüfung der gespeicherten Werte kannte seit 0.18.0 nur die Reiter Kategorien und Layout. Nach /reload sprang ein gemerkter Reiter Bereiche oder Aussehen zurück auf Kategorien.
+  - Tests: `test_bags.lua`.
+
 ## 0.18.0
 
 Kurz: „Einstellen“ ist jetzt ein Zahnrad neben der Suche. Das Fenster hat vier Reiter: Kategorien, Bereiche, Layout und Aussehen.

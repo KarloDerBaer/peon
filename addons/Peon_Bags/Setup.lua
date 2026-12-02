@@ -17,6 +17,7 @@ local mod = ns.mod
 if not mod or not ns.Window then return end
 
 local Window = ns.Window
+local Refresh   -- weiter unten, der Reiter Layout braucht sie schon beim Aufklappen
 local WIDTH, INNER, ROW = 270, 222, 22
 local LAYOUTS = { { "classic", L.LAYOUT_CLASSIC }, { "type", L.LAYOUT_TYPE }, { "custom", L.LAYOUT_CUSTOM } }
 local EMPTY = { { "hint", L.EMPTY_HINT }, { "slot", L.EMPTY_SLOT }, { "drag", L.EMPTY_DRAG } }
@@ -121,6 +122,85 @@ local function NumberRow(parent, labelWidth)
     r.minus = ns.SmallButton(r, "-", 22, nil, function(self) local row = self:GetParent() if row.step then row.step(-1) end end)
     r.minus:SetPoint("RIGHT", r.value, "LEFT", -2, 0)
     return r
+end
+
+-- Einstellung fuer alle Fenster aendern (Reiter Aussehen)
+local function SetGlobal(key, value)
+    mod.db[key] = value
+    mod:Fire("CHANGED", key)
+    if mod.page and mod.page.Refresh then pcall(mod.page.Refresh, mod.page) end
+end
+
+-- Auswahlliste: neue Menue-API, sonst ein Knopf, der die Werte der Reihe nach durchgeht.
+-- items = { { wert, text }, ... }, get() / set(wert). dd:Update() zeigt den aktuellen Wert.
+local function Choice(c, items, get, set, tip)
+    local ok, dd = pcall(CreateFrame, "DropdownButton", nil, c, "WowStyle1DropdownTemplate")
+    if ok and dd and dd.SetupMenu then
+        dd:SetWidth(INNER)
+        dd:SetupMenu(function(_, root)
+            for _, it in ipairs(type(items) == "function" and items() or items) do
+                root:CreateRadio(it[2], function() return get() == it[1] end, function() mod:Call("Einstellen", set, it[1]) end)
+            end
+        end)
+        dd.Update = function(self)
+            self.current = get()
+            if self.GenerateMenu then pcall(self.GenerateMenu, self) end
+        end
+    else
+        dd = ns.SmallButton(c, "", INNER, tip, function()
+            local list = type(items) == "function" and items() or items
+            local cur, nextKey = get(), list[1][1]
+            for i, it in ipairs(list) do if it[1] == cur then nextKey = list[i % #list + 1][1] end end
+            mod:Call("Einstellen", set, nextKey)
+        end)
+        dd.Update = function(self)
+            local cur = get()
+            self.current = cur
+            for _, it in ipairs(type(items) == "function" and items() or items) do if it[1] == cur then self:SetText(it[2]) end end
+        end
+    end
+    dd.Choose = set
+    return dd
+end
+
+-- Tooltip mit wechselndem Text (ab 0.19): text() liefert die Zeile darunter. Haengt sich an, statt zu ersetzen,
+-- damit die Auswahllisten ihr eigenes Hervorheben behalten.
+local function TipFn(f, title, text)
+    local function On(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(title, 1, 1, 1)
+        local t = text()
+        if t and t ~= "" then GameTooltip:AddLine(t, nil, nil, nil, true) end
+        GameTooltip:Show()
+    end
+    local function Off() GameTooltip:Hide() end
+    if f.HookScript then f:HookScript("OnEnter", On); f:HookScript("OnLeave", Off)
+    else f:SetScript("OnEnter", On); f:SetScript("OnLeave", Off) end
+end
+
+-- Zeile zum Auf- und Zuklappen wie "Feinheiten" (ab 0.19): Zeichen, goldene Schrift, feine Linie darunter
+local function FoldRow(parent, text, tip, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(INNER, 20)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(14, 14)
+    b.icon:SetPoint("LEFT", 0, 0)
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    b.label:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+    b.label:SetText(text)
+    b.line = b:CreateTexture(nil, "ARTWORK")
+    b.line:SetColorTexture(1, 0.82, 0, 0.25)
+    b.line:SetSize(INNER, 1)
+    b.line:SetPoint("BOTTOMLEFT", 0, 0)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    b:SetScript("OnClick", function() mod:Call("Einstellen", onClick) end)
+    Tip(b, text, tip)
+    function b:SetOpen(open)
+        self.open = open and true or false
+        self.icon:SetTexture(open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+    end
+    b:SetOpen(false)
+    return b
 end
 
 ---------------------------------------------------------------------------
@@ -423,6 +503,8 @@ local function RefreshLook(w)
     c:SetHeight(math.max(1, -y))
 end
 
+-- Reiter Layout (ab 0.19, Konzept Peon_Bags_Einstellen.md E2): oben das Haeufige (Vorauswahl, Spalten, Anzeige),
+-- darunter eingeklappt die "Feinheiten". Was gerade nicht wirkt, wird ausgeblendet statt ausgegraut.
 local function RefreshLayout(w)
     local p = w.setup
     local c = p.lcontent
@@ -430,53 +512,12 @@ local function RefreshLayout(w)
     if p.preset.Update then p.preset:Update(preset) end
     local y = Place(c, p.presetLbl, 0, 16)
     y = Place(c, p.preset, y, 30)
-    p.presetText:SetText(L["PRESET_DESC_" .. preset:upper()] or "")
-    y = Place(c, p.presetText, y, (p.presetText:GetStringHeight() or 12) + 12)
-
-    -- Abschnitte
-    local pack = w:Setting("Pack") ~= false
-    y = Place(c, p.arrHdr, y, 20)
-    -- Ueberschriften der Kategorien (ab 0.17): nur, wenn das Fenster die Kategorien getrennt zeigt
-    if p.titlesRow then
-        local can = w:Layout() ~= "classic" and w:Setting("ShowCats") ~= false
-        p.titlesRow:SetShown(can)
-        if can then
-            p.titlesRow.check:SetChecked(w:Setting("CatTitles") ~= false)
-            y = Place(c, p.titlesRow, y, ROW)
-        end
-    end
-    p.packRow.check:SetChecked(pack)
-    y = Place(c, p.packRow, y, ROW)
-    local balance = w:Setting("Balance") and true or false
-    p.balanceRow.check:SetChecked(balance)
-    p.stackRow.check:SetChecked(w:Setting("Stack") and true or false)
-    p.fillRow.check:SetChecked(w:Setting("Fill") and true or false)
-    p.narrowRow.check:SetChecked(w:Setting("Narrow") and true or false)
-    -- ab 0.11: Zeilen ausgleichen ersetzt Luecken fuellen und schmaler, Stapeln geht nur damit
-    for _, e in ipairs({ { p.balanceRow, pack }, { p.stackRow, pack and balance },
-                         { p.fillRow, pack and not balance }, { p.narrowRow, pack and not balance } }) do
-        local r, on = e[1], e[2]
-        SetEnabled(r.check, on)
-        r:SetAlpha(on and 1 or 0.45)
-        y = Place(c, r, y, ROW)
-    end
-    y = y - 8
-
-    -- Plaetze
-    y = Place(c, p.slotHdr, y, 20)
-    p.freeRow.check:SetChecked(w:Setting("FreeStack") and true or false)
-    y = Place(c, p.freeRow, y, ROW)
-    p.mergeRow.check:SetChecked(w:Setting("Merge") and true or false)   -- ab 0.12
-    y = Place(c, p.mergeRow, y, ROW)
-    if w.useGroups then
-        y = Place(c, p.emptyLbl, y - 4, 16)
-        local mode = w:Setting("Empty") or "slot"
-        for _, b in ipairs(p.emptyBtns) do ns.SetButtonOn(b, b.value == mode) end
-        y = Place(c, p.emptyRow, y, 26)
-        p.emptyDesc:SetText(L["EMPTY_DESC_" .. mode:upper()] or "")
-        y = Place(c, p.emptyDesc, y, (p.emptyDesc:GetStringHeight() or 12) + 6)
-    end
-    y = y - 8
+    -- Erklaerung der Vorauswahl im Tooltip, im Fenster nur der Hinweis zu Individuell
+    local custom = preset == "custom"
+    p.presetText:SetText(custom and L.PRESET_CUSTOM_SHORT or "")
+    p.presetText:SetShown(custom)
+    if custom then y = Place(c, p.presetText, y, (p.presetText:GetStringHeight() or 12) + 6) end
+    y = y - 6
 
     -- Spalten
     y = Place(c, p.colsHdr, y, 20)
@@ -491,9 +532,58 @@ local function RefreshLayout(w)
     y = Place(c, p.autoRow, y, ROW)
     y = y - 8
 
+    -- Anzeige: Ueberschriften (ab 0.17, nur wenn das Fenster die Kategorien getrennt zeigt), zusammenfassen, freie Plaetze
+    y = Place(c, p.showHdr, y, 20)
+    if p.titlesRow then
+        local can = w:Layout() ~= "classic" and w:Setting("ShowCats") ~= false
+        p.titlesRow:SetShown(can)
+        p.titlesRow.check:SetChecked(w:Setting("CatTitles") ~= false)
+        if can then y = Place(c, p.titlesRow, y, ROW) end
+    end
+    p.mergeRow.check:SetChecked(w:Setting("Merge") and true or false)   -- ab 0.12
+    y = Place(c, p.mergeRow, y, ROW)
+    p.freeRow.check:SetChecked(w:Setting("FreeStack") and true or false)
+    y = Place(c, p.freeRow, y, ROW)
+    y = y - 10
+
+    -- Feinheiten (eingeklappt)
+    local fine = mod.db.setupFine and true or false
+    p.fineBtn:SetOpen(fine)
+    y = Place(c, p.fineBtn, y, 24)
+    local pack = w:Setting("Pack") ~= false
+    local balance = w:Setting("Balance") and true or false
+    p.packRow.check:SetChecked(pack)
+    p.balanceRow.check:SetChecked(balance)
+    p.stackRow.check:SetChecked(w:Setting("Stack") and true or false)
+    p.fillRow.check:SetChecked(w:Setting("Fill") and true or false)
+    p.narrowRow.check:SetChecked(w:Setting("Narrow") and true or false)
+    -- ab 0.11: Zeilen ausgleichen ersetzt Luecken fuellen und schmaler, Stapeln geht nur damit
+    local rows = { { p.packRow, true }, { p.balanceRow, pack }, { p.stackRow, pack and balance },
+                   { p.fillRow, pack and not balance }, { p.narrowRow, pack and not balance } }
+    p.arrHdr:SetShown(fine)
+    p.arrHdr.line:SetShown(fine)
+    if fine then y = Place(c, p.arrHdr, y - 4, 20) end
+    for _, e in ipairs(rows) do
+        local r, on = e[1], fine and e[2]
+        r:SetShown(on)
+        if on then y = Place(c, r, y, ROW) end
+    end
+    if p.emptyDD then
+        p.emptyLbl:SetShown(fine)
+        p.emptyDD:SetShown(fine)
+        if fine then
+            y = Place(c, p.emptyLbl, y - 4, 16)
+            p.emptyDD:Update()
+            y = Place(c, p.emptyDD, y, 32)
+        end
+    end
+
     -- Breite je Abschnitt (nur Abschnitte mit Ueberschrift, die das Fenster gerade zeigt)
-    y = Place(c, p.widthHdr, y, 20)
-    local list = w.lastSections or {}
+    p.widthHdr:SetShown(fine)
+    p.widthHdr.line:SetShown(fine)
+    p.widthHint:SetShown(fine)
+    local list = fine and w.lastSections or {}
+    if fine then y = Place(c, p.widthHdr, y - 4, 20) end
     local widths = w:Table("Widths")
     for i, s in ipairs(list) do
         local r = WidthRow(w, i)
@@ -507,9 +597,11 @@ local function RefreshLayout(w)
         y = Place(c, r, y, ROW)
     end
     for i = #list + 1, #p.widthRows do p.widthRows[i]:Hide() end
-    p.widthEmpty:SetShown(#list == 0)
-    if #list == 0 then y = Place(c, p.widthEmpty, y, 18) end
-    y = Place(c, p.widthHint, y - 4, (p.widthHint:GetStringHeight() or 12) + 12)
+    p.widthEmpty:SetShown(fine and #list == 0)
+    if fine then
+        if #list == 0 then y = Place(c, p.widthEmpty, y, 18) end
+        y = Place(c, p.widthHint, y - 4, (p.widthHint:GetStringHeight() or 12) + 12)
+    end
     c:SetHeight(math.max(1, -y))
 end
 
@@ -530,7 +622,7 @@ local function ShowTab(w, key)
     end
 end
 
-local function Refresh(w)
+function Refresh(w)
     local p = w.setup
     if not p or not mod.db then return end
     RefreshCats(w)
@@ -643,40 +735,10 @@ local function BuildLayoutTab(w, p)
     p.presetLbl = Text(c, "GameFontNormal")
     p.presetLbl:SetText(L.PRESET)
     p.preset = BuildPreset(w, c)
+    TipFn(p.preset, L.PRESET, function() return L["PRESET_DESC_" .. ns.CurrentPreset(w.key):upper()] or "" end)
     p.presetText = Text(c)
     p.presetText:SetWidth(INNER)
     p.presetText:SetTextColor(0.8, 0.8, 0.8)
-
-    p.arrHdr = Heading(c, L.HDR_ARRANGE)
-    if w.useGroups then   -- ab 0.17
-        p.titlesRow = CheckRow(c, L.CAT_TITLES, L.CAT_TITLES_TIP, function(on) w:Set("CatTitles", on) end)
-    end
-    p.packRow = CheckRow(c, L.PACK, L.PACK_TIP, function(on) w:Set("Pack", on) end)
-    p.balanceRow = CheckRow(c, L.BALANCE, L.BALANCE_TIP, function(on) w:Set("Balance", on) end)
-    p.stackRow = CheckRow(c, L.STACK, L.STACK_TIP, function(on) w:Set("Stack", on) end)
-    p.fillRow = CheckRow(c, L.FILL, L.FILL_TIP, function(on) w:Set("Fill", on) end)
-    p.narrowRow = CheckRow(c, L.NARROW, L.NARROW_TIP, function(on) w:Set("Narrow", on) end)
-
-    p.slotHdr = Heading(c, L.HDR_SLOTS_LAYOUT)
-    p.freeRow = CheckRow(c, L.FREESTACK, L.FREESTACK_TIP, function(on) w:Set("FreeStack", on) end)
-    p.mergeRow = CheckRow(c, L.MERGE, L.MERGE_TIP, function(on) w:Set("Merge", on) end)
-    if w.useGroups then
-        p.emptyLbl = Text(c, "GameFontNormalSmall")
-        p.emptyLbl:SetText(L.EMPTY)
-        p.emptyRow = CreateFrame("Frame", nil, c)
-        p.emptyRow:SetSize(INNER, 24)
-        p.emptyBtns = {}
-        local bw = math.floor((INNER - 8) / 3)
-        for i, e in ipairs(EMPTY) do
-            local b = ns.SmallButton(p.emptyRow, e[2], bw, L["EMPTY_DESC_" .. e[1]:upper()], function() w:Set("Empty", e[1]) end)
-            b:SetPoint("TOPLEFT", (i - 1) * (bw + 4), 0)
-            b.value = e[1]
-            p.emptyBtns[i] = b
-        end
-        p.emptyDesc = Text(c)
-        p.emptyDesc:SetWidth(INNER)
-        p.emptyDesc:SetTextColor(0.8, 0.8, 0.8)
-    end
 
     p.colsHdr = Heading(c, L.COLS)
     p.colsRow = NumberRow(c, INNER - 90)
@@ -685,6 +747,32 @@ local function BuildLayoutTab(w, p)
         w:Set("Cols", math.max(MIN_COLS, math.min(MAX_COLS, w:Cols() + delta)))
     end
     p.autoRow = CheckRow(c, L.AUTOCOLS, L.AUTOCOLS_TIP, function(on) w:Set("AutoCols", on) end)
+
+    p.showHdr = Heading(c, L.HDR_SHOW)
+    if w.useGroups then   -- ab 0.17
+        p.titlesRow = CheckRow(c, L.CAT_TITLES, L.CAT_TITLES_TIP, function(on) w:Set("CatTitles", on) end)
+    end
+    p.mergeRow = CheckRow(c, L.MERGE, L.MERGE_TIP, function(on) w:Set("Merge", on) end)
+    p.freeRow = CheckRow(c, L.FREESTACK, L.FREESTACK_TIP, function(on) w:Set("FreeStack", on) end)
+
+    -- Feinheiten (ab 0.19)
+    p.fineBtn = FoldRow(c, L.FINE, L.FINE_TIP, function()
+        mod.db.setupFine = not mod.db.setupFine
+        Refresh(w)
+    end)
+    p.arrHdr = Heading(c, L.HDR_ARRANGE)
+    p.packRow = CheckRow(c, L.PACK, L.PACK_TIP, function(on) w:Set("Pack", on) end)
+    p.balanceRow = CheckRow(c, L.BALANCE, L.BALANCE_TIP, function(on) w:Set("Balance", on) end)
+    p.stackRow = CheckRow(c, L.STACK, L.STACK_TIP, function(on) w:Set("Stack", on) end)
+    p.fillRow = CheckRow(c, L.FILL, L.FILL_TIP, function(on) w:Set("Fill", on) end)
+    p.narrowRow = CheckRow(c, L.NARROW, L.NARROW_TIP, function(on) w:Set("Narrow", on) end)
+    if w.useGroups then
+        -- ab 0.19 Auswahlliste statt drei Knoepfen, die Erklaerung steht im Tooltip
+        p.emptyLbl = Text(c, "GameFontNormalSmall")
+        p.emptyLbl:SetText(L.EMPTY)
+        p.emptyDD = Choice(c, EMPTY, function() return w:Setting("Empty") or "slot" end, function(v) w:Set("Empty", v) end)
+        TipFn(p.emptyDD, L.EMPTY, function() return L["EMPTY_DESC_" .. (w:Setting("Empty") or "slot"):upper()] or "" end)
+    end
 
     p.widthHdr = Heading(c, L.HDR_WIDTHS)
     p.widthRows = {}
@@ -749,44 +837,6 @@ local function BuildZonesTab(w, p)
     p.zoneHint:SetWidth(INNER)
     p.zoneHint:SetTextColor(0.8, 0.8, 0.8)
     p.zoneHint:SetText(L.ZONES_CLASSIC)
-end
-
--- Einstellung fuer alle Fenster aendern (Reiter Aussehen)
-local function SetGlobal(key, value)
-    mod.db[key] = value
-    mod:Fire("CHANGED", key)
-    if mod.page and mod.page.Refresh then pcall(mod.page.Refresh, mod.page) end
-end
-
--- Auswahlliste: neue Menue-API, sonst ein Knopf, der die Werte der Reihe nach durchgeht.
--- items = { { wert, text }, ... }, get() / set(wert). dd:Update() zeigt den aktuellen Wert.
-local function Choice(c, items, get, set, tip)
-    local ok, dd = pcall(CreateFrame, "DropdownButton", nil, c, "WowStyle1DropdownTemplate")
-    if ok and dd and dd.SetupMenu then
-        dd:SetWidth(INNER)
-        dd:SetupMenu(function(_, root)
-            for _, it in ipairs(items) do
-                root:CreateRadio(it[2], function() return get() == it[1] end, function() mod:Call("Einstellen", set, it[1]) end)
-            end
-        end)
-        dd.Update = function(self)
-            self.current = get()
-            if self.GenerateMenu then pcall(self.GenerateMenu, self) end
-        end
-    else
-        dd = ns.SmallButton(c, "", INNER, tip, function()
-            local cur, nextKey = get(), items[1][1]
-            for i, it in ipairs(items) do if it[1] == cur then nextKey = items[i % #items + 1][1] end end
-            mod:Call("Einstellen", set, nextKey)
-        end)
-        dd.Update = function(self)
-            local cur = get()
-            self.current = cur
-            for _, it in ipairs(items) do if it[1] == cur then self:SetText(it[2]) end end
-        end
-    end
-    dd.Choose = set
-    return dd
 end
 
 -- Reiter Aussehen (ab 0.18): Design, Hintergrund, Transparenz, leere Plaetze, Schnellfilter
