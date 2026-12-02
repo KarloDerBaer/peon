@@ -1477,7 +1477,7 @@ end)()
     ns.Sales.Stats = function() return sales end
     D.Band = function() return band end
     GetMoney = function() return 1000000 end
-    mod.db.dealMinMarket, mod.db.buyoutHours, mod.db.radarReserve = 50, 2, 0
+    mod.db.dealMinMarket, mod.db.buyoutMinutes, mod.db.radarReserve = 50, 120, 0
     mod.acc.commodity[7901] = true
     local rows = D.ParseLevels("1000:50;1100:30;1500:100")
     local e = { m = 1000, md = 1500, q = 180, n = 3, t = clock, lv = "1000:50;1100:30;1500:100", nm = "Robuster Stein", ql = 1 }
@@ -1493,9 +1493,14 @@ end)()
     sales.perHour = 30
     d, why = BO.Find(e, rows, 7901, 1000000)
     check(d == nil and why == "slow", "H1: zu langsam: 80 Stueck bei 30 je Std. dauern ueber 2 Std.")
-    mod.db.buyoutHours = 3
+    mod.db.buyoutMinutes = 180
     check(BO.Find(e, rows, 7901, 1000000) ~= nil, "H1: hoechste Verkaufsdauer einstellbar (3 Std.)")
-    mod.db.buyoutHours, sales.perHour = 2, 50
+    mod.db.buyoutMinutes, sales.perHour = 120, 50
+    -- ab 0.178 (Obsidian KarloDerBaer 02.12.2026): Verkaufszeit in Minuten, Vorgabe 10 Min.
+    mod.db.buyoutMinutes = nil
+    check(math.abs(BO.MaxHours() - 10 / 60) < 0.0001, "0.178: ohne Einstellung gilt 10 Min. Verkaufszeit")
+    check(select(2, BO.Find(e, rows, 7901, 1000000)) == "slow", "0.178: 80 Stueck bei 50 je Std. verkaufen sich nicht in 10 Min.")
+    mod.db.buyoutMinutes = 120
     -- ab 0.71: nur echte Massenware (Heckenschuetzen-Zielfernrohr mit 16 Stueck war ein Aufkauf)
     mod.db.buyoutMinQty, mod.db.buyoutMinLevels, mod.db.buyoutMinSales = 200, 5, 50
     local few = D.ParseLevels("320:1;399:8;600:2;898:5")
@@ -4034,7 +4039,7 @@ end)()
   ns.Sales.Stats = function() return { perHour = 70, level = 3 } end
   D.Band = function() return band end
   BO.CTX_TIME, BO.ctx = 0, {}
-  mod.db.buyoutMinQty, mod.db.buyoutMinLevels, mod.db.buyoutMinSales, mod.db.buyoutHours, mod.db.dealMinMarket = 200, 5, 50, 24, 0
+  mod.db.buyoutMinQty, mod.db.buyoutMinLevels, mod.db.buyoutMinSales, mod.db.buyoutMinutes, mod.db.dealMinMarket = 200, 5, 50, 1440, 0
   mod.acc.commodity[7991] = true
   -- Beispiel aus dem Spiel (Langzahniger Matschschnapper): ueblich 7c bis 10c, darueber einzelne ueberteuerte Stufen
   local rows = D.ParseLevels("8:442;10:113;40:20;67:20;100:40;105:52;108:10;150:100")
@@ -4051,7 +4056,7 @@ end)()
   mod.db.buyoutTargetPct = 100
   local d4 = BO.Find({ q = 797 }, D.ParseLevels("8:442;10:113;19:300;40:20;67:20"), 7991, 1000000)
   check(d4 and d4.ref == 19 and d4.limit == 10 and d4.qty == 555, "0.79: Grenze fuer das Ziel einstellbar (100 %: Ziel 19c)")
-  mod.db.buyoutTargetPct, mod.db.buyoutHours, mod.db.buyoutMinQty, mod.db.buyoutMinLevels, mod.db.buyoutMinSales = 20, 2, 0, 2, 0
+  mod.db.buyoutTargetPct, mod.db.buyoutMinutes, mod.db.buyoutMinQty, mod.db.buyoutMinLevels, mod.db.buyoutMinSales = 20, 120, 0, 2, 0
   ns.Sales.Stats, D.Band, BO.CTX_TIME, BO.ctx = keepStats, keepBand, keepCtx, {}
 end)()
 
@@ -8120,6 +8125,57 @@ end)()
   check(t:find("bis", 1, true) and t:find("(jetzt)", 1, true), "0.177.0: guenstige Zeit im Gegenstand: " .. t)
   check(ns.Item.CheapTimeText(1111) == nil, "0.177.0: ohne Muster keine Zeile")
   ns.Spec.Get = keepGet
+end)()
+
+-- 0.178.0 (Obsidian KarloDerBaer 02.12.2026): Gold in der Statuszeile laeuft mit, Klick im Aufkauf setzt Kaufen bis
+;(function()
+  local W, Q, F = ns.Window, ns.Quick, ns.Focus
+  local got
+  local bar = { money = { SetAmount = function(_, v) got = v end }, IsVisible = function() return true end }
+  local keepStatus, keepMoney = W.status, GetMoney
+  W.status = bar
+  GetMoney = function() return 123456 end
+  W.UpdateMoney()
+  check(got == 123456, "0.178.0: Gold in der Statuszeile wird ohne Neuaufbau nachgezogen")
+  got = nil
+  bar.IsVisible = function() return false end
+  W.UpdateMoney()
+  check(got == nil, "0.178.0: verborgene Statuszeile bleibt unberuehrt")
+  W.status, GetMoney = keepStatus, keepMoney
+  local L = ns.L
+  check(L.QUICK_BUYOUT_TIP:find("Linksklick", 1, true) or L.QUICK_BUYOUT_TIP:find("Left-click", 1, true), "0.178.0: Hinweis nennt den Klick im Aufkauf")
+  check(type(Q.IsAufkauf) == "function" and type(F.SetLimit) == "function", "0.178.0: Aufkauf und Limit vorhanden")
+end)()
+
+-- 0.178.0: Markttausch mit Preis der Gegenseite und Ampel fuer das Alter der Preise (Bridge 0.16, Manager 0.61)
+;(function()
+  local T = ns.Trade
+  local now = time()
+  check(T.AgeLevel(now - 30) == "green" and T.AgeLevel(now - 300) == "yellow" and T.AgeLevel(now - 3600) == "orange", "0.178.0: Ampel gruen, gelb, orange")
+  check(T.AgeLevel(now - 7200) == "red" and T.AgeLevel(now - 90000) == "none" and T.AgeLevel(nil) == "none", "0.178.0: Ampel rot, grau veraltet, grau ohne Preis")
+  check(T.AgeDot("green"):find("96:224:96", 1, true) ~= nil, "0.178.0: Punkt in Gruen")
+  local oldGet = Peon.GetModule
+  local HK = ns.HomeMarketKey()
+  local fake = { Compare = function(_, market)
+      if market ~= HK then return nil end
+      return now - 60, { [88001] = "n:80:200:90:120:2:15:86:900:g", [88002] = "h:100:300:185:30:1:9999:50:40:y" }, {},
+        { cutN = 1500, cutSure = false, minPct = 20, minNet = 10, enemy = { [88001] = { cap = 2400, now = 2350, t = now - 1200 } },
+          stand = { h = now - 120, n = now - 5000 } } end }
+  Peon.GetModule = function(self, k) if k == "bridge" then return fake end return oldGet(self, k) end
+  local by = {}
+  for _, x in ipairs(T.Entries()) do by[x.key] = x end
+  local a1, a2 = by[88001], by[88002]
+  check(a1 and a1.enemyPx == 2350 and a1.enemyT == now - 1200, "0.178.0: Gegenseite mit juengstem Angebot und Zeit")
+  check(a1.buyT == now - 120 and a1.sellT == now - 5000, "0.178.0: nach Neutral: Kauf im eigenen Haus, Verkauf im neutralen")
+  check(a2 and a2.enemyPx == nil and a2.buyT == now - 5000 and a2.sellT == now - 120, "0.178.0: nach Fraktion umgekehrt, ohne Gegenpreis")
+  check(T.AgeLevel(a1.buyT) == "yellow" and T.AgeLevel(a1.sellT) == "red" and T.AgeLevel(a1.enemyT) == "orange", "0.178.0: Ampel je Haus")
+  check(T.EnemyPrice({ enemy = { cap = 2400 } }) == 2400, "0.178.0: ohne Angebot gilt der Deckel")
+  local old = { Compare = function(_, market) if market ~= HK then return nil end
+      return now - 60, { [88001] = "n:80:200:90:120:2:15:86:900:g" }, {}, { cutN = 1500, minPct = 20, minNet = 10 } end }
+  Peon.GetModule = function(self, k) if k == "bridge" then return old end return oldGet(self, k) end
+  local e1 = T.Entries()[1]
+  check(e1 and e1.enemy == nil and e1.enemyPx == nil, "0.178.0: aeltere Bridge ohne Gegenseite geht weiter")
+  Peon.GetModule = oldGet
 end)()
 
 print("ALLE TESTS OK")

@@ -8,7 +8,9 @@
 -- naechsten Stufe, Gewinn = Menge x Zielpreis nach Anteil des Hauses minus Einsatz. Eine Stelle zaehlt, wenn
 --   1. aufkaufbar: Einsatz hoechstens Gold minus Goldreserve (radarReserve)
 --   2. Gewinn mindestens dealMinMarket (Silber, Vorgabe 50s)
---   3. schnell wieder verkauft: Menge / Absatz je Stunde hoechstens buyoutHours (Vorgabe 2 Std.)
+--   3. schnell wieder verkauft: Menge / Absatz je Stunde hoechstens buyoutHours (Vorgabe 2 Std.), ab 0.178 buyoutMinutes
+--      (Vorgabe 10 Min., Obsidian KarloDerBaer 02.12.2026). Die eigene Ware steht zum Zielpreis als neueste vorn
+--      (das Spiel verkauft bei gleichem Preis die zuletzt eingestellte zuerst), also zaehlt nur die eigene Menge.
 --   4. kein anhaltender Trend nach unten (D.Band: aktueller und vorheriger Median unter dem ueblichen Bereich)
 -- Je Gegenstand zaehlt die Stelle mit dem hoechsten Gewinn. Einen Mindestsprung in Prozent gibt es nicht, der
 -- uebliche Bereich filtert nicht. Nur Massenware (Einzelgegenstaende haben keine Preisstufen in diesem Sinn).
@@ -39,7 +41,11 @@ B.RISK_OLD        = 1800
 B.RISK_VERY_OLD   = 7200
 B.RISK_MID, B.RISK_HIGH = 1, 3
 
-function B.MaxHours() return tonumber(mod.db.buyoutHours) or 2 end
+function B.MaxHours()
+    local m = tonumber(mod.db.buyoutMinutes)
+    if m and m > 0 then return m / 60 end
+    return 10 / 60
+end
 function B.MinGain() return (tonumber(mod.db.dealMinMarket) or 50) * 100 end
 
 -- ab 0.71 (KarloDerBaer, 12.11.2026): Aufkauf nur fuer echte Massenware, weil nur dort der Preis gut abzuschaetzen

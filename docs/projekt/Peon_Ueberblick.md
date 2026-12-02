@@ -46,6 +46,7 @@ Versionen stehen in den TOC-Dateien und in `Peon_Stand.md` (hier nicht, damit ni
 | Peon_Panel (Leiste und Panel) | `PeonPanelDB` | /peon panel |
 | Peon_Mover (Fenster verschieben) | `PeonMoverDB` | /peon mover |
 | Peon_Feedback (Rückmeldungen im Spiel) | `PeonFeedbackDB` | /feedback |
+| Peon_Tribute (Abgaben an NPC, nur Entwicklung) | `PeonTributeDB` | /tribute |
 
 **Peon_Bridge und Peon Manager (ab 31.10.2026):** Die Bridge ist die Verbindung zwischen Spiel und Manager. Inhalte melden sich in der Bridge als Kanal an (`ns.RegisterChannel`, intern im Addon, nicht Teil der Kern-API), der erste ist `broker`. Der Manager schaltet Kanäle über `Data.lua` frei (`PeonBridgeData.fmt = 2`, `channels = { broker = true }`). Ohne Freischaltung zeichnet die Bridge nichts auf und liefert Broker keine Werte, Broker rechnet dann selbst. Format und Plan: `docs\konzepte\manager\Peon_GitHub_Design.md`.
 

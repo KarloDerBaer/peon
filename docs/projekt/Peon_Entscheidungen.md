@@ -3,6 +3,23 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 02.12.2026: Gegenseite und Alter der Preise im Markttausch (Broker 0.178.0, Bridge 0.16.0, Manager 0.61.0)
+
+- **Preise der Gegenseite kommen nur vom Manager** (KarloDerBaer): Broker sieht das Haus der anderen Fraktion nie selbst. Der Manager rechnet sie schon seit 0.60.0 als Deckel ein und gibt sie jetzt mit.
+- **Eigene Tabellen statt längerer Zeile** (Claude): `cmp.enemy` und `cmp.stand` stehen neben `cmp.list`. Broker liest `cmp.list` streng, eine längere Zeile hätte bei älteren Broker-Versionen alle Markttausch-Chancen verschwinden lassen.
+- **Ampel je Haus** (KarloDerBaer): grün unter 1 Min., gelb unter 10 Min., orange bis 60 Min., rot darüber, grau ohne Preis. „Stand veraltet“ heißt älter als ein Tag (Claude). Je Haus zählt der neuere Wert aus Brokers eigenen Preisen und dem Stand des Managers.
+
+## 02.12.2026: Neues Modul Peon_Tribute (Konzept `Peon_Tribute_Konzept.md`)
+
+- **Name Peon_Tribute** (KarloDerBaer): Viele Abgaben wiederholbarer Quests an einem NPC für Ruf oder Währung, zum Beispiel Marcy Baker (Azeroth Commerce Authority).
+- **Knopf und Taste als Standard, vollautomatisch nur als Schalter** (Claude, von KarloDerBaer angenommen): bleibt nah an dem, was Blizzard erlaubt, und funktioniert auch, falls Forever die Abgabe nur nach einem Tastendruck zulässt.
+- **Nur gemerkte Quests** (Claude, von KarloDerBaer angenommen): Eine Quest wird einmal von Hand abgegeben und mit „Merken“ freigegeben. Peon bringt keine feste Liste mit.
+- **Kein Code aus anderen Addons** (Claude): Turn In, ForeverAutoQuest und FastQuestTurnIn dienten nur als Vorbild für die Idee.
+- **Serie über erneutes Ansprechen** (Claude, nach dem Test bei Marcy Baker): Das Spiel schließt das Fenster nach jeder Abgabe, und ein Addon darf einen NPC nicht selbst ansprechen. Deshalb wartet die Serie bis zu 60 Sekunden auf das nächste Ansprechen und gibt dann von selbst ab. Die Tribute-Taste wird solange auf Blizzards „Mit Ziel interagieren“ umgelegt, so reicht eine Taste je Abgabe.
+- **Schublade statt freiem Feld** (KarloDerBaer): am Rand des NPC-Fensters, eingefahren nur das Logo. Ab 0.3.0 startet sie eingefahren (KarloDerBaer).
+- **Erst nur Entwicklung** (Claude): `local` in `scripts
+elease.json`, bis KarloDerBaer das Modul am NPC getestet hat.
+
 ## 02.12.2026: Bags, Fenster „Einstellen“ (Konzept `Peon_Bags_Einstellen.md`)
 
 - **Vier Reiter:** Kategorien, Bereiche, Layout, Aussehen (KarloDerBaer).

@@ -61,7 +61,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         quickAvg = true,        -- ab 0.143: Durchschnitt zaehlt fuer alle Gegenstaende (vorher je Gegenstand)
         chartSuggest = true,    -- ab 0.140: Linie Vorschlag im Diagramm
         foldStats = true,       -- ab 0.140: Statistik im Einkaufen aufgeklappt
-        buyoutHours  = 2,       -- Aufkauf (ab 0.65): Menge muss sich in so vielen Stunden wieder verkaufen
+        buyoutHours  = 2,       -- Aufkauf (0.65 bis 0.177): Menge muss sich in so vielen Stunden wieder verkaufen, ruht
+        buyoutMinutes = 10,     -- ab 0.178 (Obsidian KarloDerBaer 02.12.2026): dasselbe in Minuten, Vorgabe 10
         focusEvery   = 5,       -- Fokus (0.66 bis 0.69): Abstand der Abfragen in Sekunden, ab 0.70 focusRate
         focusRate    = 90,      -- Fokus (ab 0.70): Abfragen je Minute, bis 90 (Grenze des Spiels; bis 0.82 12)
         focusWindow  = 10,      -- Fokus (ab 0.70): Messwerte aus den letzten so vielen Minuten
@@ -166,7 +167,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
                  dumpPct = { 10, 90, 5 }, dealMinVendor = { 0, 10000000, 1 },
                  dealMinMarket = { 0, 100000, 1 }, dealScans = { 1, 50, 1 }, dealDays = { 1, 14, 1 }, radarMaxAge = { 0, 240, 5 },
                  dealMargin = { 0, 100, 5 }, dealDepth = { 5, 100, 5 }, dealHold = { 6, 168, 6 }, radarFlash = { 0, 30, 1 }, radarReserve = { 0, 1000000, 1 }, quickMinMax = { 10, 1000, 10 }, quickChartPad = { 0, 50, 1 },
-                 buyoutHours = { 1, 24, 1 }, focusEvery = { 3, 30, 1 },
+                 buyoutHours = { 1, 24, 1 }, buyoutMinutes = { 5, 240, 5 }, focusEvery = { 3, 30, 1 },
                  focusRate = { 2, 90, 1 }, focusWindow = { 2, 30, 1 }, focusFirst = { 10, 120, 5 }, focusSure = { 30, 600, 10 },
                  focusMore = { 0, 100, 5 }, focusGrow = { 1, 50, 1 }, focusPriceTol = { 0, 10, 1 },
                  quickBaitPct = { 5, 90, 5 }, quickMoveIn = { 1, 20, 1 }, quickMoveAll = { 1, 30, 1 },

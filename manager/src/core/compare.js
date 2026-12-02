@@ -311,7 +311,10 @@ function computePair(db, homeId, neutralId, opts = {}) {
   // ab 0.60.0: Verkauf im neutralen Haus nur mit Preisen des gegnerischen Hauses (opts.enemyId). Ohne sie keine Chance
   // dieser Richtung, der Kauf im neutralen Haus mit Verkauf daheim bleibt.
   // Ohne opts.enemyId (undefined, Aufrufe in Tests und Werkzeugen) rechnet computePair wie bis 0.59.x.
-  const E = opts.enemyId != null ? { prices: opts.snaps ? opts.snaps.dayMins(opts.enemyId, now, span) : dayPrices(db, opts.enemyId, fromDay + 1) } : null;
+  // ab 0.61.0 (Obsidian KarloDerBaer 02.12.2026): dazu der letzte Stand des gegnerischen Hauses (Preis und Zeit je
+  // Gegenstand), damit Broker den Gegnerpreis und sein Alter zeigen kann
+  const E = opts.enemyId != null ? { prices: opts.snaps ? opts.snaps.dayMins(opts.enemyId, now, span) : dayPrices(db, opts.enemyId, fromDay + 1),
+    last: freshOnly(opts.snaps ? opts.snaps.lastSeen(opts.enemyId, now) : lastStand(db, opts.enemyId)) } : null;
   const enemyOk = opts.enemyId === undefined || !!(E && E.prices && E.prices.size);
   const vendor = opts.vendor || new Map();   // ab 0.52.0: Haendlerpreis je Gegenstand (Einstellgebuehr)
   const items = [], chances = [];
@@ -333,7 +336,10 @@ function computePair(db, homeId, neutralId, opts = {}) {
     // Liste Alle (knapp): Preise und Absatz beider Seiten, bessere Richtung
     items.push({ key, hm: n ? n.buy : h.dstMin, nm: h ? h.buy : n.dstMin, sh: h ? r1(h.perDay) : null, sn: n ? r1(n.perDay) : null,
       dir: best, pct: Math.round(b.pct * 100), net: b.net, light: b.light, gap: b.gap || undefined });
-    for (const [dir, x] of [['n', n], ['h', h]]) if (x && x.ok) chances.push({ key, dir, ...x, say: say(dir, x) });
+    const el = E && E.last.items.get(key);   // ab 0.61.0: juengstes Angebot im gegnerischen Haus (beide Richtungen)
+    for (const [dir, x] of [['n', n], ['h', h]]) if (x && x.ok) {
+      chances.push({ key, dir, ...x, enemyNow: el ? el.min : null, enemyT: el ? el.t : null, say: say(dir, x) });
+    }
   }
   chances.sort((a, b) => b.score - a.score);
   const sum = { both, items: items.length, n: 0, h: 0, green: 0, gainGreen: 0 };
@@ -344,7 +350,7 @@ function computePair(db, homeId, neutralId, opts = {}) {
   // ab 0.51.0: die besten rules.top (beide Richtungen zusammen, je Gegenstand die bessere) sind die Auswahl fuer Broker
   sum.picked = pickTop(chances, ru.top);
   return { t: now, rules: ru, cutN, cutSure, cutH: CUT_HOME, enemy: opts.enemyId === undefined ? null : enemyOk, days: { home: H.sales.days, neutral: N.sales.days },
-    stand: { home: H.last.t, neutral: N.last.t }, sum, chances, items };
+    stand: { home: H.last.t, neutral: N.last.t, enemy: E ? E.last.t : null }, sum, chances, items };
 }
 
 // Auswahl: die ersten top Chancen (Liste nach Bewertung sortiert), je Gegenstand nur eine Richtung. Setzt c.pick, Rueckgabe Anzahl
@@ -360,9 +366,12 @@ function pickTop(chances, top) {
 // Kandidaten fuer Broker (Data.lua, Konzept Abschnitt 5 und 10.2): ab 0.51.0 die Auswahl (pick, die besten rules.top) und
 // alle angehefteten, je Gegenstand eine Richtung. Dazu die Grenzen, nach denen Broker eine Chance mit neuen Preisen entfernt.
 // list[Schluessel] = "Richtung:KaufenBis:Verkaufspreis:Netto:Absatz x10:Menge:Vorrat x10:Bestaendigkeit %:Bewertung:Ampel"
+// ab 0.61.0 (Obsidian KarloDerBaer 02.12.2026) eigene Tabellen, damit aeltere Broker die Liste weiter lesen:
+// enemy[Schluessel] = "Deckel:Jetzt:Zeit" (Median des gegnerischen Preises, der den Verkauf in Neutral deckelt, juengstes
+// Angebot dort und dessen Zeit, je 0 ohne Wert), stand = { h, n, e } Zeit des letzten Stands je Haus (0 ohne Stand)
 function forBroker(res, pinned = new Set()) {
   if (!res || !res.chances) return null;
-  const list = {}, say = {};
+  const list = {}, say = {}, enemy = {};
   const hasPick = res.chances.some((c) => c.pick !== undefined);
   let n = 0;
   const top = (res.rules && res.rules.top) || DEFAULTS.top;
@@ -375,9 +384,14 @@ function forBroker(res, pinned = new Set()) {
     list[c.key] = [c.dir, c.buy, c.sell, c.net, Math.round(c.perDay * 10), c.qty, sup, Math.round(c.cons * 100), c.score,
       c.light === 'green' ? 'g' : 'y'].join(':');
     say[c.key] = c.say;
+    const r0 = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+    if (r0(c.enemyMin) || r0(c.enemyNow)) enemy[c.key] = [r0(c.enemyMin), r0(c.enemyNow), r0(c.enemyT)].join(':');
   }
   const ru = res.rules || DEFAULTS;
-  return { t: res.t, cutN: Math.round(res.cutN * 10000), cutSure: !!res.cutSure, minPct: Math.round(ru.minPct * 100), minNet: Math.round(ru.minNet), list, say };
+  const st = res.stand || {};
+  const t0 = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
+  return { t: res.t, cutN: Math.round(res.cutN * 10000), cutSure: !!res.cutSure, minPct: Math.round(ru.minPct * 100), minNet: Math.round(ru.minNet), list, say,
+    enemy, stand: { h: t0(st.home), n: t0(st.neutral), e: t0(st.enemy) } };
 }
 
 module.exports = { DEFAULTS, CHOICES, rules, median, computePair, itemSeries, forBroker, pickTop, depositLoss, GAP_DAYS, say, money, BROKER_MAX, SUPPLY_OK, SUPPLY_MAX, LONG };

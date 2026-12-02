@@ -15,6 +15,7 @@
     "Peon_Panel":       { "api": 15 },
     "Peon_Profession":  { "api": 18 },
     "Peon_Tooltip":     { "api": 6 },
+    "Peon_Tribute":     { "api": 18, "local": true },
     "Peon_Warhorn":     { "api": 18 }
   },
   "retired": {

@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.61.0
+
+Kurz: Markttausch gibt Broker jetzt den Preis der Gegenseite und das Alter der Preise je Haus mit. Broker zeigt beides in seiner Liste.
+
+- 0.61.0 (02.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Neu, Gegenseite für Broker** (`compare.computePair`, `compare.forBroker`): Je Chance das jüngste Angebot im gegnerischen Haus (`enemyNow`, `enemyT`, aus dem letzten Stand dort) neben dem schon berechneten Deckel `enemyMin`. In `Data.lua` unter `markets[Heimat].cmp.enemy[Schlüssel] = "Deckel:Jetzt:Zeit"` (0 ohne Wert) und `cmp.stand = { h, n, e }` (Zeit des letzten Stands je Haus). Die Zeile `cmp.list` bleibt unverändert, damit ältere Broker sie weiter lesen.
+  - Tests: Gegenpreis und Stände in der Liste für Broker, Liste unverändert (`test/marktvergleich.test.js`).
+
 ## 0.60.0
 
 Kurz: Spekulation gibt es nur noch für Einzelstücke. Massenware gehört zu Limitkauf und Aufkauf.

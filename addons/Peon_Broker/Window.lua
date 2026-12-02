@@ -470,4 +470,24 @@ end
 function W.Init()
     mod:On("SCAN_DONE", function() if W.IsOpen() then W.Refresh() end end)
     mod:On("CHANGED", function() if W.IsOpen() then W.Refresh() end end)
+    -- ab 0.178 (Obsidian KarloDerBaer 02.12.2026): Gold in allen sichtbaren Statuszeilen sofort nachziehen, vorher nur
+    -- beim Oeffnen oder Neuaufbau der Zeile
+    mod:RegisterEvent("PLAYER_MONEY", function() mod:Call("Fenster", W.UpdateMoney) end)
+end
+
+-- Nur den Betrag in den sichtbaren Statuszeilen (Fenster, Auktionshaus, Auktionen) neu setzen
+function W.MoneyBars()
+    local bars = { W.status }
+    if ns.AHTabs then bars[#bars + 1] = ns.AHTabs.status end
+    if ns.AuctionsOwn then bars[#bars + 1] = ns.AuctionsOwn.status end
+    return bars
+end
+
+function W.UpdateMoney()
+    if not GetMoney then return end
+    local ok, money = pcall(GetMoney)
+    if not ok or type(money) ~= "number" or Peon.IsSecret(money) then return end
+    for _, bar in ipairs(W.MoneyBars()) do
+        if bar and bar.money and bar.money.SetAmount and (not bar.IsVisible or bar:IsVisible()) then bar.money:SetAmount(money) end
+    end
 end

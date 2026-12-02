@@ -709,6 +709,14 @@ do
   PeonBridgeData.markets[nsb.MarketKey()].cmp = { t = T, cutN = 1500, cutSure = false, minPct = 20, minNet = 1000, list = { [90001] = "n:80:200:90:120:2:15:86:900:g" }, say = { [90001] = "Satz" } }
   local mt, ml, ms, mi = mod:Compare(nsb.MarketKey())
   check(mt == T and ml[90001] and ms[90001] == "Satz" and mi.cutN == 1500 and mi.cutSure == false and mi.minPct == 20 and mi.minNet == 1000, "0.13.0: Marktvergleich mit Zeit, Satz, Anteil und Grenzen")
+  check(next(mi.enemy) == nil and mi.stand == nil, "0.16.0: aelterer Manager ohne Gegnerpreise und Staende")
+  PeonBridgeData.markets[nsb.MarketKey()].cmp.enemy = { [90001] = "2400:2350:" .. (T - 600), ["90002"] = "0:1900:" .. (T - 60), [90003] = "kaputt" }
+  PeonBridgeData.markets[nsb.MarketKey()].cmp.stand = { h = T - 30, n = 0, e = T - 600 }
+  mt, ml, ms, mi = mod:Compare(nsb.MarketKey())
+  local e1, e2 = mi.enemy[90001], mi.enemy["90002"]
+  check(e1 and e1.cap == 2400 and e1.now == 2350 and e1.t == T - 600, "0.16.0: Gegnerpreis mit Deckel, Angebot und Zeit")
+  check(e2 and e2.cap == nil and e2.now == 1900 and mi.enemy[90003] == nil, "0.16.0: 0 heisst ohne Wert, kaputte Eintraege fallen weg")
+  check(mi.stand.h == T - 30 and mi.stand.n == nil and mi.stand.e == T - 600, "0.16.0: Staende je Haus")
   PeonBridgeData.channels.broker = false
   check(mod:Compare(nsb.MarketKey()) == nil, "0.13.0: ohne Freischaltung kein Marktvergleich")
   PeonBridgeData.channels.broker = true

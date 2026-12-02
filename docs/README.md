@@ -47,6 +47,7 @@ Für Nutzer: [Hilfe.md](Hilfe.md) erklärt kurz jedes Addon und den Peon Manager
 | Profession | [Peon_Profession_Konzept.md](konzepte/profession/Peon_Profession_Konzept.md) | Berufe: Guide zum Leveln, später auch Brokers Teil im Berufsfenster |
 | Profession | [Peon_Profession_Codex.md](konzepte/profession/Peon_Profession_Codex.md) | Codex und Sammelstellen |
 | ClassBuddy | [Peon_ClassBuddy_Konzept.md](konzepte/classbuddy/Peon_ClassBuddy_Konzept.md) | Klassenbuddy: Helfer je Klasse (Schurke, Hexenmeister) |
+| Tribute | [Peon_Tribute_Konzept.md](konzepte/tribute/Peon_Tribute_Konzept.md) | Viele Abgaben wiederholbarer Quests an einem NPC für Ruf oder Währung |
 | Warhorn | [Peon_Warhorn_Konzept.md](konzepte/warhorn/Peon_Warhorn_Konzept.md) | Gruppensuche mit Filtern nach Rolle, Klasse und Stufe |
 
 ## Verlauf der Versionen (`changelog/`)

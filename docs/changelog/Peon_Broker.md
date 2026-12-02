@@ -2,6 +2,21 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.178.0
+
+Kurz: Behoben: Das Gold unten im Broker-Fenster lief nicht mit. Jetzt stimmt es sofort nach jedem Kauf oder Verkauf.
+Kurz: Im Aufkauf setzt ein Linksklick auf eine Preisstufe Kaufen bis dorthin. Rechtsklick holt das berechnete Limit zurück.
+Kurz: Der Aufkauf schlägt nur noch Mengen vor, die sich voraussichtlich in 10 Minuten wieder verkaufen. Die Zeit ist in den Einstellungen der Chancen einstellbar.
+Kurz: Markttausch zeigt den Preis der Gegenseite und hinter jedem Preis einen farbigen Punkt, wie alt er ist: grün unter 1 Minute bis rot über 1 Stunde, grau ohne Preis.
+
+- 0.178.0 (02.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Behoben, Goldanzeige** (`Window.UpdateMoney`, `Window.MoneyBars`): Das Gold in den Statuszeilen (Fenster, Auktionshaus, Auktionen) wurde nur beim Öffnen oder Neuaufbau gesetzt. Jetzt zieht `PLAYER_MONEY` den Betrag in allen sichtbaren Statuszeilen nach.
+  - **Neu, Klick im Aufkauf** (`Focus`, Angebotsliste): Im Tab Aufkauf setzt ein Linksklick auf eine Preisstufe Kaufen bis auf deren Preis, Rechtsklick übernimmt wieder das Limit aus `Quick.BuyoutInfo`. Ein Klick beendet auch das Neurechnen nach dem Sprung aus Chancen (`Quick.pendingAufkauf`).
+  - **Geändert, Verkaufszeit im Aufkauf** (`buyoutMinutes`, Vorgabe 10 Min., 5 bis 240): Ersetzt `buyoutHours` (Vorgabe 2 Std., bleibt gespeichert, ruht). Gezählt wird nur die eigene Menge, weil die zuletzt eingestellte Ware bei gleichem Preis zuerst verkauft wird. Gilt für Chancen und den Tab Aufkauf, ebenso für die Risikopunkte (Verkaufsdauer, Ware knapp über dem Ziel).
+  - **Neu, Gegenseite im Markttausch** (`Trade.EnemyPrice`, Spalte Gegenseite, braucht Bridge 0.16.0 und Manager 0.61.0): jüngstes Angebot im Haus der anderen Fraktion, sonst der Deckel des Managers für den Verkauf im neutralen Haus. Im Tooltip beide Werte. Mit älterer Bridge bleibt die Spalte grau.
+  - **Neu, Alter der Preise als Ampel** (`Trade.AgeLevel`, `Trade.AgeDot`, `Trade.HouseTime`): Punkt hinter Kaufen bis, Verkaufen für und Gegenseite. Grün unter 1 Min., gelb unter 10 Min., orange bis 60 Min., rot darüber, grau ohne Preis oder älter als ein Tag. Je Haus zählt der neuere Wert aus Brokers eigenen Preisen (Scan, Live-Abfrage) und dem Stand des Managers (`info.stand`). Im Tooltip das Alter je Haus in Minuten oder Stunden.
+  - Tests: Goldanzeige, Verkaufszeit in Minuten, Gegenseite und Ampel (`test_broker.lua`).
+
 ## 0.177.0
 
 Kurz: Behoben: Hing ein Lockangebot bei „Wird eingestellt …“, blieb der Knopf bis zum Neuladen gesperrt. Jetzt ist er nach 10 Sekunden ohne Antwort des Spiels wieder frei.

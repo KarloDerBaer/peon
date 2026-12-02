@@ -1093,6 +1093,17 @@ function F.Build(c)
             -- der gekauft wird (alle darunter kommen mit), noch ein Klick darauf oder Rechtsklick: wieder die guenstigste
             if ns.Quick and ns.Quick.On() then
                 local Q = ns.Quick
+                -- ab 0.178 (Obsidian KarloDerBaer 02.12.2026): im Aufkauf setzt Linksklick Kaufen bis auf diese Stufe,
+                -- Rechtsklick holt das berechnete Limit des Aufkaufs zurueck
+                if Q.IsAufkauf(F.key) then
+                    if Q.pendingAufkauf == F.key then Q.pendingAufkauf = nil end
+                    if button == "RightButton" then
+                        Q.ApplyAufkauf(F.key, (Q.BuyoutInfo(F.key, F.LiveRows())))
+                    else
+                        F.SetLimit(item.price)
+                    end
+                    return
+                end
                 if Q.BuyKind(F.key) ~= "normal" then return end
                 if button == "RightButton" or Q.pick[F.key] == item.price then Q.SetPick(nil) else Q.SetPick(item.price) end
                 return

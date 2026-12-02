@@ -114,7 +114,7 @@ S.RADAR_KINDS = {
     { "money", "dealMinVendor", "SET_RADAR_MIN_GAIN", 1, off = VendorOff },
     { "check", "radarBuyoutOn", "SET_RADAR_BUYOUT", "SET_RADAR_BUYOUT_TIP" },
     { "money", "dealMinMarket", "SET_RADAR_MIN_GAIN", 100, off = BuyoutOff },
-    { "slider", "buyoutHours", "SET_RADAR_HOURS", 1, 24, 1, function(v) return L.SET_HOURS_FMT:format(v) end, off = BuyoutOff },
+    { "slider", "buyoutMinutes", "SET_RADAR_HOURS", 5, 240, 5, function(v) return L.SET_MIN_FMT:format(v) end, off = BuyoutOff },   -- ab 0.178 in Minuten
     { "slider", "buyoutTargetPct", "SET_RADAR_TARGET_PCT", 0, 100, 5, function(v) return L.SET_PCT_FMT:format(v) end, off = BuyoutOff },
     { "slider", "buyoutMinQty", "SET_RADAR_MIN_QTY", 0, 5000, 50, function(v) return L.SET_QTY_FMT:format(v) end, off = BuyoutOff },
     { "slider", "buyoutMinLevels", "SET_RADAR_MIN_LEVELS", 2, 12, 1, function(v) return tostring(v) end, off = BuyoutOff },

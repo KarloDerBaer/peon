@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.16.0
+
+Kurz: Der Markttausch bekommt vom Peon Manager jetzt auch den Preis der Gegenseite und wie aktuell die Preise je Haus sind.
+
+- 0.16.0 (02.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Neu, Gegenseite und Stände im Marktvergleich** (`Channel_Broker.lua`, `mod:Compare`): Das vierte Rückgabefeld `info` hat zusätzlich `enemy[Schlüssel] = { cap, now, t }` (Deckel des Managers für den Verkauf in Neutral, jüngstes Angebot der Gegenseite, dessen Zeit) und `stand = { h, n, e }` (Zeit des letzten Stands je Haus). Gelesen aus `markets[Heimat].cmp.enemy` und `.stand` ab Manager 0.61.0. Mit älterem Manager ist `enemy` leer und `stand` nil. Die Schnittstelle wird nur erweitert.
+  - Tests: Gegenpreis lesen, 0 als „ohne Wert“, kaputte Einträge, Stände (`test_bridge.lua`).
+
 ## 0.15.0
 
 Kurz: Live-Abfragen aus dem Auktionshaus belegen weniger Platz. Je Gegenstand und Stunde wartet nur noch eine auf den Manager, sie merkt sich den günstigsten Preis dieser Stunde.

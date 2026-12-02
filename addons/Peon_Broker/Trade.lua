@@ -73,6 +73,70 @@ function T.Markets(dir)
 end
 
 ---------------------------------------------------------------------------
+-- Alter der Preise als Ampel (ab 0.178, Obsidian KarloDerBaer 02.12.2026): je Haus ein Punkt hinter dem Preis.
+-- Gruen unter 1 Min., gelb unter 10 Min., orange bis 60 Min., rot darueber, grau ohne Preis oder aelter als T.AGE_OLD.
+---------------------------------------------------------------------------
+T.AGE_GREEN, T.AGE_YELLOW, T.AGE_ORANGE, T.AGE_OLD = 60, 600, 3600, 86400
+T.AGE_RGB = { green = { 96, 224, 96 }, yellow = { 255, 209, 0 }, orange = { 255, 153, 51 }, red = { 230, 70, 60 }, none = { 110, 110, 110 } }
+
+function T.AgeLevel(t, now)
+    if not Num(t) or t <= 0 then return "none" end
+    local age = math.max(0, (now or time()) - t)
+    if age < T.AGE_GREEN then return "green" end
+    if age < T.AGE_YELLOW then return "yellow" end
+    if age <= T.AGE_ORANGE then return "orange" end
+    if age <= T.AGE_OLD then return "red" end
+    return "none"
+end
+
+function T.AgeDot(level)
+    local c = T.AGE_RGB[level] or T.AGE_RGB.none
+    return ("|T%s:10:10:0:0:32:32:0:32:0:32:%d:%d:%d|t"):format(ns.Radar.DOT, c[1], c[2], c[3])
+end
+
+-- "3 Min.", "2 Std.", ohne Zeit "-"
+function T.AgeText(t)
+    if not Num(t) or t <= 0 then return "-" end
+    local age = math.max(0, time() - t)
+    if age < 3600 then return L.SPEC_MIN:format(math.max(1, math.floor(age / 60))) end
+    return L.SPEC_HOURS:format(math.floor(age / 3600))
+end
+
+-- Juengste Zeit eines Preises in einem Haus: Brokers eigene Werte (Scan oder Live-Abfrage) oder der Stand des Managers
+-- fuer dieses Haus (info.stand h oder n), der neuere gilt. Ohne Angebot bei Broker zaehlt nur der Manager.
+function T.HouseTime(market, key, mgrT)
+    local m = ns.Data.Markets()[market]
+    local e = type(m) == "table" and m.items and m.items[key]
+    local own = 0
+    if type(e) == "table" and not e.gone and Num(e.m) and e.m > 0 then
+        own = math.max(Num(e.t) and e.t or 0, Num(e.lt) and e.lt or 0)
+    end
+    local t = math.max(own, Num(mgrT) and mgrT or 0)
+    return t > 0 and t or nil
+end
+
+-- Stand des Managers fuer Quelle und Ziel einer Richtung
+function T.MgrStand(dir, info)
+    local st = info and info.stand
+    if type(st) ~= "table" then return nil, nil end
+    if dir == "n" then return st.h, st.n end
+    return st.n, st.h
+end
+
+-- Preis mit Punkt
+function T.PriceDot(v, t)
+    if not Num(v) then return T.AgeDot("none") end
+    return Money(v) .. " " .. T.AgeDot(T.AgeLevel(t))
+end
+
+-- Preis der Gegenseite fuer die Liste: juengstes Angebot, sonst der Deckel des Managers
+function T.EnemyPrice(x)
+    local en = x and x.enemy
+    if type(en) ~= "table" then return nil end
+    return en.now or en.cap
+end
+
+---------------------------------------------------------------------------
 -- Entfernte Chancen (ab 0.128)
 ---------------------------------------------------------------------------
 function T.GoneStore()
@@ -147,11 +211,19 @@ function T.Entries()
     if not list then return out, nil, false end
     T.PruneGone(t)
     local gone = T.GoneStore()
+    local enemy = type(info) == "table" and type(info.enemy) == "table" and info.enemy or {}
     for key, s in pairs(list) do
         local x = T.Parse(s)
         if x then
             local k = (type(key) == "string" and key:match("^%d+$")) and tonumber(key) or key
             x.key = k
+            -- ab 0.178: Preis der Gegenseite vom Manager (Bridge 0.16, info.enemy) und Alter je Haus
+            x.enemy = enemy[key] or enemy[k] or enemy[tostring(k)]
+            local ms, md = T.MgrStand(x.dir, info)
+            local src, dst = T.Markets(x.dir)
+            x.buyT, x.sellT = T.HouseTime(src, k, ms), T.HouseTime(dst, k, md)
+            x.enemyT = type(x.enemy) == "table" and x.enemy.t or nil
+            x.enemyPx = T.EnemyPrice(x)
             if not T.GoneAt(k, t) then
                 local ok, buy, sell = T.Recheck(x, t, info)
                 if ok then
@@ -457,6 +529,11 @@ function T.RowTooltip(row, r)   -- ab 0.131: Zusatzzeilen ueber W.ShowItemToolti
         GameTooltip:AddLine(L.CH_TAB_TRADE .. ": " .. T.DirText(r.dir), 1, 0.82, 0)
         GameTooltip:AddDoubleLine(L.TR_COL_BUY, Money(r.buy), 0.8, 0.8, 0.8, 1, 1, 1)
         GameTooltip:AddDoubleLine(L.TR_COL_SELL, Money(r.sell), 0.8, 0.8, 0.8, 1, 1, 1)
+        -- ab 0.178: Preis der Gegenseite (deckelt den Verkauf im neutralen Haus)
+        local en = type(r.enemy) == "table" and r.enemy or nil
+        if en and en.now then GameTooltip:AddDoubleLine(L.TR_TIP_ENEMY_NOW, Money(en.now), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if en and en.cap then GameTooltip:AddDoubleLine(L.TR_TIP_ENEMY_CAP, Money(en.cap), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if not en then GameTooltip:AddDoubleLine(L.TR_COL_ENEMY, L.TR_TIP_ENEMY_NONE, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6) end
         GameTooltip:AddDoubleLine(L.TR_COL_NET, Money(math.max(0, r.net or 0)), 0.8, 0.8, 0.8, 0.4, 0.9, 0.4)
         if r.perDay then GameTooltip:AddDoubleLine(L.TR_COL_SALES, ns.Pages.FmtSales(r.perDay), 0.8, 0.8, 0.8, 1, 1, 1) end
         if r.qty then GameTooltip:AddDoubleLine(L.TR_COL_QTY, tostring(r.qty), 0.8, 0.8, 0.8, 1, 1, 1) end
@@ -466,6 +543,15 @@ function T.RowTooltip(row, r)   -- ab 0.131: Zusatzzeilen ueber W.ShowItemToolti
         if say then GameTooltip:AddLine(" "); GameTooltip:AddLine(say, 0.6, 0.9, 1, true) end
         if r.buyNow and r.buyNow ~= r.buy then GameTooltip:AddDoubleLine(L.TR_TIP_BUY_NOW, Money(r.buyNow), 0.8, 0.8, 0.8, 1, 1, 1) end
         if r.sellNow and r.sellNow ~= r.sell then GameTooltip:AddDoubleLine(L.TR_TIP_SELL_NOW, Money(r.sellNow), 0.8, 0.8, 0.8, 1, 1, 1) end
+        -- ab 0.178: Alter der Preise je Haus
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L.TR_TIP_AGE, 1, 0.82, 0)
+        local srcM, dstM = T.Markets(r.dir)
+        local function HouseName(m) return m == ns.NeutralMarketKey() and L.TR_HOUSE_NEUTRAL or L.TR_HOUSE_HOME end
+        GameTooltip:AddDoubleLine(HouseName(srcM), T.AgeDot(T.AgeLevel(r.buyT)) .. " " .. T.AgeText(r.buyT), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddDoubleLine(HouseName(dstM), T.AgeDot(T.AgeLevel(r.sellT)) .. " " .. T.AgeText(r.sellT), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L.TR_COL_ENEMY, T.AgeDot(T.AgeLevel(r.enemyT)) .. " " .. T.AgeText(r.enemyT), 0.8, 0.8, 0.8, 1, 1, 1)
+        GameTooltip:AddLine(L.TR_TIP_AGE_LEGEND, 0.6, 0.6, 0.6, true)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(T.Where(r.dir) == "dst" and L.TR_TIP_CLICK_DST or L.TR_TIP_CLICK_SRC, 0.6, 0.6, 0.6, true)
     end)
@@ -486,8 +572,11 @@ function T.BuildList(c, top)
             { key = "name", title = L.COL_ITEM, sort = function(r) return W.Lower(r.name) end,
               color = function(r) return UI.QualityColor(r.quality or 1) end },
             { key = "dir", title = L.TR_COL_DIR, width = 92, align = "RIGHT", format = function(v) return BLUE .. T.DirText(v) .. "|r" end },
-            { key = "buy", title = L.TR_COL_BUY, width = 84, align = "RIGHT", format = function(v) return v and Money(v) or "" end },
-            { key = "sell", title = L.TR_COL_SELL, width = 84, align = "RIGHT", format = function(v) return v and Money(v) or "" end },
+            -- ab 0.178: Punkt hinter dem Preis zeigt das Alter der Preise in diesem Haus, dazu Spalte Gegenseite
+            { key = "buy", title = L.TR_COL_BUY, width = 96, align = "RIGHT", format = function(v, r) return v and T.PriceDot(v, r.buyT) or "" end },
+            { key = "sell", title = L.TR_COL_SELL, width = 96, align = "RIGHT", format = function(v, r) return v and T.PriceDot(v, r.sellT) or "" end },
+            { key = "enemyPx", title = L.TR_COL_ENEMY, width = 96, align = "RIGHT", format = function(v, r) return T.PriceDot(v, r.enemyT) end,
+              sort = function(r) return r.enemyPx or 0 end },
             { key = "net", title = L.TR_COL_NET, width = 84, align = "RIGHT", format = function(v) return GREEN .. Money(math.max(0, v or 0)) .. "|r" end },
             { key = "perDay", title = L.TR_COL_SALES, width = 58, align = "RIGHT", format = function(v) return ns.Pages.FmtSales(v) end },
             { key = "qty", title = L.TR_COL_QTY, width = 50, align = "RIGHT", format = function(v) return v and tostring(v) or "" end },

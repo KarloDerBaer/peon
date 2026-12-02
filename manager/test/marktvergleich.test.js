@@ -137,6 +137,8 @@ test('Liste fuer Broker: Auswahl der besten, je Gegenstand eine Richtung, Angehe
   assert.equal(b.cutN, 1500);
   assert.equal(b.minPct, 20);
   assert.equal(b.minNet, 1000);
+  assert.deepEqual(b.enemy, {}, 'ohne gegnerisches Haus kein Gegnerpreis');
+  assert.deepEqual(b.stand, { h: 0, n: 0, e: 0 });
 });
 
 test('Auswahl: die besten N, Langzeit senkt einen schrumpfenden Unterschied', () => {
@@ -196,6 +198,15 @@ test('Paare, Regeln, Ausblenden und Ansicht im Broker Client', () => {
   assert.equal(v.chances[0].commodity, 1);
   assert.equal(v.stale, false);
   assert.ok(c.compareForBroker(1).list['100']);
+  // ab 0.61.0: Gegnerpreis (Deckel, juengstes Angebot, Zeit) und Staende je Haus in eigenen Tabellen
+  const fb = c.compareForBroker(1);
+  const [cap, now, et] = fb.enemy['100'].split(':').map(Number);
+  assert.equal(cap, 2400);
+  assert.equal(now, 2400);
+  assert.ok(et > NOW - 86400 && et < NOW, `Zeit des Gegnerstands ${et}`);
+  assert.equal(fb.stand.e, et);
+  assert.ok(fb.stand.h > 0 && fb.stand.n > 0);
+  assert.equal(fb.list['100'].split(':').length, 10, 'Liste bleibt fuer aeltere Broker gleich');
   c.hideCompare('100', true);
   assert.equal(c.compareForBroker(1).list['100'], undefined, 'ausgeblendet geht nicht an Broker');
   c.hideCompare('100', false);

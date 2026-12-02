@@ -485,8 +485,28 @@ function mod:Compare(market)
     local c = type(m) == "table" and m.cmp
     if type(c) ~= "table" or type(c.list) ~= "table" then return nil end
     -- ab 0.13.1: dazu die Grenzen, nach denen Broker eine Chance mit neuen Preisen entfernt (minPct in %, minNet in Kupfer)
+    -- ab 0.16.0 (Manager 0.61.0, Obsidian KarloDerBaer 02.12.2026): info.enemy[Schluessel] = { cap, now, t } (Preis des
+    -- gegnerischen Hauses: Deckel fuer den Verkauf in Neutral, juengstes Angebot, Zeit, je nil ohne Wert) und
+    -- info.stand = { h, n, e } (Zeit des letzten Stands je Haus beim Manager, nil ohne Stand)
+    local enemy = {}
+    if type(c.enemy) == "table" then
+        for k, s in pairs(c.enemy) do
+            local cap, now, t
+            if type(s) == "string" then cap, now, t = s:match("^(%d+):(%d+):(%d+)$") end
+            if cap then
+                local function V(x) x = tonumber(x); return x and x > 0 and x or nil end
+                enemy[k] = { cap = V(cap), now = V(now), t = V(t) }
+            end
+        end
+    end
+    local stand
+    if type(c.stand) == "table" then
+        local function T0(x) x = tonumber(x); return x and x > 0 and x or nil end
+        stand = { h = T0(c.stand.h), n = T0(c.stand.n), e = T0(c.stand.e) }
+    end
     return tonumber(c.t), c.list, type(c.say) == "table" and c.say or {},
-        { cutN = tonumber(c.cutN), cutSure = c.cutSure == true, minPct = tonumber(c.minPct), minNet = tonumber(c.minNet) }
+        { cutN = tonumber(c.cutN), cutSure = c.cutSure == true, minPct = tonumber(c.minPct), minNet = tonumber(c.minNet),
+          enemy = enemy, stand = stand }
 end
 
 -- Pakete im Markttausch (ab 0.14.0, Peon_Broker_Pakete.md Abschnitt 3.4): t, pkg oder nil. Steht beim Heimatmarkt.

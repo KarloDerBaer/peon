@@ -1,0 +1,6 @@
+<Bindings>
+    <!-- Peon_Tribute: jeder Druck geht einen Schritt der Abgabe weiter (Quest waehlen, abgeben, Belohnung nehmen) -->
+    <Binding name="PEON_TRIBUTE_STEP" header="PEON_TRIBUTE" category="ADDONS">
+        PeonTribute_Step()
+    </Binding>
+</Bindings>
