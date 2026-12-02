@@ -6,6 +6,9 @@
 --   Layout:     oben die Vorauswahl (Untereinander, Locker, Ausgewogen, Kompakt, Individuell), darunter die
 --               einzelnen Einstellungen zum Platzsparen, die Spalten und die Breite je Abschnitt.
 -- Die Leiste ist so hoch wie das Fenster und rollt, wenn die Listen laenger sind.
+-- Ab 0.18 (Konzept Peon_Bags_Einstellen.md, E1): vier Reiter als Taskleiste (Kategorien, Bereiche, Layout,
+-- Aussehen), im Peon-Design Metallrahmen und Hintergrund wie das Hauptfenster, Knopf "Einstellen" als Zahnrad
+-- neben der Suche. Was hier einstellbar ist, steht nicht mehr auf der Optionsseite.
 -- Je Fenster: Anordnung, angehakte Kategorien und Bereiche, Layout. Gemeinsam: Reihenfolge der Kategorien, Bereiche.
 
 local ADDON_NAME, ns = ...
@@ -17,8 +20,11 @@ local Window = ns.Window
 local WIDTH, INNER, ROW = 270, 222, 22
 local LAYOUTS = { { "classic", L.LAYOUT_CLASSIC }, { "type", L.LAYOUT_TYPE }, { "custom", L.LAYOUT_CUSTOM } }
 local EMPTY = { { "hint", L.EMPTY_HINT }, { "slot", L.EMPTY_SLOT }, { "drag", L.EMPTY_DRAG } }
-local TABS = { { "cats", L.TAB_CATS }, { "layout", L.TAB_LAYOUT } }
+local TABS = { { "cats", L.TAB_CATS, L.TAB_CATS_TIP }, { "zones", L.TAB_ZONES, L.TAB_ZONES_TIP },
+               { "layout", L.TAB_LAYOUT, L.TAB_LAYOUT_TIP }, { "look", L.TAB_LOOK, L.TAB_LOOK_TIP } }
+local TAB_KEYS = { cats = true, zones = true, layout = true, look = true }
 local MIN_COLS, MAX_COLS = 6, 24
+local TAB_TOP, CONTENT_TOP = 28, 58   -- ab 0.18: Taskleiste unter dem Titel, Inhalt darunter
 
 local function Tip(f, title, text)
     f:SetScript("OnEnter", function(self)
@@ -59,6 +65,26 @@ end
 local function Text(parent, font)
     local t = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlightSmall")
     t:SetJustifyH("LEFT")
+    return t
+end
+
+-- Ueberschrift eines Abschnitts: gold mit feiner Linie darunter (ab 0.18)
+local function Heading(parent, text)
+    local t = Text(parent, "GameFontNormal")
+    t:SetText(text)
+    local UI = rawget(Peon, "UI")
+    local line
+    if type(UI) == "table" and type(UI.Divider) == "function" then
+        local ok, d = pcall(UI.Divider, parent, INNER)
+        if ok then line = d end
+    end
+    if not line then
+        line = parent:CreateTexture(nil, "ARTWORK")
+        line:SetColorTexture(1, 0.82, 0, 0.25)
+        line:SetSize(INNER, 1)
+    end
+    line:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -3)
+    t.line = line
     return t
 end
 
@@ -189,7 +215,7 @@ local function ZoneRow(w, i)
     local p = w.setup
     local r = p.zoneRows[i]
     if r then return r end
-    r = CreateFrame("Frame", nil, p.content)
+    r = CreateFrame("Frame", nil, p.zcontent)
     r:SetSize(INNER, ROW)
     r.check = Check(r, function(row, on)
         w:Table("ZonesOff")[row.id] = (not on) or nil
@@ -313,9 +339,32 @@ local function RefreshCats(w)
         y = Place(c, p.newBtn, y - 4, 30)
     end
 
+    -- Bags-Profil (ab 0.12, Kern-API 30)
+    if p.profileBtn then
+        local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
+        p.profileBtn:SetShown(has and true or false)
+        p.profileLbl:SetShown(has and true or false)
+        if has then
+            p.profileBtn:SetText(ns.ProfileLabel())
+            y = Place(c, p.profileLbl, y - 6, 16)
+            y = Place(c, p.profileBtn, y, 28)
+        end
+    end
+
+    y = Place(c, p.hint, y - 4, (p.hint:GetStringHeight() or 12) + 12)
+    y = Place(c, p.moreBtn, y, 26)
+    c:SetHeight(math.max(1, -y))
+end
+
+-- Reiter Bereiche (ab 0.18 eigener Reiter, vorher unten im Reiter Kategorien)
+local function RefreshZones(w)
+    local p = w.setup
+    local c = p.zcontent
+    local layout = w:Layout()
+    local y = 0
     -- Bereiche (ab 0.12): mit Nach Art und Individuell
     local zonesOn = layout ~= "classic"
-    y = Place(c, p.zoneHdr, y - 6, 20)
+    y = Place(c, p.zoneHdr, y, 20)
     p.zoneHdr:SetAlpha(zonesOn and 1 or 0.45)
     local zoff, zones = w:Table("ZonesOff"), ns.Zones()
     for i, z in ipairs(zones) do
@@ -344,21 +393,33 @@ local function RefreshCats(w)
     p.zoneTplBtn:ClearAllPoints()
     p.zoneTplBtn:SetPoint("LEFT", p.zoneNewBtn, "RIGHT", 4, 0)
     y = Place(c, p.zoneNewBtn, y - 4, 30)
+    p.zoneHint:SetShown(not zonesOn)
+    if not zonesOn then y = Place(c, p.zoneHint, y - 4, (p.zoneHint:GetStringHeight() or 12) + 6) end
+    c:SetHeight(math.max(1, -y))
+end
 
-    -- Bags-Profil (ab 0.12, Kern-API 30)
-    if p.profileBtn then
-        local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
-        p.profileBtn:SetShown(has and true or false)
-        p.profileLbl:SetShown(has and true or false)
-        if has then
-            p.profileBtn:SetText(ns.ProfileLabel())
-            y = Place(c, p.profileLbl, y - 6, 16)
-            y = Place(c, p.profileBtn, y, 28)
+-- Reiter Aussehen (ab 0.18): gilt fuer alle Fenster, vorher nur auf der Optionsseite
+local function RefreshLook(w)
+    local p = w.setup
+    local c = p.lookContent
+    local y = 0
+    for _, e in ipairs(p.lookRows) do
+        if e.dd then
+            y = Place(c, e.lbl, y, 16)
+            e.dd:Update()
+            y = Place(c, e.dd, y, 32)
+        elseif e.num then
+            local v = tonumber(mod.db.transparency) or 0
+            e.num.value.text:SetText(v .. " %")
+            SetEnabled(e.num.minus, v > 0)
+            SetEnabled(e.num.plus, v < 90)
+            y = Place(c, e.num, y, ROW + 8)
+        else
+            e.row.check:SetChecked(mod.db[e.key] and true or false)
+            y = Place(c, e.row, y, ROW)
         end
     end
-
-    y = Place(c, p.hint, y - 4, (p.hint:GetStringHeight() or 12) + 12)
-    y = Place(c, p.moreBtn, y, 26)
+    y = Place(c, p.lookHint, y - 6, (p.lookHint:GetStringHeight() or 12) + 6)
     c:SetHeight(math.max(1, -y))
 end
 
@@ -456,7 +517,9 @@ local function ShowTab(w, key)
     local p = w.setup
     p.tab = key
     p.catsScroll:SetShown(key == "cats")
+    p.zonesScroll:SetShown(key == "zones")
     p.layoutScroll:SetShown(key == "layout")
+    p.lookScroll:SetShown(key == "look")
     if p.tabs then
         if p.tabs.Select and p.tabs.selected ~= key then
             p.tabs.selecting = true
@@ -471,9 +534,29 @@ local function Refresh(w)
     local p = w.setup
     if not p or not mod.db then return end
     RefreshCats(w)
+    RefreshZones(w)
     RefreshLayout(w)
+    RefreshLook(w)
+    -- Bildlaufleiste nur, wenn der Inhalt nicht passt (ab 0.18)
+    for _, sc in ipairs({ p.catsScroll, p.zonesScroll, p.layoutScroll, p.lookScroll }) do
+        local bar = rawget(sc, "ScrollBar")
+        local ch, sh = sc.child and sc.child:GetHeight(), sc:GetHeight()
+        if type(bar) == "table" and bar.SetShown and ns.Num(ch) and ns.Num(sh) and sh > 0 then
+            local need = ch > sh + 1
+            bar:SetShown(need)
+            if not need and sc.SetVerticalScroll then pcall(sc.SetVerticalScroll, sc, 0) end
+        end
+    end
+    if p.ApplyLook then p.ApplyLook() end
 end
 ns.RefreshSetup = Refresh
+
+-- Profil gewechselt (Extras.lua): offene Fenster "Einstellen" neu zeigen (ab 0.18, vorher die Optionsseite)
+ns.OnProfileChanged = function()
+    for _, w in pairs(ns.windows or {}) do
+        if w.setup and w.setup:IsShown() then Refresh(w) end
+    end
+end
 
 -- Neben das Fenster legen: rechts, oder links, wenn rechts kein Platz ist
 local function Anchor(w)
@@ -504,34 +587,21 @@ local function Scroll(p, top)
     local c = CreateFrame("Frame", nil, scroll)
     c:SetSize(INNER, 1)
     scroll:SetScrollChild(c)
+    scroll.child = c
     return scroll, c
 end
 
--- Reiter oben: Peon.UI.TopTabs (Kern-API 18), sonst zwei Knoepfe
+-- Reiter oben (ab 0.18): Taskleiste wie die Reiter der Bereiche im Hauptfenster, in beiden Designs
 local function BuildTabs(w, p)
     local function OnSelect(key)
         if p.tabs and p.tabs.selecting then return end
         mod.db.setupTab = key
         mod:Call("Einstellen", ShowTab, w, key)
     end
-    local UI = rawget(Peon, "UI")
-    local tabs
-    if type(UI) == "table" and type(UI.TopTabs) == "function" then
-        local ok, t = pcall(UI.TopTabs, p, TABS, OnSelect)
-        if ok and type(t) == "table" and t[1] then tabs = t end
-    end
-    if tabs then
-        tabs[1]:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -26)
-    else
-        tabs = {}
-        local bw = math.floor((INNER - 4) / 2)
-        for i, d in ipairs(TABS) do
-            local b = ns.SmallButton(p, d[2], bw, nil, function() OnSelect(d[1]) end)
-            b:SetPoint("TOPLEFT", 12 + (i - 1) * (bw + 4), -30)
-            b.key, b.peonFallback = d[1], true
-            tabs[i] = b
-        end
-    end
+    local tabs = ns.TaskTabs(p, TABS, OnSelect)
+    tabs.band:SetPoint("TOPLEFT", p, "TOPLEFT", 8, -TAB_TOP)
+    tabs.band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -8, -TAB_TOP)
+    tabs.Layout()
     p.tabs = tabs
 end
 
@@ -577,8 +647,7 @@ local function BuildLayoutTab(w, p)
     p.presetText:SetWidth(INNER)
     p.presetText:SetTextColor(0.8, 0.8, 0.8)
 
-    p.arrHdr = Text(c, "GameFontNormal")
-    p.arrHdr:SetText(L.HDR_ARRANGE)
+    p.arrHdr = Heading(c, L.HDR_ARRANGE)
     if w.useGroups then   -- ab 0.17
         p.titlesRow = CheckRow(c, L.CAT_TITLES, L.CAT_TITLES_TIP, function(on) w:Set("CatTitles", on) end)
     end
@@ -588,8 +657,7 @@ local function BuildLayoutTab(w, p)
     p.fillRow = CheckRow(c, L.FILL, L.FILL_TIP, function(on) w:Set("Fill", on) end)
     p.narrowRow = CheckRow(c, L.NARROW, L.NARROW_TIP, function(on) w:Set("Narrow", on) end)
 
-    p.slotHdr = Text(c, "GameFontNormal")
-    p.slotHdr:SetText(L.HDR_SLOTS_LAYOUT)
+    p.slotHdr = Heading(c, L.HDR_SLOTS_LAYOUT)
     p.freeRow = CheckRow(c, L.FREESTACK, L.FREESTACK_TIP, function(on) w:Set("FreeStack", on) end)
     p.mergeRow = CheckRow(c, L.MERGE, L.MERGE_TIP, function(on) w:Set("Merge", on) end)
     if w.useGroups then
@@ -610,8 +678,7 @@ local function BuildLayoutTab(w, p)
         p.emptyDesc:SetTextColor(0.8, 0.8, 0.8)
     end
 
-    p.colsHdr = Text(c, "GameFontNormal")
-    p.colsHdr:SetText(L.COLS)
+    p.colsHdr = Heading(c, L.COLS)
     p.colsRow = NumberRow(c, INNER - 90)
     p.colsRow.label:SetText(L.COLS_MAX)
     p.colsRow.step = function(delta)
@@ -619,8 +686,7 @@ local function BuildLayoutTab(w, p)
     end
     p.autoRow = CheckRow(c, L.AUTOCOLS, L.AUTOCOLS_TIP, function(on) w:Set("AutoCols", on) end)
 
-    p.widthHdr = Text(c, "GameFontNormal")
-    p.widthHdr:SetText(L.HDR_WIDTHS)
+    p.widthHdr = Heading(c, L.HDR_WIDTHS)
     p.widthRows = {}
     p.widthEmpty = Text(c, "GameFontDisableSmall")
     p.widthEmpty:SetText(L.WIDTH_NONE)
@@ -645,28 +711,15 @@ local function BuildCatsTab(w, p)
     p.modeText = Text(c)
     p.modeText:SetWidth(INNER)
 
-    p.catHdr = Text(c, "GameFontNormal")
-    p.catHdr:SetText(L.SETUP_CATS)
+    p.catHdr = Heading(c, L.SETUP_CATS)
     p.catRows = {}
     if w.useGroups then
-        p.grpHdr = Text(c, "GameFontNormal")
-        p.grpHdr:SetText(L.SETUP_GROUPS)
+        p.grpHdr = Heading(c, L.SETUP_GROUPS)
         p.grpRows = {}
         p.emptyGroups = Text(c, "GameFontDisableSmall")
         p.emptyGroups:SetText(L.GROUP_LIST_EMPTY)
         p.newBtn = ns.SmallButton(c, L.SETUP_NEW_GROUP, 130, nil, function() StaticPopup_Show("PEON_BAGS_GROUP_NEW") end)
     end
-    -- Bereiche (ab 0.12)
-    p.zoneHdr = Text(c, "GameFontNormal")
-    p.zoneHdr:SetText(L.SETUP_ZONES)
-    p.zoneRows = {}
-    p.zoneEmpty = Text(c, "GameFontDisableSmall")
-    p.zoneEmpty:SetWidth(INNER)
-    p.zoneEmpty:SetText(L.ZONE_LIST_EMPTY)
-    p.zoneNewBtn = ns.SmallButton(c, L.ZONE_NEW, 110, nil, function() StaticPopup_Show("PEON_BAGS_ZONE_NEW") end)
-    p.zoneTplBtn = ns.SmallButton(c, L.ZONE_TEMPLATE, 108, L.ZONE_TEMPLATE_TIP, function(self)
-        if ns.ShowMenu and ns.TemplateItems then ns.ShowMenu(self, ns.TemplateItems()) end
-    end)
     -- Bags-Profil (ab 0.12)
     p.profileLbl = Text(c, "GameFontNormal")
     p.profileLbl:SetText(L.PROFILE_LABEL)
@@ -680,17 +733,154 @@ local function BuildCatsTab(w, p)
     p.moreBtn = ns.SmallButton(c, L.SETUP_MORE, 150, nil, function() mod:OpenOptions() end)
 end
 
-local function Build(w)
-    local p
-    local ok = pcall(function() p = CreateFrame("Frame", nil, w.frame, "BasicFrameTemplateWithInset") end)
-    if not ok or not p then
-        p = CreateFrame("Frame", nil, w.frame, "BackdropTemplate")
-        if p.SetBackdrop then
-            pcall(p.SetBackdrop, p, { bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-                edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 24,
-                insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+-- Reiter Bereiche (ab 0.18)
+local function BuildZonesTab(w, p)
+    local c = p.zcontent
+    p.zoneHdr = Heading(c, L.SETUP_ZONES)
+    p.zoneRows = {}
+    p.zoneEmpty = Text(c, "GameFontDisableSmall")
+    p.zoneEmpty:SetWidth(INNER)
+    p.zoneEmpty:SetText(L.ZONE_LIST_EMPTY)
+    p.zoneNewBtn = ns.SmallButton(c, L.ZONE_NEW, 110, nil, function() StaticPopup_Show("PEON_BAGS_ZONE_NEW") end)
+    p.zoneTplBtn = ns.SmallButton(c, L.ZONE_TEMPLATE, 108, L.ZONE_TEMPLATE_TIP, function(self)
+        if ns.ShowMenu and ns.TemplateItems then ns.ShowMenu(self, ns.TemplateItems()) end
+    end)
+    p.zoneHint = Text(c, "GameFontNormalSmall")
+    p.zoneHint:SetWidth(INNER)
+    p.zoneHint:SetTextColor(0.8, 0.8, 0.8)
+    p.zoneHint:SetText(L.ZONES_CLASSIC)
+end
+
+-- Einstellung fuer alle Fenster aendern (Reiter Aussehen)
+local function SetGlobal(key, value)
+    mod.db[key] = value
+    mod:Fire("CHANGED", key)
+    if mod.page and mod.page.Refresh then pcall(mod.page.Refresh, mod.page) end
+end
+
+-- Auswahlliste: neue Menue-API, sonst ein Knopf, der die Werte der Reihe nach durchgeht.
+-- items = { { wert, text }, ... }, get() / set(wert). dd:Update() zeigt den aktuellen Wert.
+local function Choice(c, items, get, set, tip)
+    local ok, dd = pcall(CreateFrame, "DropdownButton", nil, c, "WowStyle1DropdownTemplate")
+    if ok and dd and dd.SetupMenu then
+        dd:SetWidth(INNER)
+        dd:SetupMenu(function(_, root)
+            for _, it in ipairs(items) do
+                root:CreateRadio(it[2], function() return get() == it[1] end, function() mod:Call("Einstellen", set, it[1]) end)
+            end
+        end)
+        dd.Update = function(self)
+            self.current = get()
+            if self.GenerateMenu then pcall(self.GenerateMenu, self) end
+        end
+    else
+        dd = ns.SmallButton(c, "", INNER, tip, function()
+            local cur, nextKey = get(), items[1][1]
+            for i, it in ipairs(items) do if it[1] == cur then nextKey = items[i % #items + 1][1] end end
+            mod:Call("Einstellen", set, nextKey)
+        end)
+        dd.Update = function(self)
+            local cur = get()
+            self.current = cur
+            for _, it in ipairs(items) do if it[1] == cur then self:SetText(it[2]) end end
         end
     end
+    dd.Choose = set
+    return dd
+end
+
+-- Reiter Aussehen (ab 0.18): Design, Hintergrund, Transparenz, leere Plaetze, Schnellfilter
+local function BuildLookTab(w, p)
+    local c = p.lookContent
+    p.lookRows = {}
+    local function Drop(key, label, tip, items, fallback)
+        local e = { key = key }
+        e.lbl = Text(c, "GameFontNormalSmall")
+        e.lbl:SetText(label)
+        e.dd = Choice(c, items, function() return mod.db[key] or fallback end, function(v) SetGlobal(key, v) end, tip)
+        if tip then Tip(e.dd, label, tip) end
+        p.lookRows[#p.lookRows + 1] = e
+        return e
+    end
+    p.styleDD = Drop("style", L.STYLE, L.STYLE_HINT, { { "peon", L.STYLE_PEON }, { "blizzard", L.STYLE_BLIZZARD } }, "peon").dd
+    p.bgDD = Drop("bgStyle", L.BGSTYLE, L.BGSTYLE_HINT, { { "brown", L.BGSTYLE_BROWN }, { "light", L.BGSTYLE_LIGHT },
+        { "grey", L.BGSTYLE_GREY } }, "brown").dd
+    local num = NumberRow(c, INNER - 90)
+    num.label:SetText(L.TRANSPARENCY)
+    num.step = function(delta)
+        local v = (tonumber(mod.db.transparency) or 0) + delta * 5
+        SetGlobal("transparency", math.max(0, math.min(90, v)))
+    end
+    Tip(num.value, L.TRANSPARENCY, L.TRANSPARENCY_HINT)
+    p.alphaRow = num
+    p.lookRows[#p.lookRows + 1] = { num = num }
+    p.slotDD = Drop("slotBg", L.SLOTBG, L.SLOTBG_HINT, { { "plain", L.SLOTBG_PLAIN }, { "icon", L.SLOTBG_ICON } }, "plain").dd
+    p.filterRow = CheckRow(c, L.FILTERBAR, L.FILTERBAR_HINT, function(on) SetGlobal("filterBar", on) end)
+    p.lookRows[#p.lookRows + 1] = { row = p.filterRow, key = "filterBar" }
+    p.lookHint = Text(c, "GameFontNormalSmall")
+    p.lookHint:SetWidth(INNER)
+    p.lookHint:SetTextColor(0.8, 0.8, 0.8)
+    p.lookHint:SetText(L.LOOK_HINT)
+end
+
+-- Rahmen (ab 0.18): im Peon-Design der Metallrahmen des Hauptfensters ohne rundes Bild, darin ein Bereich mit
+-- demselben Hintergrund und derselben Transparenz. Im Blizzard-Design wie bisher.
+local function NewFrame(w)
+    local p
+    if w.peon then
+        local ok, f = pcall(CreateFrame, "Frame", nil, w.frame, "PortraitFrameTemplate")
+        if ok and f then
+            p = f
+            local hide = rawget(_G, "ButtonFrameTemplate_HidePortrait")
+            if type(hide) == "function" then pcall(hide, p) end
+            local pc = rawget(p, "PortraitContainer")
+            if type(pc) == "table" and pc.Hide then pc:Hide() end
+            local pt = rawget(p, "portrait")
+            if type(pt) == "table" and pt.Hide then pt:Hide() end
+            p.peonLook = true
+        end
+    end
+    if not p then
+        local ok = pcall(function() p = CreateFrame("Frame", nil, w.frame, "BasicFrameTemplateWithInset") end)
+        if not ok or not p then
+            p = CreateFrame("Frame", nil, w.frame, "BackdropTemplate")
+            if p.SetBackdrop then
+                pcall(p.SetBackdrop, p, { bgFile = "Interface\DialogFrame\UI-DialogBox-Background",
+                    edgeFile = "Interface\DialogFrame\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 24,
+                    insets = { left = 6, right = 6, top = 6, bottom = 6 } })
+            end
+        end
+    end
+    if p.peonLook then
+        local UI = rawget(Peon, "UI")
+        if type(UI) == "table" and type(UI.Panel) == "function" then
+            local ok, panel = pcall(UI.Panel, p, "left")
+            if ok and panel then
+                panel:SetPoint("TOPLEFT", p, "TOPLEFT", 4, -(CONTENT_TOP - 4))
+                panel:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -4, 4)
+                panel:SetFrameLevel(math.max(1, (p:GetFrameLevel() or 1) + 1))
+                p.inset = panel
+            end
+        end
+        -- Hintergrund und Transparenz wie im Hauptfenster (Window:ApplyAlpha, ns.PaintBackground)
+        p.ApplyLook = function()
+            local a = ns.BgAlpha()
+            local list = { rawget(p, "Bg"), rawget(p, "Background"), rawget(p, "TopTileStreaks"),
+                           p.inset and rawget(p.inset, "Background") }
+            for i = 1, 4 do
+                local tex = list[i]
+                if type(tex) == "table" and type(tex.SetAlpha) == "function" then pcall(tex.SetAlpha, tex, a) end
+            end
+            p.bgAlpha = a
+            ns.PaintBackground(p, p.inset)
+        end
+        p.ApplyLook()
+    end
+    return p
+end
+
+local function Build(w)
+    local p = NewFrame(w)
     w.setup = p
     p:SetWidth(WIDTH)
     p:EnableMouse(true)
@@ -703,15 +893,19 @@ local function Build(w)
     end
     title:SetText(L.SETUP_TITLE)
 
-    p.catsScroll, p.content = Scroll(p, -64)
-    p.layoutScroll, p.lcontent = Scroll(p, -64)
+    p.catsScroll, p.content = Scroll(p, -CONTENT_TOP)
+    p.zonesScroll, p.zcontent = Scroll(p, -CONTENT_TOP)
+    p.layoutScroll, p.lcontent = Scroll(p, -CONTENT_TOP)
+    p.lookScroll, p.lookContent = Scroll(p, -CONTENT_TOP)
     BuildCatsTab(w, p)
+    BuildZonesTab(w, p)
     BuildLayoutTab(w, p)
+    BuildLookTab(w, p)
     BuildTabs(w, p)
 
     p:SetScript("OnShow", function()
         Anchor(w)
-        ShowTab(w, mod.db.setupTab == "layout" and "layout" or "cats")
+        ShowTab(w, TAB_KEYS[mod.db.setupTab] and mod.db.setupTab or "cats")
         Refresh(w)
     end)
     local function Update() if p:IsShown() then mod:Call("Einstellen", Refresh, w) end end
@@ -742,11 +936,29 @@ function Window:AddCatsCheck()
     return c
 end
 
+-- Ab 0.18 ein Zahnrad rechts neben der Suche (Wunsch KarloDerBaer), vorher ein Knopf rechts in der Knopfreihe
+local GEAR = 22
 function Window:AddSetupButton()
     local w = self
     self:AddCatsCheck()   -- ab 0.16
-    local b = ns.SmallButton(self.frame, L.BTN_SETUP, 90, L.BTN_SETUP_TIP, function() w:ToggleSetup() end)
-    b:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -12, -55)
+    local b = CreateFrame("Button", nil, self.frame)
+    b:SetSize(GEAR, GEAR)
+    b:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+    b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    b:SetScript("OnClick", function() w:ToggleSetup() end)
+    b:SetScript("OnMouseDown", function(self) local t = self:GetNormalTexture() if t then t:SetPoint("TOPLEFT", 1, -1) t:SetPoint("BOTTOMRIGHT", 1, -1) end end)
+    b:SetScript("OnMouseUp", function(self) local t = self:GetNormalTexture() if t then t:SetAllPoints() end end)
+    Tip(b, L.BTN_SETUP, L.BTN_SETUP_TIP)
+    b.text = L.BTN_SETUP
+    if self.search then
+        -- die Suche ruckt um das Zahnrad nach links
+        self.search:ClearAllPoints()
+        self.search:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -12 - GEAR - 4, -30)
+        b:SetPoint("LEFT", self.search, "RIGHT", 4, 0)
+        self.searchExtra = GEAR + 4
+    else
+        b:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -12, -29)
+    end
     self.setupBtn = b
     return b
 end

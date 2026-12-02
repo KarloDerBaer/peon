@@ -508,7 +508,7 @@ local function BuildCharDropdown(w, width)
 end
 
 -- Knoepfe Taschen, Bank, Gildenbank. Bis 0.9 nur in der gespeicherten Ansicht an Stelle der Taschenleiste,
--- ab 0.10 immer sichtbar und mittig zwischen Sortieren und Einstellen (Wunsch KarloDerBaer): So zeigt auch der
+-- ab 0.10 immer sichtbar und mittig zwischen Sortieren und dem rechten Rand (Wunsch KarloDerBaer): So zeigt auch der
 -- eingeloggte Charakter seine Bank unterwegs.
 local ORT_LIST = { { "bags", "SAVED_BTN_BAGS" }, { "bank", "SAVED_BTN_BANK" }, { "guild", "SAVED_BTN_GUILD" } }
 local function BuildOrtBar(w)
@@ -518,7 +518,8 @@ local function BuildOrtBar(w)
     mid:SetHeight(22)
     if w.catsCheck then mid:SetPoint("LEFT", w.catsCheck.label, "RIGHT", 4, 0)   -- ab 0.16 hinter dem Haekchen Kategorien
     elseif w.sortBtn then mid:SetPoint("LEFT", w.sortBtn, "RIGHT", 0, 0) else mid:SetPoint("LEFT", w.buttons, "LEFT", 0, 0) end
-    if w.setupBtn then mid:SetPoint("RIGHT", w.setupBtn, "LEFT", 0, 0) else mid:SetPoint("RIGHT", w.frame, "TOPRIGHT", -12, -65) end
+    -- ab 0.18 steht "Einstellen" als Zahnrad neben der Suche, die Knoepfe reichen bis zum rechten Rand
+    mid:SetPoint("RIGHT", w.frame, "TOPRIGHT", -12, -65)
     local bar = CreateFrame("Frame", nil, w.frame)
     bar:SetPoint("CENTER", mid, "CENTER", 0, 0)
     bar:SetSize(3 * 70 - 4, 22)
@@ -559,7 +560,7 @@ function ns.PlaceCharDD(w, width)
     if not dd then return end
     local left = w.barX or 10
     if mod.db.bagBar then left = left + (w.bar:GetWidth() or 0) + DD_GAP end
-    local searchW = w.search and w.search:GetWidth() or 0
+    local searchW = (w.search and w.search:GetWidth() or 0) + (w.searchExtra or 0)   -- ab 0.18 mit Zahnrad
     w.minW = math.max(w.baseMinW or 330, left + DD_MIN + DD_GAP + searchW + RIGHT_PAD)
     width = width or w.frame:GetWidth() or w.minW
     local avail = width - RIGHT_PAD - searchW - DD_GAP - left

@@ -1,6 +1,6 @@
 # Peon: Stand je Modul
 
-Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.17.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.6.1.
+Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.18.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.6.1 / Tribute 0.1.0 (nur Entwicklung).
 
 Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und was wirklich noch offen ist. Kurz halten, höchstens etwa 15 Zeilen je Modul.
 
@@ -152,7 +152,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Optionsseite (ab 0.5.0, Leitfaden für Einstellungen): Reiter Allgemein mit der Liste der Einträge, Anzeige, Erweitert.
 - Befehle: `/peon panel`, `/peon debug panel`.
 
-## Peon_Bags – 0.17.0 (Taschen, Bank, Gildenbank)
+## Peon_Bags – 0.18.0 (Taschen, Bank, Gildenbank)
 
 - Dateien: Locales.lua, Bags.lua, Groups.lua, Zones.lua, Extras.lua, Slots.lua, Window.lua, Setup.lua, Inventory.lua, Keyring.lua, Bank.lua, Guild.lua, Saved.lua, Options.lua. Konzepte `docs\konzepte\bags\` (Konzept, Bereiche, Anordnung, Layout, Bereiche und Design), gespeicherte Ansicht in `docs\konzepte\ledger\Peon_Ledger_Schlank.md` Abschnitt 3.3.
 - SavedVariables `PeonBagsDB` (Konto): je Fenster (`bag`, `bank`, `guild`) Spalten, Größe, Anordnung, abgewählte Kategorien und Bereiche, eingeklappte Abschnitte, Layout (`Fill`, `Narrow`, ab 0.11 `Balance` und `Stack`, `FreeStack`, `Empty`, `AutoCols`, `Widths`, ab 0.12 `Merge` und `ZonesOff`), dazu `groups` und `groupItems` (eigene Kategorien, bis 0.11 „eigene Bereiche“), ab 0.12 `zones` und `zoneCats` (Bereiche), `catOrder`, `layoutVer` (4), `pos`, automatisch öffnen (`auto…`), ab 0.10 `keyWithBags`, `holdLayout` (ab 0.12 `mouse`, `close`, `off`), ab 0.12 `style`, `transparency`, `filterBar` (ab 0.13 Standard aus), `filterOff`, `footParts`, `footCurrencies`, ab 0.13 `slotBg` (plain, icon), ab 0.16 `<Fenster>ShowCats` (Häkchen Kategorien, fasst die Kategorien zusammen), ab 0.17 `<Fenster>CatTitles` (Überschriften der Kategorien, Reiter Layout), ab 0.14 `bgStyle` (brown, light, grey) und `generalAt` (Platz von „Allgemein“ unter den Bereichen, Reihenfolge über `ns.ZoneOrder`). Ab 0.12 gehören eigene Kategorien, Bereiche, Reihenfolge und Auswahl je Fenster zum Profil (`keepInProfile`), nur `pos` und `layoutVer` bleiben fürs Konto.
@@ -164,10 +164,11 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Peon-Design (ab 0.12): `ns.PeonStyle()` gilt ab dem Laden. Reiter unten `w.bottomTabs` aus `Peon.UI.BottomTabs`, Schlüsselbund als Reiter (`ns.keyTab`, `ns.ShowKeyTab`). Das eigene Schlüsselbund-Fenster gibt es nur im Blizzard-Design.
 - Zeilen ausgleichen und Stapeln (ab 0.11): `ns.PlanBalanced` in `Window.lua`, aufgerufen von `ns.PlanLayout` bei `balance`. Plant alle Zeilen zusammen auf die kleinste Höhe, Abschnitte mindestens 3 Spalten breit. Gestapelte Abschnitte haben dasselbe `x` und ein `dy` in der Zeile.
 - Braucht Peon API 11 (Reiter), Hinweise als Tooltip ab API 29, Bags-Profil ab API 30.
-- Optionsseite (ab 0.9.0, Leitfaden für Einstellungen): Reiter Allgemein, Anzeige, Erweitert. Eigene Bereiche nur im Fenster über „Einstellen“.
+- Optionsseite (ab 0.9.0, Leitfaden für Einstellungen): Reiter Allgemein, Anzeige, Erweitert. Ab 0.18 steht dort nichts, was das Fenster „Einstellen“ bietet (Spalten, Anordnung, Profil, Aussehen, Schnellfilter).
+- Fenster „Einstellen“ (`Setup.lua`, ab 0.18 Zahnrad neben der Suche): Reiter Kategorien, Bereiche, Layout, Aussehen als Taskleiste (`ns.TaskTabs`). Im Peon-Design Metallrahmen ohne rundes Bild, Hintergrund über `ns.PaintBackground` und `ns.BgAlpha` wie das Hauptfenster.
 - Befehle: `/peon bags`, `/peon bags optionen`, `/peon bags debug`.
 - Gebaut in 0.12.0, Anmerkungen von KarloDerBaer in 0.13.0 (Allgemein, leere Kategorien unten, hellerer Hintergrund, Plätze ohne Symbol, Schnellfilter aus) und 0.14.0 (Reiter der Bereiche, Allgemein verschiebbar, Übrige in Bereiche, brauner Hintergrund). Konzept `docs\konzepte\bags\Peon_Bags_Bereiche_und_Design.md` (B1 bis B6). Liegt KarloDerBaer zur Prüfung vor.
-- Offen: Fenster „Einstellen“ übersichtlicher und im Peon-Design, Konzept `docs\konzepte\bags\Peon_Bags_Einstellen.md` (von KarloDerBaer angenommen am 02.12.2026). Bauabschnitte E1 Aussehen, E2 Reiter Layout, E3 Reiter Kategorien und Bereiche, E4 Hauptfenster.
+- Offen: Fenster „Einstellen“ übersichtlicher und im Peon-Design, Konzept `docs\konzepte\bags\Peon_Bags_Einstellen.md` (von KarloDerBaer angenommen am 02.12.2026). E1 Aussehen gebaut in 0.18.0. Offen sind E2 Reiter Layout, E3 Reiter Kategorien und Bereiche, E4 Hauptfenster.
 - Offen: Gildenbank speichern und zeigen (Ledger-Konzept S6, erst wenn mit einer Gildenbank prüfbar). Ledger 0.18.0 nutzt `ShowSaved` und `HasSaved` für Taschen und Bank.
 
 ## Peon_Profession – 0.8.0 (Berufe)
@@ -192,6 +193,16 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Optionsseite (ab 0.6.0, Leitfaden für Einstellungen): nur Allgemein mit Knopf „Gruppensuche öffnen“ und dem Schalter `show`. Die Prüfung läuft über `/peon warhorn pruefen`, alle weiteren Einstellungen stehen im Fenster.
 - Befehle: `/warhorn`, `/warhorn suchen`, `/warhorn optionen`, `/peon warhorn`, `/peon warhorn pruefen`, `/peon debug warhorn`.
 - Weitere Ideen zu Dungeons und Raids gibt KarloDerBaer einzeln vor.
+
+## Peon_Tribute – 0.1.0 (Abgaben an NPC, nur Entwicklung)
+
+- Dateien: Locales.lua, Tribute.lua, Panel.lua, Options.lua, Bindings.xml. Konzept `docs\konzepte\tribute\Peon_Tribute_Konzept.md`.
+- In `scripts
+elease.json` als `local`: kommt in kein Release, bis KarloDerBaer es freigibt. Testen über die Junction (Entwicklung).
+- SavedVariables `PeonTributeDB` (Konto): `enabled`, `auto`, `chat`, `panel`, `quests[questID] = { title, npc, items = { { id, need, name } }, n, faction, choice }` (bleibt bei „Standardwerte“).
+- Braucht Peon API 18 (`Peon.UI`). Tastenbelegung „Nächster Schritt der Abgabe“ unter Peon Tribute.
+- Befehle: `/tribute`, `/tribute liste`, `/tribute vergessen <ID>`, `/tribute stopp`, `/peon tribute`, `/peon debug tribute`.
+- Stand: Bauabschnitte T1 und T2. Offen: Test am NPC (öffnet sich das Fenster nach der Abgabe wieder, geht die Abgabe ohne Tastendruck), danach T3 (Ruf und Währung im Feld) und T4 (Liste der Quests, Rufgrenze, feste Belohnung in den Einstellungen).
 
 ## Projektordner <Repo>
 

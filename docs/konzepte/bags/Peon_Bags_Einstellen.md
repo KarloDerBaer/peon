@@ -86,7 +86,7 @@ Eine Leiste, die nicht mitrollt: links das Profil als Auswahlliste, rechts ein Z
 
 ## 7. Bauabschnitte
 
-1. **E1 Aussehen:** Rahmen, Hintergrund, Reiter und Bedienelemente aus `Peon.UI`, Reiter Aussehen, Zahnrad statt Knopf, Optionsseite bereinigt.
+1. **E1 Aussehen:** Rahmen, Hintergrund, Reiter und Bedienelemente aus `Peon.UI`, Reiter Aussehen, Zahnrad statt Knopf, Optionsseite bereinigt. Gebaut in Bags 0.18.0, dabei schon die Reiter Kategorien und Bereiche getrennt.
 2. **E2 Reiter Layout:** Aufbau mit „Feinheiten“, Ausblenden statt Ausgrauen, Auswahlliste für leere eigene Kategorien.
 3. **E3 Reiter Kategorien und Bereiche:** Aufteilung, Pfeile bei Maus darüber, feste Leiste unten.
 4. **E4 Hauptfenster:** Überschriften, Minus-Knöpfe, leere Plätze.

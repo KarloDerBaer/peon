@@ -376,8 +376,7 @@ end
 
 -- Transparenz des Hintergrunds (ab 0.12): nur die Hintergruende, Plaetze, Schrift und Rahmen bleiben voll sichtbar
 function Window:ApplyAlpha()
-    local t = tonumber(mod.db and mod.db.transparency) or 0
-    local a = math.max(0.1, 1 - t / 100)
+    local a = ns.BgAlpha()
     local f = self.frame
     local list = { rawget(f, "Bg"), rawget(f, "Background"), rawget(f, "TopTileStreaks"),
                    self.inset and rawget(self.inset, "Background"), self.inset and rawget(self.inset, "Bg"),
@@ -393,20 +392,20 @@ end
 -- Hintergrund hinter den Plaetzen im Peon-Design (ab 0.14, Einstellung bgStyle):
 --   brown: Grafik der linken Spalte in Broker, so vergroessert, dass sie die Flaeche fuellt, ohne verzerrt zu werden
 --   light: helles Grau, grey: das Grau der Formulare im Auktionshaus (wie 0.13)
+-- Ab 0.18 fuer jeden Bereich: owner merkt sich die Grafik (bgTex) und die Deckkraft (bgAlpha), p ist der Bereich.
 local BROWN = { "auctionhouse-background-categories", 138, 433 }
-function Window:ApplyBackground()
-    local p = self.inset
+function ns.PaintBackground(owner, p)
     if not p then return end
     local style = mod.db and mod.db.bgStyle or "brown"
-    local tex = self.bgTex
+    local tex = owner.bgTex
     if not tex then
         tex = p:CreateTexture(nil, "BACKGROUND", nil, 2)
         tex:SetPoint("TOPLEFT", 3, -3)
         tex:SetPoint("BOTTOMRIGHT", -3, 3)
-        self.bgTex = tex
-        if p.HookScript then p:HookScript("OnSizeChanged", function() self:ApplyBackground() end) end
+        owner.bgTex = tex
+        if p.HookScript then p:HookScript("OnSizeChanged", function() ns.PaintBackground(owner, p) end) end
     end
-    tex:SetAlpha(self.bgAlpha or 1)
+    tex:SetAlpha(owner.bgAlpha or 1)
     if style == "grey" then tex:Hide() return end
     tex:Show()
     if style == "light" then
@@ -432,6 +431,16 @@ function Window:ApplyBackground()
     local l, r, t, b = info.leftTexCoord or 0, info.rightTexCoord or 1, info.topTexCoord or 0, info.bottomTexCoord or 1
     local u0, v0 = (1 - cw) / 2, (1 - ch) / 2
     tex:SetTexCoord(l + (r - l) * u0, l + (r - l) * (u0 + cw), t + (b - t) * v0, t + (b - t) * (v0 + ch))
+end
+
+function Window:ApplyBackground()
+    ns.PaintBackground(self, self.inset)
+end
+
+-- Deckkraft der Hintergruende nach der Einstellung transparency (ab 0.18 auch fuer das Fenster Einstellen)
+function ns.BgAlpha()
+    local t = tonumber(mod.db and mod.db.transparency) or 0
+    return math.max(0.1, 1 - t / 100)
 end
 
 ---------------------------------------------------------------------------
@@ -1058,9 +1067,9 @@ end
 -- der gewaehlte hell mit goldener Unterkante, unter dem Band eine goldene Linie als Grenze zum Bereich.
 local BAR_H = TAB_H - 4   -- Hoehe des Bands, darunter 4 Punkte Abstand zum Inhalt
 
-local function TabBand(w)
-    if w.tabBand then return w.tabBand end
-    local band = CreateFrame("Frame", nil, w.frame)
+-- Band der Taskleiste (ab 0.18 auch fuer das Fenster Einstellen)
+local function NewBand(parent)
+    local band = CreateFrame("Frame", nil, parent)
     band:SetHeight(BAR_H)
     band.bg = band:CreateTexture(nil, "BACKGROUND")
     band.bg:SetAllPoints()
@@ -1075,15 +1084,20 @@ local function TabBand(w)
     band.line:SetPoint("BOTTOMRIGHT", 0, 0)
     band.line:SetHeight(1)
     band.line:SetColorTexture(1, 0.82, 0, 0.55)
+    return band
+end
+
+local function TabBand(w)
+    if w.tabBand then return w.tabBand end
+    local band = NewBand(w.frame)
     band:Hide()
     w.tabBand = band
     return band
 end
 
-local function ZoneTabButton(w, i)
-    local t = w.zoneTabBtns[i]
-    if t then return t end
-    t = CreateFrame("Button", nil, w.tabChild)
+-- flacher Knopf der Taskleiste (ab 0.18 auch fuer das Fenster Einstellen)
+local function FlatTab(parent)
+    local t = CreateFrame("Button", nil, parent)
     t:SetHeight(BAR_H - 4)
     t.bg = t:CreateTexture(nil, "BACKGROUND")
     t.bg:SetAllPoints()
@@ -1097,6 +1111,13 @@ local function ZoneTabButton(w, i)
     local hl = t:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.1)
+    return t
+end
+
+local function ZoneTabButton(w, i)
+    local t = w.zoneTabBtns[i]
+    if t then return t end
+    t = FlatTab(w.tabChild)
     t:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     t:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
@@ -1126,6 +1147,50 @@ local function TabLook(t, sel)
     end
     t.sel:SetShown(sel)
     t.peonSel = sel
+end
+
+-- Reiter als Taskleiste fuer andere Fenster (ab 0.18, Fenster Einstellen, Konzept Peon_Bags_Einstellen.md):
+-- Band ueber die volle Breite, darin gleich breite Knoepfe. defs = { { key, text, tip }, ... }
+-- Rueckgabe wie Peon.UI.TopTabs: Liste der Knoepfe, tabs:Select(key), tabs.selected, dazu tabs.band
+function ns.TaskTabs(parent, defs, onSelect)
+    local band = NewBand(parent)
+    local tabs = { band = band }
+    local function Select(key)
+        for _, t in ipairs(tabs) do TabLook(t, t.key == key) end
+        tabs.selected = key
+        if onSelect then onSelect(key) end
+    end
+    for i, d in ipairs(defs) do
+        local t = FlatTab(band)
+        t.key = d[1]
+        t.label:SetText(d[2])
+        t:SetScript("OnClick", function() Select(d[1]) end)
+        if d[3] then
+            t:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(d[2], 1, 1, 1)
+                GameTooltip:AddLine(d[3], nil, nil, nil, true)
+                GameTooltip:Show()
+            end)
+            t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        TabLook(t, false)
+        tabs[i] = t
+    end
+    function tabs.Layout()
+        local w = band:GetWidth()
+        if not ns.Num(w) or w <= 0 then return end
+        local n = #tabs
+        local bw = math.floor((w - 4 - 3 * (n - 1)) / n)
+        for i, t in ipairs(tabs) do
+            t:ClearAllPoints()
+            t:SetPoint("LEFT", band, "LEFT", 2 + (i - 1) * (bw + 3), 0)
+            t:SetWidth(bw)
+        end
+    end
+    if band.HookScript then band:HookScript("OnSizeChanged", tabs.Layout) end
+    tabs.Select = function(_, key) Select(key) end
+    return tabs
 end
 
 -- Reiter anordnen. top = Abstand von oben im Fenster, full = Breite des Inhalts. Rueckgabe: sichtbar?

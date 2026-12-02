@@ -2,6 +2,22 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.18.0
+
+Kurz: „Einstellen“ ist jetzt ein Zahnrad neben der Suche. Das Fenster hat vier Reiter: Kategorien, Bereiche, Layout und Aussehen.
+Kurz: Im Peon-Design sieht das Fenster „Einstellen“ aus wie das Taschenfenster, mit demselben Hintergrund und derselben Transparenz.
+Kurz: Hintergrund, Transparenz, Design und Schnellfilter stellst du jetzt im Reiter Aussehen ein. Die Optionsseite zeigt nur noch, was es dort nicht gibt.
+
+- 0.18.0 (02.12.2026, Konzept `Peon_Bags_Einstellen.md`, Bauabschnitt E1, Entscheidungen KarloDerBaer):
+  - **Neu, Reiter als Taskleiste** (`ns.TaskTabs` in `Window.lua`, dieselben flachen Knöpfe wie die Reiter der Bereiche): Kategorien, Bereiche, Layout, Aussehen, gleich breit, mit Tooltip. In beiden Designs.
+  - **Neu, Reiter Bereiche:** Die Bereiche stehen nicht mehr unten im Reiter Kategorien. Bei Klassisch steht dort ein kurzer Hinweis.
+  - **Neu, Reiter Aussehen:** Design, Hintergrund, Transparenz (in Schritten von 5), Hintergrund der Plätze und Schnellfilter. Gilt für alle Fenster.
+  - **Geändert, Peon-Design:** Das Fenster „Einstellen“ hat den Metallrahmen des Taschenfensters ohne rundes Bild und darin einen Bereich mit demselben Hintergrund (`ns.PaintBackground`) und derselben Transparenz (`ns.BgAlpha`). Im Blizzard-Design bleibt der graue Rahmen.
+  - **Geändert:** Überschriften im Fenster „Einstellen“ haben eine feine Linie darunter. Die Bildlaufleiste erscheint nur, wenn der Inhalt nicht passt.
+  - **Geändert:** „Einstellen“ ist ein Zahnrad rechts neben der Suche, die Suche rückt dafür nach links. Die Knöpfe Taschen, Bank und Gilde im Blizzard-Design reichen jetzt bis zum rechten Rand.
+  - **Entfernt von der Optionsseite:** Spalten und Anordnung je Fenster, Profil, Design, Hintergrund, Transparenz, Hintergrund der Plätze und Schnellfilter. Alles steht im Fenster „Einstellen“.
+  - Tests: `test_bags.lua`.
+
 ## 0.17.0
 
 Kurz: Unter „Einstellen“, Reiter Layout, kannst du die Überschriften der Kategorien ausblenden. Die Kategorien bleiben dabei getrennt an ihrem Platz.

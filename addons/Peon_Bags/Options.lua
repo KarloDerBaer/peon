@@ -86,36 +86,13 @@ function ns.AddAutoOptions(page, col)
     return page:Add(col, c)
 end
 
--- Bags-Profil (ab 0.12, Kern-API 30): Name des Profils und Knopf mit Auswahl
-function ns.AddProfileOptions(page, col)
-    local mod = ns.mod
-    local c = page:NewContainer(46)
-    c.label = L.PROFILE_LABEL
-    local title = c:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    title:SetPoint("TOPLEFT", 0, 0)
-    title:SetText(L.PROFILE_LABEL)
-    local b = ns.SmallButton(c, "", 220, nil, function(self)
-        if ns.ShowMenu and ns.ProfileMenuItems then ns.ShowMenu(self, ns.ProfileMenuItems()) end
-    end)
-    b:SetPoint("TOPLEFT", 0, -16)
-    c.button = b
-    page:AddHint(c, L.PROFILE_TIP, -42)
-    c.Refresh = function()
-        if not mod.db then return end
-        local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
-        b:SetText(has and ns.ProfileLabel() or L.PROFILE_OLD_PEON)
-        if has then b:Enable() else b:Disable() end
-    end
-    ns.OnProfileChanged = function() c.Refresh() end
-    return page:Add(col, c)
-end
-
 -- Seite (ab 0.9.0 mit den Reitern Allgemein, Anzeige, Erweitert nach dem Leitfaden fuer Einstellungen)
+-- Ab 0.18 (Entscheidung KarloDerBaer): Was das Fenster "Einstellen" bietet (Spalten, Anordnung, Profil, Aussehen,
+-- Schnellfilter), steht nicht mehr hier.
 function ns.CreateOptions()
     local mod = ns.mod
     if not mod or mod.page then return end
     local page = mod:NewOptionsPage({ desc = L.DESC, tipHints = true })   -- Hinweise als Tooltip (Kern-API 29)
-    local layouts = { { "classic", L.LAYOUT_CLASSIC }, { "type", L.LAYOUT_TYPE }, { "custom", L.LAYOUT_CUSTOM } }
     page:Tabs({ { "general", L.TAB_GENERAL }, { "display", L.TAB_DISPLAY }, { "advanced", L.TAB_ADVANCED } }, -58)
 
     -- Allgemein: ersetzen und automatisch oeffnen
@@ -123,26 +100,14 @@ function ns.CreateOptions()
     page:Add(left, page:Check("replace", L.REPLACE, L.REPLACE_HINT), 4)
     page:Add(left, page:Check("replaceGuild", L.REPLACE_GUILD, L.REPLACE_GUILD_HINT), 8)
     page:Add(left, page:Text(function() return ns.BagnonLoaded() and L.STATUS_BAGNON or L.STATUS_OK end), 16)
-    page:Add(left, page:Header(L.HDR_PROFILE), 6)   -- ab 0.12
-    ns.AddProfileOptions(page, left)
     local right = page:Column(330, -96, "general")
     page:Add(right, page:Header(L.HDR_AUTO), 6)
     ns.AddAutoOptions(page, right)
-    -- ab 0.12: Aussehen
-    page:Add(right, page:Header(L.HDR_LOOK), 6)
-    page:Add(right, page:Dropdown("style", L.STYLE, { { "peon", L.STYLE_PEON }, { "blizzard", L.STYLE_BLIZZARD } }, L.STYLE_HINT))
-    page:Add(right, page:Dropdown("bgStyle", L.BGSTYLE, { { "brown", L.BGSTYLE_BROWN }, { "light", L.BGSTYLE_LIGHT },
-        { "grey", L.BGSTYLE_GREY } }, L.BGSTYLE_HINT))                                    -- ab 0.14
-    page:Add(right, page:Slider("transparency", L.TRANSPARENCY, L.TRANSPARENCY_HINT, "%"))
-    page:Add(right, page:Dropdown("slotBg", L.SLOTBG, { { "plain", L.SLOTBG_PLAIN }, { "icon", L.SLOTBG_ICON } }, L.SLOTBG_HINT))   -- ab 0.13
-    page:Add(right, page:Check("filterBar", L.FILTERBAR, L.FILTERBAR_HINT), 4)
 
     -- Anzeige: Fenster und Plaetze
     local look = page:Column(16, -96, "display")
     page:Add(look, page:Header(L.HDR_BAGS), 6)
-    page:Add(look, page:Slider("bagCols", L.COLS))
     page:Add(look, page:Slider("bagScale", L.SCALE, nil, "%"))
-    page:Add(look, page:Dropdown("bagLayout", L.LAYOUT, layouts, L.LAYOUT_HINT))
     page:Add(look, page:Check("bagBar", L.BAGBAR, L.BAGBAR_HINT), 4)
     page:Add(look, page:Check("keyWithBags", L.KEY_WITH_BAGS, L.KEY_WITH_BAGS_HINT), 4)   -- ab 0.10
     page:Add(look, page:Dropdown("holdLayout", L.HOLD_LAYOUT, { { "mouse", L.HOLD_MOUSE }, { "close", L.HOLD_CLOSE },
@@ -154,13 +119,9 @@ function ns.CreateOptions()
 
     local lookRight = page:Column(330, -96, "display")
     page:Add(lookRight, page:Header(L.HDR_BANK), 6)
-    page:Add(lookRight, page:Slider("bankCols", L.COLS))
-    page:Add(lookRight, page:Slider("bankScale", L.SCALE, nil, "%"))
-    page:Add(lookRight, page:Dropdown("bankLayout", L.LAYOUT, layouts, L.LAYOUT_HINT), 16)
+    page:Add(lookRight, page:Slider("bankScale", L.SCALE, nil, "%"), 16)
     page:Add(lookRight, page:Header(L.HDR_GUILD), 6)
-    page:Add(lookRight, page:Slider("guildCols", L.COLS))
     page:Add(lookRight, page:Slider("guildScale", L.SCALE, nil, "%"))
-    page:Add(lookRight, page:Dropdown("guildLayout", L.LAYOUT, layouts, L.LAYOUT_HINT))
 
     -- Erweitert: Fensterpositionen, gespeicherte Charaktere
     local adv = page:Column(16, -96, "advanced")

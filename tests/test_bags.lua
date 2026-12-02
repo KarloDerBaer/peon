@@ -262,7 +262,7 @@ local function headerOf(win, text)
   for _, h in ipairs(win.headers) do if h.shown and h.text == text then return h end end
 end
 check(w.sortBtn and w.sortBtn.points[1][4] == 0, "Sortieren steht ganz links")
-check(w.setupBtn and w.setupBtn.text == "Einstellen" and w.setupBtn.points[1][1] == "TOPRIGHT", "Einstellen steht rechts")
+check(w.setupBtn and w.setupBtn.text == "Einstellen" and w.setupBtn.points[1][2] == w.search and w.search.points[1][4] == -38, "0.18: Einstellen als Zahnrad rechts neben der Suche")
 check(w.layoutBtn == nil, "kein Knopf 'Nach Art' mehr")
 w.setupBtn.scripts.OnClick(w.setupBtn, "LeftButton")
 local sp = w.setup
@@ -678,6 +678,12 @@ do
     if c.boxes then auto = c end
   end
   check(not hasList, "keine Liste der Bereiche mehr auf der Seite")
+  -- ab 0.18: nichts, was im Fenster Einstellen steht
+  local L, dup = ns.L, {}
+  local inSetup = { [L.COLS] = true, [L.LAYOUT] = true, [L.STYLE] = true, [L.BGSTYLE] = true, [L.TRANSPARENCY] = true,
+                    [L.SLOTBG] = true, [L.FILTERBAR] = true, [L.PROFILE_LABEL] = true }
+  for _, c in ipairs(page.controls) do if c.label and inSetup[c.label] then dup[#dup + 1] = c.label end end
+  check(#dup == 0, "0.18: Optionsseite ohne Einstellungen aus dem Fenster Einstellen " .. table.concat(dup, ","))
   check(auto and #auto.boxes == 6 and auto.hint, "Block automatisch oeffnen mit sechs Haken und Tooltip")
   PeonBagsDB.autoTrade = true
   auto.Refresh()
@@ -1032,8 +1038,9 @@ do
   ns.ShowBags()
   if not sp:IsShown() then w:ToggleSetup() end
   check(sp.catsScroll:IsShown() and not sp.layoutScroll:IsShown(), "Reiter Kategorien zuerst")
-  check(sp.tabs and #sp.tabs == 2, "zwei Reiter")
-  sp.tabs[2].scripts.OnClick(sp.tabs[2])
+  check(sp.tabs and #sp.tabs == 4 and sp.tabs[2].key == "zones" and sp.tabs[4].key == "look", "0.18: vier Reiter als Taskleiste")
+  check(sp.tabs.band and sp.tabs[1].sel.shown and not sp.tabs[3].sel.shown, "0.18: gewaehlter Reiter mit goldener Kante")
+  sp.tabs[3].scripts.OnClick(sp.tabs[3])
   check(PeonBagsDB.setupTab == "layout" and sp.layoutScroll:IsShown() and not sp.catsScroll:IsShown(), "Klick auf Layout wechselt den Reiter")
   w:ToggleSetup(); w:ToggleSetup()
   check(sp.layoutScroll:IsShown(), "Reiter bleibt gemerkt")
@@ -1071,6 +1078,25 @@ do
   sp.emptyBtns[1].scripts.OnClick(sp.emptyBtns[1])
   check(PeonBagsDB.bagEmpty == "hint" and sp.emptyBtns[1].peonOn and sp.preset.current == "custom", "Mit Hinweis gewaehlt")
   sp.preset.Choose("balanced")
+  -- ab 0.18: Reiter Bereiche
+  sp.tabs[2].scripts.OnClick(sp.tabs[2])
+  check(PeonBagsDB.setupTab == "zones" and sp.zonesScroll:IsShown() and not sp.catsScroll:IsShown(), "0.18: Reiter Bereiche")
+  check(sp.zoneHdr:GetParent() == sp.zcontent and not sp.zoneHint.shown, "0.18: Bereiche im eigenen Reiter, ohne Hinweis bei Nach Art")
+  -- ab 0.18: Reiter Aussehen, gilt fuer alle Fenster
+  sp.tabs[4].scripts.OnClick(sp.tabs[4])
+  check(sp.lookScroll:IsShown() and sp.bgDD and sp.slotDD and sp.styleDD and sp.alphaRow and sp.filterRow, "0.18: Reiter Aussehen")
+  local t0 = PeonBagsDB.transparency or 0
+  sp.alphaRow.plus.scripts.OnClick(sp.alphaRow.plus)
+  check(PeonBagsDB.transparency == t0 + 5 and sp.alphaRow.value.text.text == (t0 + 5) .. " %", "0.18: Transparenz in Schritten von 5")
+  sp.alphaRow.minus.scripts.OnClick(sp.alphaRow.minus)
+  sp.bgDD.Choose("grey")
+  check(PeonBagsDB.bgStyle == "grey" and sp.bgDD.current == "grey", "0.18: Hintergrund grau gewaehlt")
+  sp.bgDD.Choose("brown")
+  sp.filterRow.check.checked = true
+  sp.filterRow.check.scripts.OnClick(sp.filterRow.check)
+  check(PeonBagsDB.filterBar == true, "0.18: Schnellfilter im Reiter Aussehen")
+  sp.filterRow.check.checked = false
+  sp.filterRow.check.scripts.OnClick(sp.filterRow.check)
   w:SetupTab("cats")
   check(sp.catsScroll:IsShown() and PeonBagsDB.setupTab == "cats", "zurueck zu Kategorien")
   w:ToggleSetup()
@@ -1267,7 +1293,7 @@ do
   local dp = w.charDD.points[1]
   check(dp[1] == "TOPLEFT" and dp[2] == w.frame and dp[4] == w.barX + w.bar:GetWidth() + 8, "Auswahl neben der Taschenleiste")
   check(w.minW >= w.barX + w.bar:GetWidth() + 8 + 100 + 8 + w.search:GetWidth() + 12 and w.frame.w >= w.minW, "Mindestbreite fuer Leiste, Auswahl und Suche")
-  check(w.ortBar.points[1][2] == w.ortMid and w.ortMid.points[1][2] == w.catsCheck.label and w.ortMid.points[2][2] == w.setupBtn, "Ortknoepfe mittig zwischen Haekchen Kategorien (ab 0.16) und Einstellen")
+  check(w.ortBar.points[1][2] == w.ortMid and w.ortMid.points[1][2] == w.catsCheck.label and w.ortMid.points[2][2] == w.frame and w.ortMid.points[2][4] == -12, "Ortknoepfe mittig zwischen Haekchen Kategorien (ab 0.16) und rechtem Rand (ab 0.18)")
   mod:ShowSaved("Anna Beispiel")
 
   -- Bank unterwegs: eigener Charakter, mit den Einstellungen der Bank
