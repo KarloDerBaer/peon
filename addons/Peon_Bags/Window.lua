@@ -957,6 +957,13 @@ function Window:CatsShown()
     return self:Setting("ShowCats") ~= false or self:Layout() == "classic"
 end
 
+-- Ueberschriften der Kategorien ausblenden (ab 0.17, Einstellung CatTitles im Reiter Layout): Die Kategorien bleiben
+-- getrennt an ihrem Platz, nur ohne Ueberschrift. Beim Ziehen erscheinen die Ueberschriften wieder (Ziele zum Ablegen).
+function Window:CatTitlesHidden()
+    return self.useGroups and self:Setting("CatTitles") == false and self:Layout() ~= "classic"
+        and not ns.CursorItem() and not self.dragKey
+end
+
 function Window:HideCatHeaders(sections)
     if self.catsCheck then
         local classic = self:Layout() == "classic"
@@ -1189,14 +1196,17 @@ end
 ---------------------------------------------------------------------------
 -- Abschnitte auf Zeilen verteilen, rein rechnerisch (ab 0.7, vorher Teil von Arrange).
 -- blocks: { n = Plaetze, titled = mit Ueberschrift, headerW = Breite der Ueberschrift, folded, width = eigene Spalten }
--- o: { cols, pack, fill, narrow }
+-- o: { cols, pack, fill, narrow, hdrH, secGap }
 --   pack:   kleine Abschnitte teilen sich eine Zeile (ab 0.6). Ohne Ueberschrift oder volle Breite: allein.
+--   hdrH, secGap (ab 0.17): Hoehe der Ueberschrift und Abstand der Zeilen. Ohne Ueberschriften der Kategorien
+--           (Einstellung CatTitles) ist die Ueberschrift 0 hoch und der Abstand so gross wie nebeneinander.
 --   fill:   ein Abschnitt kommt in die erste Zeile, in der er noch Platz hat, nicht nur in die letzte.
 --   narrow: ein grosser Abschnitt (mehr Plaetze als Spalten) wird so schmal, wie es bei gleich vielen Reihen geht.
 --   width:  eigene Spaltenzahl des Abschnitts (Breite je Abschnitt), gilt vor narrow.
 -- Rueckgabe: { [i] = { x, y, c = Spalten der Plaetze, width, height } }, Hoehe
 function ns.PlanLayout(blocks, o)
     if o.balance and o.pack then return ns.PlanBalanced(blocks, o) end
+    local HDR_H, SEC_GAP = o.hdrH or HDR_H, o.secGap or SEC_GAP
     local cols = o.cols
     local step = SLOT + GAP
     local full = cols * step - GAP
@@ -1255,6 +1265,7 @@ end
 -- Abschnitte eines Stapels stehen an derselben Stelle x, p.dy ist der Abstand zur Oberkante der Zeile.
 local MIN_C = 3
 function ns.PlanBalanced(blocks, o)
+    local HDR_H, SEC_GAP = o.hdrH or HDR_H, o.secGap or SEC_GAP
     local cols = o.cols
     local step = SLOT + GAP
     local full = cols * step - GAP
@@ -1494,6 +1505,7 @@ end
 ns.WithGaps = WithGaps
 
 function ns.HoldLayout(blocks, frozen, o)
+    local HDR_H, SEC_GAP = o.hdrH or HDR_H, o.secGap or SEC_GAP
     local step = SLOT + GAP
     local res, lines, rest = {}, {}, {}
     local firstFrozen
@@ -1710,7 +1722,7 @@ function Window:PlanFresh(segs, blocks, opts)
         local best = Area(cols, TotalHeight(segs, heights))
         for c = cols - 1, 6, -1 do
             local o2 = { cols = c, pack = opts.pack, fill = opts.fill, narrow = opts.narrow,
-                         balance = opts.balance, stack = opts.stack }
+                         balance = opts.balance, stack = opts.stack, hdrH = opts.hdrH, secGap = opts.secGap }
             local p2, h2 = PlanSegments(segs, blocks, o2)
             local a = Area(c, TotalHeight(segs, h2))
             if a < best then best, cols, plans, heights = a, c, p2, h2 end
@@ -1794,6 +1806,8 @@ function Window:Arrange(sections, allButtons)
     self.content:SetPoint("TOPLEFT", PAD, -self.topH)
     sections = self:FilterSections(sections)
     sections = self:HideCatHeaders(sections)   -- ab 0.16
+    local noTitles = self:CatTitlesHidden()   -- ab 0.17
+    if noTitles then opts.hdrH, opts.secGap = 0, PACK_GAP end
 
     -- 1. Bloecke: Ueberschrift beschriften, Breite der Ueberschrift messen
     local blocks = {}
@@ -1811,12 +1825,18 @@ function Window:Arrange(sections, allButtons)
         end
         local n = #items
         if n > 0 or sec.keepEmpty then
-            local folded = sec.collapsed and sec.title ~= nil
+            -- ohne Ueberschriften (ab 0.17) laesst sich nichts einklappen, der Abschnitt bleibt aber fuer sich
+            local folded = sec.collapsed and sec.title ~= nil and not noTitles
             local wc = sec.key and widths[sec.key]
             local bl = { sec = sec, items = items, n = n, folded = folded, titled = sec.title ~= nil, key = sec.key,
                          width = ns.Num(wc) and wc or nil, headerW = 0, zone = sec.zone,
                          emptyBottom = sec.emptyBottom and #sec.items == 0 or nil }
-            if sec.title then
+            if sec.title and noTitles then
+                if sec.key then
+                    bl.entry = { key = sec.key, title = sec.name or sec.title }
+                    list[#list + 1] = bl.entry
+                end
+            elseif sec.title then
                 hi = hi + 1
                 local h = Header(self, hi)
                 -- Zeichen vor dem Namen zeigt, dass sich der Abschnitt einklappen laesst (ab 0.5)

@@ -375,6 +375,15 @@ local function RefreshLayout(w)
     -- Abschnitte
     local pack = w:Setting("Pack") ~= false
     y = Place(c, p.arrHdr, y, 20)
+    -- Ueberschriften der Kategorien (ab 0.17): nur, wenn das Fenster die Kategorien getrennt zeigt
+    if p.titlesRow then
+        local can = w:Layout() ~= "classic" and w:Setting("ShowCats") ~= false
+        p.titlesRow:SetShown(can)
+        if can then
+            p.titlesRow.check:SetChecked(w:Setting("CatTitles") ~= false)
+            y = Place(c, p.titlesRow, y, ROW)
+        end
+    end
     p.packRow.check:SetChecked(pack)
     y = Place(c, p.packRow, y, ROW)
     local balance = w:Setting("Balance") and true or false
@@ -570,6 +579,9 @@ local function BuildLayoutTab(w, p)
 
     p.arrHdr = Text(c, "GameFontNormal")
     p.arrHdr:SetText(L.HDR_ARRANGE)
+    if w.useGroups then   -- ab 0.17
+        p.titlesRow = CheckRow(c, L.CAT_TITLES, L.CAT_TITLES_TIP, function(on) w:Set("CatTitles", on) end)
+    end
     p.packRow = CheckRow(c, L.PACK, L.PACK_TIP, function(on) w:Set("Pack", on) end)
     p.balanceRow = CheckRow(c, L.BALANCE, L.BALANCE_TIP, function(on) w:Set("Balance", on) end)
     p.stackRow = CheckRow(c, L.STACK, L.STACK_TIP, function(on) w:Set("Stack", on) end)
@@ -712,8 +724,9 @@ end
 ---------------------------------------------------------------------------
 -- Knopf "Einstellen": rechts in der Knopfreihe
 ---------------------------------------------------------------------------
--- Haekchen "Kategorien" hinter den Knoepfen links (ab 0.16, Wunsch KarloDerBaer): angekreuzt mit den Ueberschriften
--- der Kategorien, sonst laufen die Gegenstaende je Bereich ohne Ueberschriften durch. Beim Ziehen immer mit.
+-- Haekchen "Kategorien" hinter den Knoepfen links (ab 0.16, Wunsch KarloDerBaer): angekreuzt steht jede Kategorie fuer
+-- sich, sonst laufen die Gegenstaende je Bereich ohne Abstand und Ueberschriften durch. Beim Ziehen immer mit.
+-- Nur die Ueberschriften ausblenden geht ab 0.17 im Reiter Layout (CatTitles).
 function Window:AddCatsCheck()
     local w = self
     local c = CreateFrame("CheckButton", nil, self.buttons, "UICheckButtonTemplate")

@@ -182,7 +182,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         bagEmpty     = "drag", bankEmpty = "drag", guildEmpty = "drag",   -- leere eigene Kategorien (ab 0.13 Standard: unten beim Ziehen)
         bagAutoCols  = false, bankAutoCols = false, guildAutoCols = false, -- Spaltenzahl automatisch
         bagMerge     = false, bankMerge = false, guildMerge = false,      -- ab 0.12: gleiche Gegenstaende als ein Platz
-        bagShowCats  = true, bankShowCats = true, guildShowCats = true,  -- ab 0.16: Ueberschriften der Kategorien
+        bagShowCats  = true, bankShowCats = true, guildShowCats = true,  -- ab 0.16: Kategorien getrennt (Haekchen im Fenster)
+        bagCatTitles = true, bankCatTitles = true, guildCatTitles = true, -- ab 0.17: Ueberschriften der Kategorien
         bagWidths    = {}, bankWidths = {}, guildWidths = {},             -- [Abschnitt] = Spalten
         setupTab     = "cats",                                           -- zuletzt gewaehlter Reiter
         keyWithBags  = false,     -- ab 0.10: Schluesselbund als Abschnitt im Taschenfenster statt eigenem Fenster
@@ -604,7 +605,8 @@ local function OnCursor()
     if now == cursorItem then return end
     cursorItem = now
     for key, w in pairs(ns.windows or {}) do
-        if w.useGroups and w.Refresh and w:IsShown() and (mod.db[key .. "Empty"] == "drag" or mod.db[key .. "ShowCats"] == false) then
+        if w.useGroups and w.Refresh and w:IsShown() and (mod.db[key .. "Empty"] == "drag" or mod.db[key .. "ShowCats"] == false
+                or mod.db[key .. "CatTitles"] == false) then
             mod:Call("Ziehen", w.Refresh)
         end
     end

@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.17.0
+
+Kurz: Unter „Einstellen“, Reiter Layout, kannst du die Überschriften der Kategorien ausblenden. Die Kategorien bleiben dabei getrennt an ihrem Platz.
+
+- 0.17.0 (02.12.2026, Wunsch KarloDerBaer):
+  - **Neu, Häkchen „Überschriften der Kategorien zeigen“** im Reiter Layout unter Abschnitte (`<Fenster>CatTitles`, Standard an). Aus: Die Kategorien stehen weiter für sich nebeneinander und untereinander, nur ohne Überschrift. Der Abstand zwischen den Zeilen ist dann so groß wie der zwischen Abschnitten nebeneinander (Planung mit `o.hdrH` und `o.secGap`). Einklappen geht ohne Überschrift nicht, eingeklappte Kategorien zeigen ihre Gegenstände. Hängt ein Gegenstand am Mauszeiger oder wird eine Überschrift gezogen, erscheinen die Überschriften als Ziele zum Ablegen. Das Häkchen erscheint nur, wenn das Fenster die Kategorien getrennt zeigt (nicht bei Klassisch und nicht ohne das Häkchen „Kategorien“).
+  - **Geändert:** Der Hinweis zum Häkchen „Kategorien“ im Fenster sagt jetzt, dass es die Kategorien zusammenfasst.
+  - Tests: `test_bags.lua`.
+
 ## 0.16.1
 
 Kurz: Zusammengefasste Gegenstände bleiben beim Verkaufen an ihrer Stelle, und das Raster wird dabei nicht größer.

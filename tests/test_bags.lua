@@ -1791,6 +1791,43 @@ do
   ns.HideBags()
 end
 
+-- ===== 0.17: Ueberschriften der Kategorien ausblenden, Kategorien bleiben getrennt =====
+do
+  local P = ns.PlanLayout
+  local function B(n) return { n = n, titled = true, headerW = 40 } end
+  local p1, h1 = P({ B(3), B(12) }, { cols = 10, pack = true })
+  local p2, h2 = P({ B(3), B(12) }, { cols = 10, pack = true, hdrH = 0, secGap = 14 })
+  check(p1[1].height == 16 + 41 and p2[1].height == 41, "0.17: ohne Ueberschrift kein Platz dafuer")
+  check(p2[2].y == p2[1].height + 14 and h2 == p2[2].y + p2[2].height, "0.17: Abstand zwischen den Zeilen wie nebeneinander")
+  local p3 = P({ B(3), B(12) }, { cols = 10, pack = true, balance = true, hdrH = 0, secGap = 14 })
+  check(p3[1].height == 41, "0.17: auch beim Ausgleichen ohne Ueberschrift")
+
+  local bw5 = ns.windows.bag
+  bw5:Set("Layout", "type")
+  PeonBagsDB.bagCatsOff = {}
+  ns.ShowBags()
+  bw5.setupBtn.scripts.OnClick(bw5.setupBtn, "LeftButton")
+  local row = bw5.setup.titlesRow
+  check(row and row:IsShown() and row.check.checked, "0.17: Haekchen Ueberschriften im Reiter Layout, angekreuzt")
+  row.check.checked = false
+  row.check.scripts.OnClick(row.check)
+  check(PeonBagsDB.bagCatTitles == false and headers(bw5) == "", "0.17: ohne Ueberschriften der Kategorien")
+  check(ns.slots[0][6].shown and ns.slots[0][3].shown, "0.17: Gegenstaende bleiben sichtbar")
+  cursor = { "item", 25, "|cnIQ2:|Hitem:25|h[x]|h|r" }
+  ns.OnCursor()
+  check(headerOf(bw5, "Quest") ~= nil, "0.17: beim Ziehen erscheinen die Ueberschriften")
+  cursor = nil
+  ns.OnCursor()
+  check(headers(bw5) == "", "0.17: losgelassen wieder ohne")
+  bw5:Set("ShowCats", false)
+  check(not row:IsShown(), "0.17: ohne getrennte Kategorien kein Haekchen Ueberschriften")
+  bw5:Set("ShowCats", true)
+  bw5:Set("CatTitles", true)
+  check(headerOf(bw5, "Quest") ~= nil, "0.17: wieder mit Ueberschriften")
+  bw5:Set("Layout", "classic")
+  ns.HideBags()
+end
+
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")
