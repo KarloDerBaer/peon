@@ -94,12 +94,21 @@ function ns.EmptyLook(b, icon)
     if mod.db and mod.db.slotBg == "icon" or not (icon and icon.SetColorTexture) then
         if icon then icon:SetTexture(EMPTY_TEX) else Tex(b, EMPTY_TEX) end
         b.peonPlain = nil
+        ns.SlotFrameAlpha(b, 1)
         return
     end
     icon:SetTexture(nil)
-    icon:SetColorTexture(0.06, 0.06, 0.07, 0.85)
+    icon:SetColorTexture(0.06, 0.06, 0.07, 0.55)   -- ab 0.20 dezenter (vorher 0.85)
     if icon.Show then icon:Show() end
     b.peonPlain = true
+    ns.SlotFrameAlpha(b, 0.55)
+end
+
+-- Rahmen eines Platzes (ab 0.20): leere schlichte Plaetze mit blasserem Rahmen, damit volle besser ins Auge fallen
+function ns.SlotFrameAlpha(b, a)
+    local get = rawget(b, "GetNormalTexture") or b.GetNormalTexture
+    local t = type(get) == "function" and get(b) or nil
+    if type(t) == "table" and t.SetAlpha then t:SetAlpha(a) end
 end
 
 -- Aussehen eines Platzes aktualisieren
@@ -113,7 +122,7 @@ function ns.UpdateSlot(b)
     b.hasItem = info and true or nil        -- fuer Blizzards Vorlage
     b.readable = info and info.isReadable or nil
 
-    if info then Tex(b, info.iconFileID) else ns.EmptyLook(b) end
+    if info then Tex(b, info.iconFileID); ns.SlotFrameAlpha(b, 1) else ns.EmptyLook(b) end
     Cnt(b, info and info.stackCount or 0)
     Desat(b, info and info.isLocked or false)
 

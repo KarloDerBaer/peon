@@ -266,15 +266,21 @@ check(w.setupBtn and w.setupBtn.text == "Einstellen" and w.setupBtn.points[1][2]
 check(w.layoutBtn == nil, "kein Knopf 'Nach Art' mehr")
 w.setupBtn.scripts.OnClick(w.setupBtn, "LeftButton")
 local sp = w.setup
-check(sp and sp:IsShown() and #sp.layoutBtns == 3, "Einstellen oeffnet die Leiste mit drei Knoepfen")
+check(sp and sp:IsShown() and sp.layoutDD and sp.layoutDD.Choose, "Einstellen oeffnet die Leiste mit der Auswahl der Anordnung (ab 0.20)")
 check(sp.points[1][1] == "TOPLEFT" and sp.points[1][3] == "TOPRIGHT", "Leiste rechts neben dem Fenster")
-check(sp.layoutBtns[1].peonOn and not sp.layoutBtns[2].peonOn, "Klassisch gewaehlt")
-check(sp.catRows[1].alpha == 0.45 and sp.catRows[1].check.enabled == false, "Klassisch: Kategorien ausgegraut")
-check(sp.grpHdr.alpha == 0.45 and sp.newBtn.enabled == false, "Klassisch: eigene Bereiche ausgegraut")
+check(sp.layoutDD.current == "classic", "Klassisch gewaehlt")
+check(not sp.catRows[1].shown and not sp.catHdr.shown, "Klassisch: Kategorien ausgeblendet (ab 0.20)")
+check(not sp.grpHdr.shown and not sp.newBtn.shown and not sp.groupsHint.shown, "Klassisch: eigene Kategorien ausgeblendet (ab 0.20)")
+check(sp.footer and sp.moreBtn and sp.profileBtn:GetParent() == sp.footer, "0.20: Profil und Zahnrad in der festen Leiste unten")
+sp.layoutDD.Choose("type")
+check(PeonBagsDB.bagLayout == "type" and sp.layoutDD.current == "type", "Auswahl schaltet auf 'Nach Art'")
 check(sp.content.h > 17 * 22, "Inhalt hoeher als die Liste (rollt): " .. sp.content.h)
-sp.layoutBtns[2].scripts.OnClick(sp.layoutBtns[2], "LeftButton")
-check(PeonBagsDB.bagLayout == "type" and sp.layoutBtns[2].peonOn, "Knopf schaltet auf 'Nach Art'")
-check(sp.catRows[1].alpha == 1 and sp.catRows[1].check.enabled and sp.grpHdr.alpha == 0.45, "Nach Art: Kategorien waehlbar, Bereiche grau")
+check(sp.catRows[1].shown and sp.catRows[1].check.enabled and not sp.grpHdr.shown and sp.groupsHint.shown, "Nach Art: Kategorien waehlbar, eigene nur als Hinweis")
+check(not sp.catRows[1].up.shown and not sp.catRows[1].down.shown, "0.20: Pfeile erst beim Darueberfahren")
+sp.catRows[2].scripts.OnEnter(sp.catRows[2])
+check(sp.catRows[2].up.shown and sp.catRows[2].down.shown, "0.20: Pfeile beim Darueberfahren sichtbar")
+sp.catRows[2].scripts.OnLeave(sp.catRows[2])
+check(not sp.catRows[2].up.shown, "0.20: Pfeile wieder weg")
 check(headers(w) == "Neu,Quest,Ausrüstung,Verbrauchbares,Handwerkswaren,Müll,Freie Plätze,Reagenzientasche", "Abschnitte: " .. headers(w))
 -- Verbrauchbares: Heiltrank vor Verband (Name)? beide Qualitaet 1 -> nach Name: "Schwacher Heiltrank" > "Schwerer Leinenverband"
 local cons = {}
@@ -342,7 +348,7 @@ eq = headerOf(w, "Ausrüstung")
 check(eq.folded and eq.label.text:find("%(1%)") ~= nil, "eingeklappt mit Anzahl: " .. eq.label.text)
 eq.scripts.OnClick(eq, "LeftButton")
 check(not PeonBagsDB.bagCollapsed["c:equip"] and ns.slots[0][3].shown, "zweiter Klick klappt aus")
-sp.layoutBtns[1].scripts.OnClick(sp.layoutBtns[1], "LeftButton")
+sp.layoutDD.Choose("classic")
 check(PeonBagsDB.bagLayout == "classic" and headers(w) == "Reagenzientasche", "zurueck auf Klassisch")
 w:ToggleSetup()
 check(not sp:IsShown(), "Einstellen schliesst die Leiste wieder")
@@ -824,12 +830,12 @@ do
   check(gw:IsShown() and gw.setupBtn, "Gildenbank hat Einstellen")
   check(gw.template == "PortraitFrameTemplate" and gw.portrait, "Gildenbank: Rahmen mit Bild wie die Bank")
   gw:ToggleSetup()
-  check(#gw.setup.layoutBtns == 3 and gw.setup.grpHdr ~= nil and gw.setup.emptyDD ~= nil, "Gildenbank: drei Anordnungen, eigene Bereiche, leere Bereiche")
-  gw.setup.layoutBtns[2].scripts.OnClick(gw.setup.layoutBtns[2])
+  check(gw.setup.layoutDD and gw.setup.grpHdr ~= nil and gw.setup.emptyDD ~= nil, "Gildenbank: Anordnung, eigene Bereiche, leere Bereiche")
+  gw.setup.layoutDD.Choose("type")
   check(PeonBagsDB.guildLayout == "type" and headers(gw) == "Freie Plätze", "Gildenbank nach Art (leeres Fach): " .. headers(gw))
   PeonBagsDB.guildEmpty = "slot"   -- ab 0.13 Standard: leere nur beim Ziehen
   local gg = ns.AddGroup("Gildensachen")
-  gw.setup.layoutBtns[3].scripts.OnClick(gw.setup.layoutBtns[3])
+  gw.setup.layoutDD.Choose("custom")
   check(PeonBagsDB.guildLayout == "custom" and headers(gw):find("^Gildensachen") ~= nil, "Gildenbank Individuell zeigt eigene Bereiche: " .. headers(gw))
   PeonBagsDB.groupItems[2589] = gg.id; mod:Fire("CHANGED", "groupItems")
   check(headers(gw):find("^Gildensachen,") ~= nil, "Leinenstoff der Gildenbank im eigenen Bereich: " .. headers(gw))
@@ -1859,6 +1865,39 @@ do
   bw5:Set("CatTitles", true)
   check(headerOf(bw5, "Quest") ~= nil, "0.17: wieder mit Ueberschriften")
   bw5:Set("Layout", "classic")
+  ns.HideBags()
+end
+
+-- ===== 0.20: Hauptfenster ruhiger (Konzept Peon_Bags_Einstellen.md E4) =====
+do
+  local bw6 = ns.windows.bag
+  bw6:Set("Layout", "type")
+  PeonBagsDB.bagCatsOff = {}
+  ns.ShowBags()
+  local h = headerOf(bw6, "Quest")
+  check(h and h.foldable and not h.icon.shown and h.label.text == "Quest", "0.20: Minus erst beim Darueberfahren, Text ohne Zeichen")
+  local lp = h.label.points[1]
+  check(lp[2] == h.iconW or lp[4] == h.iconW, "0.20: Text bleibt an seiner Stelle")
+  h.scripts.OnEnter(h)
+  check(h.icon.shown and h.icon.tex:find("Minus") ~= nil, "0.20: Minus beim Darueberfahren")
+  h.scripts.OnLeave(h)
+  check(not h.icon.shown, "0.20: Minus wieder weg")
+  bw6:ToggleCollapse("c:quest")
+  h = headerOf(bw6, "Quest")
+  check(h and h.label.text:find("%(") ~= nil and h.label.text:find("Plus") == nil, "0.20: eingeklappt mit Anzahl, ohne Zeichen im Text")
+  check(h.folded and h.icon.shown and h.icon.tex:find("Plus") ~= nil, "0.20: Plus steht beim Eingeklappten immer da")
+  bw6:ToggleCollapse("c:quest")
+  -- Rahmen leerer Plaetze blasser, voller Plaetze voll
+  local fr = { a = 1 }
+  function fr:SetAlpha(v) self.a = v end
+  local stub = { icon = { SetTexture = function() end, SetColorTexture = function(self, r, g, b, a) self.ca = a end, Show = function() end } }
+  function stub:GetNormalTexture() return fr end
+  PeonBagsDB.slotBg = "plain"
+  ns.EmptyLook(stub)
+  check(stub.peonPlain and fr.a == 0.55 and stub.icon.ca == 0.55, "0.20: leere Plaetze dezenter")
+  ns.SlotFrameAlpha(stub, 1)
+  check(fr.a == 1, "0.20: Rahmen wieder voll")
+  bw6:Set("Layout", "classic")
   ns.HideBags()
 end
 

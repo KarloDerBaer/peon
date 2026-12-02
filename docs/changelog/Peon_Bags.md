@@ -2,6 +2,21 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.20.0
+
+Kurz: Das Taschenfenster wirkt ruhiger. Die Überschriften der Kategorien sind dezenter, das Minus zum Einklappen erscheint erst, wenn du mit der Maus darauf zeigst, und leere Plätze treten zurück.
+Kurz: Im Fenster „Einstellen“ wählst du die Anordnung aus einer Liste. Was bei Klassisch nichts bewirkt, ist ausgeblendet, und Pfeile zum Verschieben erscheinen erst beim Darüberfahren.
+Kurz: Profil und Zahnrad zu den Optionen stehen unten im Fenster „Einstellen“ und rollen nicht mehr mit.
+
+- 0.20.0 (02.12.2026, Konzept `Peon_Bags_Einstellen.md`, Bauabschnitte E3 und E4):
+  - **Geändert, Reiter Kategorien:** Anordnung als Auswahlliste mit einer Zeile Erklärung. Bei Klassisch sind die Kategorien ausgeblendet, eigene Kategorien nur bei Individuell, bei Nach Art steht ein kurzer Hinweis. Die lange Erklärung unten ist weg, ihr Inhalt steht im Tooltip der Überschriften.
+  - **Geändert, Reiter Bereiche:** Bei Klassisch nur der kurze Hinweis statt einer ausgegrauten Liste.
+  - **Geändert:** Pfeile, Löschen und Auflösen in den Listen erscheinen erst, wenn die Maus über der Zeile ist.
+  - **Neu, feste Leiste unten im Fenster „Einstellen“:** links das Profil, rechts ein Zahnrad zu den Optionen.
+  - **Geändert, Hauptfenster:** Überschriften der Kategorien in gedämpftem Gold, beim Darüberfahren hell. Plus und Minus sind ein eigenes Bild vor dem Text: Plus steht beim Eingeklappten immer da, Minus nur beim Darüberfahren, der Text bleibt dabei an seiner Stelle. Gilt auch für die Überschriften der Bereiche.
+  - **Geändert, Hauptfenster:** Leere Plätze (schlicht) heller und mit blasserem Rahmen (`ns.SlotFrameAlpha`), volle Plätze bleiben voll.
+  - Tests: `test_bags.lua`.
+
 ## 0.19.0
 
 Kurz: Im Reiter Layout stehen oben nur noch Vorauswahl, Spalten und Anzeige. Alles Seltene liegt unter „Feinheiten“ zum Aufklappen.

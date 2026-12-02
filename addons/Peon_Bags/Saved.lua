@@ -294,6 +294,7 @@ local function FillButton(b, info, bag, slot, fam)
     local f = rawget(_G, "SetItemButtonTexture")
     if not info then ns.EmptyLook(b)   -- ab 0.13 wie die echten leeren Plaetze
     elseif f then pcall(f, b, info.iconFileID) elseif b.icon then b.icon:SetTexture(info.iconFileID) end
+    if info then ns.SlotFrameAlpha(b, 1) end   -- ab 0.20: Rahmen leerer Plaetze ist blasser
     f = rawget(_G, "SetItemButtonCount")
     if f then pcall(f, b, info and info.stackCount or 0) end
     f = rawget(_G, "SetItemButtonQuality")

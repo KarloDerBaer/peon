@@ -26,6 +26,7 @@ local TABS = { { "cats", L.TAB_CATS, L.TAB_CATS_TIP }, { "zones", L.TAB_ZONES, L
 local TAB_KEYS = { cats = true, zones = true, layout = true, look = true }
 local MIN_COLS, MAX_COLS = 6, 24
 local TAB_TOP, CONTENT_TOP = 28, 58   -- ab 0.18: Taskleiste unter dem Titel, Inhalt darunter
+local FOOT_H = 34                     -- ab 0.20: feste Leiste unten mit Profil und Zahnrad
 
 local function Tip(f, title, text)
     f:SetScript("OnEnter", function(self)
@@ -70,9 +71,18 @@ local function Text(parent, font)
 end
 
 -- Ueberschrift eines Abschnitts: gold mit feiner Linie darunter (ab 0.18)
-local function Heading(parent, text)
+local function Heading(parent, text, tip)
     local t = Text(parent, "GameFontNormal")
     t:SetText(text)
+    -- ab 0.20: Erklaerung als Tooltip ueber der Ueberschrift statt als langer Text im Fenster
+    if tip then
+        local hit = CreateFrame("Frame", nil, parent)
+        hit:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 2)
+        hit:SetSize(INNER, 18)
+        hit:EnableMouse(true)
+        Tip(hit, text, tip)
+        t.hit = hit
+    end
     local UI = rawget(Peon, "UI")
     local line
     if type(UI) == "table" and type(UI.Divider) == "function" then
@@ -206,6 +216,18 @@ end
 ---------------------------------------------------------------------------
 -- Zeilen (werden wiederverwendet)
 ---------------------------------------------------------------------------
+-- Knoepfe einer Zeile erst zeigen, wenn die Maus ueber der Zeile ist (ab 0.20, Konzept Peon_Bags_Einstellen.md E3)
+local function HoverButtons(r, list)
+    r:EnableMouse(true)
+    r.hoverBtns = list
+    local function Over() return type(r.IsMouseOver) == "function" and r:IsMouseOver() or false end
+    local function Set(on) for _, b in ipairs(list) do b:SetShown(on) end end
+    local function Hook(f, ev, fn) if f.HookScript then f:HookScript(ev, fn) else f:SetScript(ev, fn) end end
+    Hook(r, "OnEnter", function() Set(true) end)
+    Hook(r, "OnLeave", function() if not Over() then Set(false) end end)
+    for _, b in ipairs(list) do Hook(b, "OnLeave", function() if not Over() then Set(false) end end) end
+    Set(false)
+end
 -- Rechtsklick auf eine Zeile: in einen Bereich legen (ab 0.12)
 local function ZoneMenuOnRow(r, keyOf)
     r:EnableMouse(true)
@@ -249,6 +271,7 @@ local function CatRow(w, i)
     r.down:SetPoint("RIGHT", 0, 0)
     r.up = Arrow(r, "Up", function(row) ns.MoveCat(row.cat, -1) end)
     r.up:SetPoint("RIGHT", r.down, "LEFT", -2, 0)
+    HoverButtons(r, { r.up, r.down })
     p.catRows[i] = r
     return r
 end
@@ -286,6 +309,7 @@ local function GroupRow(w, i)
     r.count:SetJustifyH("RIGHT")
     r.count:SetWidth(28)
     r.count:SetPoint("RIGHT", r.up, "LEFT", -2, 0)
+    HoverButtons(r, { r.up, r.down, r.del })
     p.grpRows[i] = r
     return r
 end
@@ -321,6 +345,7 @@ local function ZoneRow(w, i)
     r.count:SetJustifyH("RIGHT")
     r.count:SetWidth(28)
     r.count:SetPoint("RIGHT", r.up, "LEFT", -2, 0)
+    HoverButtons(r, { r.up, r.down, r.del })
     p.zoneRows[i] = r
     return r
 end
@@ -359,80 +384,70 @@ local function PresetLabel(key)
     return L["PRESET_" .. key:upper()] or key
 end
 
+-- Reiter Kategorien (ab 0.20, E3): Anordnung als Auswahlliste, bei Klassisch nur ein kurzer Satz, eigene Kategorien
+-- nur bei Individuell. Profil und Zahnrad zu den Optionen stehen in der festen Leiste unten.
 local function RefreshCats(w)
     local p = w.setup
     local c = p.content
     local layout = w:Layout()
-    for _, b in ipairs(p.layoutBtns) do ns.SetButtonOn(b, b.value == layout) end
-    local y = -26
+    p.layoutDD:Update()
+    local y = Place(c, p.layoutLbl, 0, 16)
+    y = Place(c, p.layoutDD, y, 30)
     p.modeText:SetText(L["MODE_" .. layout:upper()] or "")
     y = Place(c, p.modeText, y, (p.modeText:GetStringHeight() or 12) + 10)
 
-    -- automatische Kategorien: bei Klassisch ausgegraut
+    -- automatische Kategorien: bei Klassisch ausgeblendet
     local catsOn = layout ~= "classic"
-    y = Place(c, p.catHdr, y, 20)
+    p.catHdr:SetShown(catsOn)
+    p.catHdr.line:SetShown(catsOn)
+    if p.catHdr.hit then p.catHdr.hit:SetShown(catsOn) end
     local off, order = w:Table("CatsOff"), ns.CatOrder()
+    if catsOn then y = Place(c, p.catHdr, y, 20) end
     for i, cat in ipairs(order) do
         local r = CatRow(w, i)
         r.cat = cat
         r.check:SetChecked(not off[cat])
-        r.label:SetText((ns.CAT_TITLE[cat] or cat) .. (catsOn and ZoneSuffix("c:" .. cat) or ""))
+        r.label:SetText((ns.CAT_TITLE[cat] or cat) .. ZoneSuffix("c:" .. cat))
         SetEnabled(r.check, catsOn)
         SetEnabled(r.up, catsOn and i > 1)
         SetEnabled(r.down, catsOn and i < #order)
-        r:SetAlpha(catsOn and 1 or 0.45)
-        r:Show()
-        y = Place(c, r, y, ROW)
+        r:SetShown(catsOn)
+        if catsOn then y = Place(c, r, y, ROW) end
     end
     for i = #order + 1, #p.catRows do p.catRows[i]:Hide() end
-    p.catHdr:SetAlpha(catsOn and 1 or 0.45)
-    y = y - 10
+    if catsOn then y = y - 10 end
 
-    -- eigene Bereiche: nur bei Individuell waehlbar
+    -- eigene Kategorien: nur bei Individuell, bei Nach Art ein kurzer Hinweis
     if w.useGroups then
         local grpOn = layout == "custom"
-        y = Place(c, p.grpHdr, y, 20)
-        p.grpHdr:SetAlpha(grpOn and 1 or 0.45)
+        p.grpHdr:SetShown(grpOn)
+        p.grpHdr.line:SetShown(grpOn)
+        if p.grpHdr.hit then p.grpHdr.hit:SetShown(grpOn) end
+        if grpOn then y = Place(c, p.grpHdr, y, 20) end
         local goff, groups = w:Table("GroupsOff"), ns.Groups()
         for i, g in ipairs(groups) do
             local r = GroupRow(w, i)
             r.id = g.id
             r.check:SetChecked(not goff[g.id])
-            r.name.text:SetText(g.name .. (grpOn and ZoneSuffix("g" .. g.id) or ""))
+            r.name.text:SetText(g.name .. ZoneSuffix("g" .. g.id))
             r.count:SetText(ns.CountGroup(g.id))
             SetEnabled(r.check, grpOn)
             SetEnabled(r.name, grpOn)
             SetEnabled(r.del, grpOn)
             SetEnabled(r.up, grpOn and i > 1)
             SetEnabled(r.down, grpOn and i < #groups)
-            r:SetAlpha(grpOn and 1 or 0.45)
-            r:Show()
-            y = Place(c, r, y, ROW)
+            r:SetShown(grpOn)
+            if grpOn then y = Place(c, r, y, ROW) end
         end
         for i = #groups + 1, #p.grpRows do p.grpRows[i]:Hide() end
-        p.emptyGroups:SetShown(#groups == 0)
-        if #groups == 0 then
-            p.emptyGroups:SetAlpha(grpOn and 1 or 0.45)
-            y = Place(c, p.emptyGroups, y, 18)
-        end
+        p.emptyGroups:SetShown(grpOn and #groups == 0)
+        if grpOn and #groups == 0 then y = Place(c, p.emptyGroups, y, 18) end
         SetEnabled(p.newBtn, grpOn)
-        y = Place(c, p.newBtn, y - 4, 30)
+        p.newBtn:SetShown(grpOn)
+        if grpOn then y = Place(c, p.newBtn, y - 4, 30) end
+        p.groupsHint:SetShown(layout == "type")
+        if layout == "type" then y = Place(c, p.groupsHint, y, (p.groupsHint:GetStringHeight() or 12) + 6) end
     end
-
-    -- Bags-Profil (ab 0.12, Kern-API 30)
-    if p.profileBtn then
-        local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
-        p.profileBtn:SetShown(has and true or false)
-        p.profileLbl:SetShown(has and true or false)
-        if has then
-            p.profileBtn:SetText(ns.ProfileLabel())
-            y = Place(c, p.profileLbl, y - 6, 16)
-            y = Place(c, p.profileBtn, y, 28)
-        end
-    end
-
-    y = Place(c, p.hint, y - 4, (p.hint:GetStringHeight() or 12) + 12)
-    y = Place(c, p.moreBtn, y, 26)
     c:SetHeight(math.max(1, -y))
 end
 
@@ -442,10 +457,12 @@ local function RefreshZones(w)
     local c = p.zcontent
     local layout = w:Layout()
     local y = 0
-    -- Bereiche (ab 0.12): mit Nach Art und Individuell
+    -- Bereiche (ab 0.12): mit Nach Art und Individuell, ab 0.20 bei Klassisch nur ein kurzer Satz
     local zonesOn = layout ~= "classic"
-    y = Place(c, p.zoneHdr, y, 20)
-    p.zoneHdr:SetAlpha(zonesOn and 1 or 0.45)
+    p.zoneHdr:SetShown(zonesOn)
+    p.zoneHdr.line:SetShown(zonesOn)
+    if p.zoneHdr.hit then p.zoneHdr.hit:SetShown(zonesOn) end
+    if zonesOn then y = Place(c, p.zoneHdr, y, 20) end
     local zoff, zones = w:Table("ZonesOff"), ns.Zones()
     for i, z in ipairs(zones) do
         local r = ZoneRow(w, i)
@@ -458,24 +475,30 @@ local function RefreshZones(w)
         SetEnabled(r.del, zonesOn)
         SetEnabled(r.up, zonesOn and i > 1)
         SetEnabled(r.down, zonesOn and i < #zones)
-        r:SetAlpha(zonesOn and 1 or 0.45)
-        r:Show()
-        y = Place(c, r, y, ROW)
+        r:SetShown(zonesOn)
+        if zonesOn then y = Place(c, r, y, ROW) end
     end
     for i = #zones + 1, #p.zoneRows do p.zoneRows[i]:Hide() end
-    p.zoneEmpty:SetShown(#zones == 0)
-    if #zones == 0 then
-        p.zoneEmpty:SetAlpha(zonesOn and 1 or 0.45)
-        y = Place(c, p.zoneEmpty, y, (p.zoneEmpty:GetStringHeight() or 12) + 6)
-    end
+    p.zoneEmpty:SetShown(zonesOn and #zones == 0)
+    if zonesOn and #zones == 0 then y = Place(c, p.zoneEmpty, y, (p.zoneEmpty:GetStringHeight() or 12) + 6) end
     SetEnabled(p.zoneNewBtn, zonesOn)
     SetEnabled(p.zoneTplBtn, zonesOn)
+    p.zoneNewBtn:SetShown(zonesOn)
+    p.zoneTplBtn:SetShown(zonesOn)
     p.zoneTplBtn:ClearAllPoints()
     p.zoneTplBtn:SetPoint("LEFT", p.zoneNewBtn, "RIGHT", 4, 0)
-    y = Place(c, p.zoneNewBtn, y - 4, 30)
+    if zonesOn then y = Place(c, p.zoneNewBtn, y - 4, 30) end
     p.zoneHint:SetShown(not zonesOn)
-    if not zonesOn then y = Place(c, p.zoneHint, y - 4, (p.zoneHint:GetStringHeight() or 12) + 6) end
+    if not zonesOn then y = Place(c, p.zoneHint, y, (p.zoneHint:GetStringHeight() or 12) + 6) end
     c:SetHeight(math.max(1, -y))
+end
+
+-- feste Leiste unten (ab 0.20): Profil links, Zahnrad zu den Optionen rechts
+local function RefreshFooter(w)
+    local p = w.setup
+    local has = ns.ProfilesAvailable and ns.ProfilesAvailable()
+    p.profileBtn:SetShown(has and true or false)
+    if has then p.profileBtn:SetText(ns.ProfileLabel()) end
 end
 
 -- Reiter Aussehen (ab 0.18): gilt fuer alle Fenster, vorher nur auf der Optionsseite
@@ -627,6 +650,7 @@ function Refresh(w)
     if not p or not mod.db then return end
     RefreshCats(w)
     RefreshZones(w)
+    RefreshFooter(w)
     RefreshLayout(w)
     RefreshLook(w)
     -- Bildlaufleiste nur, wenn der Inhalt nicht passt (ab 0.18)
@@ -675,7 +699,7 @@ end
 local function Scroll(p, top)
     local scroll = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, top)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 10)
+    scroll:SetPoint("BOTTOMRIGHT", -32, FOOT_H + 4)
     local c = CreateFrame("Frame", nil, scroll)
     c:SetSize(INNER, 1)
     scroll:SetScrollChild(c)
@@ -786,39 +810,55 @@ end
 
 local function BuildCatsTab(w, p)
     local c = p.content
-    -- Anordnung: drei Knoepfe (Gildenbank: zwei)
-    p.layoutBtns = {}
+    -- Anordnung: ab 0.20 Auswahlliste (Gildenbank: ohne Individuell), Erklaerung im Tooltip und eine Zeile darunter
     local list = w.useGroups and LAYOUTS or { LAYOUTS[1], LAYOUTS[2] }
-    local bw = math.floor((INNER - 4 * (#list - 1)) / #list)
-    for i, l in ipairs(list) do
-        local b = ns.SmallButton(c, l[2], bw, L["MODE_" .. l[1]:upper()], function() w:Set("Layout", l[1]) end)
-        b:SetPoint("TOPLEFT", (i - 1) * (bw + 4), 0)
-        b.value = l[1]
-        p.layoutBtns[i] = b
-    end
+    p.layoutLbl = Text(c, "GameFontNormal")
+    p.layoutLbl:SetText(L.LAYOUT)
+    p.layoutDD = Choice(c, list, function() return w:Layout() end, function(v) w:Set("Layout", v) end)
+    TipFn(p.layoutDD, L.LAYOUT, function() return L["MODE_" .. w:Layout():upper()] or "" end)
     p.modeText = Text(c)
     p.modeText:SetWidth(INNER)
+    p.modeText:SetTextColor(0.8, 0.8, 0.8)
 
-    p.catHdr = Heading(c, L.SETUP_CATS)
+    p.catHdr = Heading(c, L.SETUP_CATS, w.useGroups and L.SETUP_CATS_TIP or L.SETUP_HINT_GUILD)
     p.catRows = {}
     if w.useGroups then
-        p.grpHdr = Heading(c, L.SETUP_GROUPS)
+        p.grpHdr = Heading(c, L.SETUP_GROUPS, L.SETUP_HINT)
         p.grpRows = {}
         p.emptyGroups = Text(c, "GameFontDisableSmall")
         p.emptyGroups:SetText(L.GROUP_LIST_EMPTY)
         p.newBtn = ns.SmallButton(c, L.SETUP_NEW_GROUP, 130, nil, function() StaticPopup_Show("PEON_BAGS_GROUP_NEW") end)
+        p.groupsHint = Text(c, "GameFontNormalSmall")
+        p.groupsHint:SetWidth(INNER)
+        p.groupsHint:SetTextColor(0.8, 0.8, 0.8)
+        p.groupsHint:SetText(L.GROUPS_CUSTOM_ONLY)
     end
-    -- Bags-Profil (ab 0.12)
-    p.profileLbl = Text(c, "GameFontNormal")
-    p.profileLbl:SetText(L.PROFILE_LABEL)
-    p.profileBtn = ns.SmallButton(c, "", INNER, L.PROFILE_TIP, function(self)
+end
+
+-- feste Leiste unten (ab 0.20): Profil und Zahnrad zu den Optionen, rollt nicht mit
+local function BuildFooter(w, p)
+    local f = CreateFrame("Frame", nil, p)
+    f:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 10, 8)
+    f:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -10, 8)
+    f:SetHeight(FOOT_H - 8)
+    local line = f:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(1, 0.82, 0, 0.25)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 0, 3)
+    line:SetPoint("TOPRIGHT", 0, 3)
+    p.footer = f
+    p.profileBtn = ns.SmallButton(f, "", WIDTH - 20 - 30, L.PROFILE_TIP, function(self)
         if ns.ShowMenu and ns.ProfileMenuItems then ns.ShowMenu(self, ns.ProfileMenuItems()) end
     end)
-    p.hint = Text(c, "GameFontNormalSmall")
-    p.hint:SetWidth(INNER)
-    p.hint:SetTextColor(0.8, 0.8, 0.8)
-    p.hint:SetText(w.useGroups and L.SETUP_HINT or L.SETUP_HINT_GUILD)
-    p.moreBtn = ns.SmallButton(c, L.SETUP_MORE, 150, nil, function() mod:OpenOptions() end)
+    p.profileBtn:SetPoint("LEFT", 0, 0)
+    local g = CreateFrame("Button", nil, f)
+    g:SetSize(22, 22)
+    g:SetPoint("RIGHT", 0, 0)
+    g:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+    g:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    g:SetScript("OnClick", function() mod:OpenOptions() end)
+    Tip(g, L.SETUP_MORE, L.SETUP_MORE_TIP)
+    p.moreBtn = g
 end
 
 -- Reiter Bereiche (ab 0.18)
@@ -951,6 +991,7 @@ local function Build(w)
     BuildZonesTab(w, p)
     BuildLayoutTab(w, p)
     BuildLookTab(w, p)
+    BuildFooter(w, p)
     BuildTabs(w, p)
 
     p:SetScript("OnShow", function()

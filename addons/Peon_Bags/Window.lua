@@ -616,10 +616,38 @@ function ns.StopHeaderDrag(w, h)
     end
 end
 
-local PLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:12:12:0:0|t "
-local MINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:12:12:0:0|t "
-local ZPLUS = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14:0:0|t "
-local ZMINUS = "|TInterface\\Buttons\\UI-MinusButton-Up:14:14:0:0|t "
+-- Plus und Minus vor den Ueberschriften (ab 0.20 eigenes Bild statt Zeichen im Text, Konzept Peon_Bags_Einstellen.md E4):
+-- Plus steht immer da (eingeklappt), Minus nur, solange die Maus ueber der Ueberschrift ist. Der Text bleibt dabei stehen.
+local PLUS_TEX, MINUS_TEX = "Interface\\Buttons\\UI-PlusButton-Up", "Interface\\Buttons\\UI-MinusButton-Up"
+local HDR_COLOR = { 0.86, 0.74, 0.42 }   -- ab 0.20 Ueberschriften der Kategorien etwas zurueckgenommen
+
+local function FoldIcon(h, size)
+    h.icon = h:CreateTexture(nil, "OVERLAY")
+    h.icon:SetSize(size, size)
+    h.icon:Hide()
+    h.iconW = size + 2
+end
+
+-- Bild und Abstand des Textes setzen. foldable: laesst sich einklappen, folded: ist eingeklappt
+local function SetFold(h, foldable, folded)
+    h.foldable, h.folded = foldable and true or false, folded and true or false
+    h.icon:SetTexture(folded and PLUS_TEX or MINUS_TEX)
+    h.icon:SetShown(foldable and (folded or h.hover) and true or false)
+    h.label:ClearAllPoints()
+    local x = foldable and h.iconW or 0
+    if h.labelTop then
+        h.label:SetPoint("TOPLEFT", x, 0)
+        h.label:SetPoint("TOPRIGHT", 0, 0)
+    else
+        h.label:SetPoint("LEFT", x, 0)
+        h.label:SetPoint("RIGHT", 0, 0)
+    end
+end
+
+local function HoverFold(h, on)
+    h.hover = on
+    if h.icon and h.foldable then h.icon:SetShown(h.folded or on) end
+end
 
 local function CursorKind()
     local cursor = rawget(_G, "GetCursorInfo")
@@ -636,6 +664,10 @@ local function Header(w, i)
         h.label:SetPoint("TOPLEFT", 0, 0)
         h.label:SetPoint("TOPRIGHT", 0, 0)
         h.label:SetJustifyH("LEFT")
+        h.label:SetTextColor(HDR_COLOR[1], HDR_COLOR[2], HDR_COLOR[3])
+        h.labelTop = true
+        FoldIcon(h, 12)
+        h.icon:SetPoint("TOPLEFT", 0, 1)
         h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         h:RegisterForDrag("LeftButton")
@@ -672,6 +704,8 @@ local function Header(w, i)
             end
         end)
         h:SetScript("OnEnter", function(self)
+            HoverFold(self, true)
+            self.label:SetTextColor(1, 0.82, 0)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(self.text or "", 1, 1, 1)
             if self.target ~= nil then
@@ -682,7 +716,11 @@ local function Header(w, i)
             if self.key then GameTooltip:AddLine(L.MENU_TIP, nil, nil, nil, true) end
             GameTooltip:Show()
         end)
-        h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        h:SetScript("OnLeave", function(self)
+            HoverFold(self, false)
+            self.label:SetTextColor(HDR_COLOR[1], HDR_COLOR[2], HDR_COLOR[3])
+            GameTooltip:Hide()
+        end)
         w.headers[i] = h
     end
     return h
@@ -698,6 +736,8 @@ local function ZoneHeader(w, i)
     h.label:SetPoint("LEFT", 0, 0)
     h.label:SetPoint("RIGHT", 0, 0)
     h.label:SetJustifyH("LEFT")
+    FoldIcon(h, 14)
+    h.icon:SetPoint("LEFT", 0, 0)
     h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     h:RegisterForDrag("LeftButton")
@@ -721,13 +761,14 @@ local function ZoneHeader(w, i)
         if w.dragKey then ns.StopHeaderDrag(w, self) end
     end)
     h:SetScript("OnEnter", function(self)
+        HoverFold(self, true)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(self.text or "", 1, 1, 1)
         local tip = (self.zoneID == nil and L.EMPTY_CATS_TIP) or (self.zoneID == 0 and L.ZONE_GENERAL_TIP) or L.ZONE_TIP
         GameTooltip:AddLine(tip, nil, nil, nil, true)
         GameTooltip:Show()
     end)
-    h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    h:SetScript("OnLeave", function(self) HoverFold(self, false); GameTooltip:Hide() end)
     w.zoneHeaders[i] = h
     return h
 end
@@ -1906,14 +1947,14 @@ function Window:Arrange(sections, allButtons)
                 local h = Header(self, hi)
                 -- Zeichen vor dem Namen zeigt, dass sich der Abschnitt einklappen laesst (ab 0.5)
                 local label = sec.title
-                if sec.key then label = (folded and PLUS or MINUS) .. label end
                 if folded then label = label .. " (" .. #sec.items .. ")" end
                 h.label:SetText(label)
+                SetFold(h, sec.key ~= nil, folded)
                 h.text, h.target, h.key, h.folded = sec.title, sec.target, sec.key, folded
                 h:EnableMouse(sec.target ~= nil or sec.key ~= nil)
                 h:SetAlpha((self.dragKey and self.dragKey == sec.key) and 0.4 or 1)
                 bl.header = h
-                bl.headerW = TextWidth(h)
+                bl.headerW = TextWidth(h) + (h.foldable and h.iconW or 0)
                 -- Alles gesehen: kleiner Knopf hinter "Neu" (ab 0.12)
                 if sec.key == "c:new" and not folded and not (ns.SavedActive and ns.SavedActive()) then
                     seen = h
@@ -2058,9 +2099,10 @@ function Window:Arrange(sections, allButtons)
             h.zoneID = s.zone and s.zone.id or (s.general and 0) or nil
             h.key = s.general and "z:general" or (s.zone and s.key) or nil
             h.text, h.folded = name, s.folded
-            local label = s.emptySeg and name or ((s.folded and ZPLUS or ZMINUS) .. name)
+            local label = name
             if s.count and (s.folded or #s.list == 0) then label = label .. " (" .. s.count .. ")" end
             h.label:SetText(label)
+            SetFold(h, not s.emptySeg, s.folded)
             h:SetAlpha((self.dragKey and self.dragKey == s.key) and 0.4 or 1)
             h:ClearAllPoints()
             h:SetPoint("TOPLEFT", self.content, "TOPLEFT", 0, -s.y)
