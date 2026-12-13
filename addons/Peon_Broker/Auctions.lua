@@ -151,7 +151,8 @@ function A.NextLive()
         return
     end
     local ah = AHApi()
-    if ah.IsThrottledMessageSystemReady and not ah.IsThrottledMessageSystemReady() then
+    if (ah.IsThrottledMessageSystemReady and not ah.IsThrottledMessageSystemReady())
+        or (ns.SellFrameBlocks and ns.SellFrameBlocks()) then   -- ab 0.178.1: Verkaufsfenster (Radar.lua)
         run.index = run.index - 1
         if C_Timer then C_Timer.After(0.5, A.NextLive) end
         return

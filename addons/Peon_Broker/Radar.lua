@@ -692,6 +692,25 @@ function ns.Buying()
     return (R.buyUntil or 0) > Now()
 end
 
+-- ab 0.178.1 (Fehlerbericht 90): Jede Abfrage an das Auktionshaus loest sofort AUCTION_HOUSE_THROTTLED_MESSAGE_SENT
+-- aus. Ist Blizzards Verkaufsfenster offen, prueft es dann seinen Knopf "Auktion erstellen" (CanPostItem, nachgelesen
+-- im Zweig forever, Blizzard_AuctionHouseSellFrame.lua). Liegt ein Gegenstand darin und ist das Mengenfeld leer,
+-- liefert Blizzards GetQuantity nil und der Vergleich "quantity < 1" bricht mit einem Fehler ab. Solange das so ist,
+-- schickt Broker keine Abfrage. Gelesen wird nur, nichts in Blizzards Fenster geschrieben.
+function ns.SellFrameBlocks()
+    local A = ns.Advice
+    local sf = A and A.ActiveSellFrame and A.ActiveSellFrame()
+    if type(sf) ~= "table" or type(sf.GetItem) ~= "function" or type(sf.GetQuantity) ~= "function" then return false end
+    local okI, loc = pcall(sf.GetItem, sf)
+    if not okI or type(loc) ~= "table" then return false end
+    if type(loc.IsValid) == "function" then
+        local okV, valid = pcall(loc.IsValid, loc)
+        if not okV or valid ~= true then return false end
+    end
+    local okQ, q = pcall(sf.GetQuantity, sf)
+    return not okQ or type(q) ~= "number" or Peon.IsSecret(q)
+end
+
 -- Fehlermeldung des Auktionshauses merken (/broker pruefen fehler): was lief gerade?
 R.ERR_KEEP = 20
 function R.LogAHError(code)
@@ -760,6 +779,10 @@ function R.Tick()
     local now = Now()
     local due = now - (R.lastSend or 0) >= R.INTERVAL
     local ready = not ah.IsThrottledMessageSystemReady or ah.IsThrottledMessageSystemReady()
+    if ready and ns.SellFrameBlocks() then   -- ab 0.178.1: Blizzards Verkaufsfenster mit leerem Mengenfeld
+        ready = false
+        st.sellBlocked = (st.sellBlocked or 0) + 1
+    end
     if not busy and due and not ready then st.waitReady = (st.waitReady or 0) + (now - (R.lastTick or now)) end
     R.lastTick = now
     if not busy and due and ready and not R.job and R.focus and now >= R.focus.at and R.ItemReady(R.focus.key) then

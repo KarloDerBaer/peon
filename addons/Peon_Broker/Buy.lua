@@ -642,6 +642,7 @@ function B.FindKey(key, done)
     if type(name) ~= "string" or Peon.IsSecret(name) then name = ns.Data.ItemName(key, (ns.Data.Lookup(key))) end
     if not (AHOpen() and ah.SendBrowseQuery and ah.GetBrowseResults and id) then return false end
     if type(name) ~= "string" or name == "" or name == tostring(key) then return false end
+    if ns.SellFrameBlocks and ns.SellFrameBlocks() then return false end   -- ab 0.178.1 (Radar.lua)
     local job = { key = key, itemID = id, name = name, done = done }
     B.keyJob = job
     local order = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0
@@ -719,7 +720,8 @@ end
 function B.Query(key, done)
     local ah = AHApi()
     if not AHOpen() or not (ah.SendSearchQuery or ah.SendSellSearchQuery) then return false end
-    if (ns.Buying and ns.Buying()) or (ah.IsThrottledMessageSystemReady and not ah.IsThrottledMessageSystemReady()) then   -- ab 0.74: nicht waehrend eines Kaufs
+    if (ns.Buying and ns.Buying()) or (ah.IsThrottledMessageSystemReady and not ah.IsThrottledMessageSystemReady())
+        or (ns.SellFrameBlocks and ns.SellFrameBlocks()) then   -- ab 0.74: nicht waehrend eines Kaufs, ab 0.178.1 Verkaufsfenster
         if C_Timer then C_Timer.After(0.5, function() B.Query(key, done) end) end
         return true
     end

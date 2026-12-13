@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.178.1
+
+Kurz: Behoben: Bei offenem Verkaufsfenster konnte Broker eine Fehlermeldung aus Blizzards Verkaufsfenster auslösen. Bei leerem Mengenfeld wartet Broker jetzt mit seinen Abfragen.
+
+- 0.178.1 (13.12.2026, Fehlerbericht „attempt to compare nil with number“ in `Blizzard_AuctionHouseSellFrame.lua`):
+  - **Behoben, Abfragen bei offenem Verkaufsfenster (`ns.SellFrameBlocks`):** Jede Abfrage an das Auktionshaus löst sofort `AUCTION_HOUSE_THROTTLED_MESSAGE_SENT` aus. Blizzards Verkaufsfenster prüft dann seinen Knopf „Auktion erstellen“ (`CanPostItem`, nachgelesen im Zweig forever). Liegt ein Gegenstand darin und ist das Mengenfeld leer, liefert Blizzards `GetQuantity` kein Ergebnis und der Vergleich mit 1 bricht ab. Solange das so ist, behandelt Broker das Auktionshaus wie „nicht bereit“ und schickt nichts ab: Radar (auch die Prüfung der Chancen im Schnellkauf), Einkaufen (`Buy.Query`), Schlüssel lernen (`Buy.FindKey`) und Meine Auktionen (`Auctions.NextLive`). Broker liest dafür nur und schreibt nichts in Blizzards Fenster. Gezählt in `Radar.stats.sellBlocked`.
+  - Tests: Verkaufsfenster mit und ohne Menge, ohne gültigen Gegenstand, geschlossen, Einkaufen versucht es danach noch einmal (`test_broker.lua`).
+
 ## 0.178.0
 
 Kurz: Behoben: Das Gold unten im Broker-Fenster lief nicht mit. Jetzt stimmt es sofort nach jedem Kauf oder Verkauf.

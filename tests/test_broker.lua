@@ -8178,4 +8178,37 @@ end)()
   Peon.GetModule = oldGet
 end)()
 
+-- ===== 0.178.1: keine Abfrage, solange Blizzards Verkaufsfenster einen Gegenstand mit leerem Mengenfeld hat (Bericht 90) =====
+;(function()
+  local keepAHF, keepSearch, keepSell, keepReady = AuctionHouseFrame, AHs.SendSearchQuery, AHs.SendSellSearchQuery, AHs.IsThrottledMessageSystemReady
+  local wasOpen = ns.Scan.ahOpen
+  ns.Scan.ahOpen = true
+  AHs.IsThrottledMessageSystemReady = function() return true end
+  local qty, valid, shown = nil, true, true
+  local sf = { IsShown = function() return shown end, GetItem = function() return { IsValid = function() return valid end } end,
+    GetQuantity = function() return qty end }
+  AuctionHouseFrame = { CommoditiesSellFrame = sf }
+  check(ns.SellFrameBlocks() == true, "0.178.1: Gegenstand im Verkaufsfenster, Mengenfeld leer: Abfragen warten")
+  qty = 5
+  check(ns.SellFrameBlocks() == false, "0.178.1: mit Menge wird wieder gefragt")
+  qty, valid = nil, false
+  check(ns.SellFrameBlocks() == false, "0.178.1: ohne gueltigen Gegenstand prueft Blizzard die Menge nicht")
+  valid, shown = true, false
+  check(ns.SellFrameBlocks() == false, "0.178.1: Verkaufsfenster nicht offen")
+  shown = true
+  local sent = 0
+  AHs.SendSearchQuery = function() sent = sent + 1 end
+  AHs.SendSellSearchQuery = AHs.SendSearchQuery
+  local nt = #timers
+  check(ns.Buy.Query(2770) == true and sent == 0 and #timers == nt + 1, "0.178.1: Einkaufen fragt nicht, sondern versucht es gleich noch einmal")
+  qty = 3
+  timers[#timers]()
+  check(sent == 1, "0.178.1: danach geht die Abfrage raus")
+  ns.Buy.pending = nil
+  local src = io.open("Peon_Broker/Radar.lua"):read("*a")
+  check(src:find("if ready and ns.SellFrameBlocks() then", 1, true) ~= nil, "0.178.1: Radar wartet ebenso (wie bei voller Leitung)")
+  AuctionHouseFrame, AHs.SendSearchQuery, AHs.SendSellSearchQuery, AHs.IsThrottledMessageSystemReady = keepAHF, keepSearch, keepSell, keepReady
+  ns.Scan.ahOpen = wasOpen
+end)()
+
 print("ALLE TESTS OK")
