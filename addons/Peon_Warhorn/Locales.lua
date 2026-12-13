@@ -199,6 +199,14 @@ L.P_SECRETS    = "Secret values: %d"
 L.P_DONE       = "Test finished. Type /reload so the result is saved (SavedVariables, Peon_Warhorn.lua)."
 L.P_LAST       = "Last test: %s"
 L.P_NEVER      = "No test yet."
+-- ab 0.6.2: /warhorn taint
+L.TAINT_CMD_LABEL  = "/warhorn taint"
+L.TAINT_NOT_LOADED = "Blizzard's group finder is not loaded yet. Open it once and try again."
+L.TAINT_NO_API     = "The game cannot check this (issecurevariable is missing)."
+L.TAINT_CLEAN      = "Blizzard's group finder: no checked value was touched by an add-on."
+L.TAINT_HEAD       = "Blizzard's group finder: %d values touched by add-ons:"
+L.TAINT_MORE       = "  ... and %d more"
+L.TAINT_SAVED      = "Saved in PeonWarhornDB.taint, %d measurements. Type /reload so it is written to SavedVariables\\Peon_Warhorn.lua."
 
 -- ab 0.5.0: schnell anfluestern, Platzhalter, Anfragen merken
 L.MENU_QUICK   = "Quick whisper"
@@ -426,6 +434,13 @@ if GetLocale() == "deDE" then
     L.P_DONE       = "Prüfung fertig. Bitte /reload eingeben, damit das Ergebnis gespeichert wird (SavedVariables, Peon_Warhorn.lua)."
     L.P_LAST       = "Letzte Prüfung: %s"
     L.P_NEVER      = "Noch keine Prüfung."
+    -- ab 0.6.2
+    L.TAINT_NOT_LOADED = "Blizzards Gruppensuche ist noch nicht geladen. Bitte einmal öffnen und dann erneut versuchen."
+    L.TAINT_NO_API     = "Das Spiel kann das nicht prüfen (issecurevariable fehlt)."
+    L.TAINT_CLEAN      = "Blizzards Gruppensuche: Kein geprüfter Wert wurde von einem Addon berührt."
+    L.TAINT_HEAD       = "Blizzards Gruppensuche: %d Werte von Addons berührt:"
+    L.TAINT_MORE       = "  ... und %d weitere"
+    L.TAINT_SAVED      = "Gespeichert in PeonWarhornDB.taint, %d Messungen. Bitte /reload eingeben, damit es in SavedVariables\\Peon_Warhorn.lua landet."
     -- ab 0.5.0
     L.MENU_QUICK   = "Schnell anflüstern"
     L.MENU_QUICK_NONE = "Keine Vorlagen"

@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.6.2
+
+Kurz: Neuer Befehl `/warhorn taint` für die Fehlersuche. Er zeigt, welche Werte von Blizzards Gruppensuche ein Addon berührt hat.
+
+- 0.6.2 (13.12.2026, Fehlerbericht `ADDON_ACTION_BLOCKED` mit `Search()` nach dem Eintragen):
+  - **Neu, Messung (`Taint.lua`):** Nach dem Eintragen sucht Blizzard selbst nach dem eigenen Eintrag (`LFGParentFrame_SearchActiveEntry`). Liest es dabei einen Wert, den ein Addon geschrieben hat, sperrt das Spiel diese Suche. Welcher Weg von Warhorn das auslöst, ist noch offen. Verdächtig sind das Öffnen (`LFGVanilla_ToggleFrame`), der Reiterwechsel (`LFGParentFrameTab2_OnClick`) und der Knopf „Kommentar bei Blizzard“ (`SetCategorySelection`). Die Messung prüft mit `issecurevariable` die Felder von `LFGParentFrame`, `LFGBrowseFrame`, den beiden Auswahllisten, `LFGListingFrame` und einige globale Namen. Sie läuft mit `/warhorn taint`, beim Laden von Blizzards Gruppensuche, bei jeder Sperre für Warhorn und mit `/peon debug warhorn` nach Öffnen, Reiterwechsel, Blizzards Seite, Kommentar, Eintragen und Austragen. Gespeichert werden höchstens 30 Messungen in `PeonWarhornDB.taint` mit den neu berührten Werten.
+  - Tests: `test_warhorn.lua` (Befund, Ausgabe, Messung nur mit Debug, Sperren, Grenze).
+
 ## 0.6.1
 
 Kurz: Öffnest du die Gruppensuche über das Auge im Dungeon-Journal, startet Warhorn keine zweite Suche mehr. So kommt keine Meldung „blockiert“.

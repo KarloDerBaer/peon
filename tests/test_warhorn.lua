@@ -1032,6 +1032,63 @@ qm = QuickMenu({ activity = "Uldaman" }, "group")
 check(qm[tplRole].fn ~= nil and #qm[tplRole].children == 0, "Anfrage an Gruppen: keine Ebene mit Rollen")
 table.remove(Wh.Templates(), tplRole)
 
+-- ===== 0.6.2 (Fehlerbericht 87): Messung, welche Werte der Gruppensuche beruehrt sind =====
+do
+  local touched = {}   -- [Tabelle] = { [Feld] = Addon }
+  local gTouched = {}
+  issecurevariable = function(t, k)
+    if type(t) == "string" then if gTouched[t] then return false, gTouched[t] end return true end
+    local by = touched[t] and touched[t][k]
+    if by then return false, by end
+    return true
+  end
+  local T = ns.Taint
+  check(T and type(T.Scan) == "function", "0.6.2: Taint.lua geladen")
+  local n0 = #(mod.db.taint or {})
+  SlashCmdList.PEON_WARHORN("taint")
+  check(said("Kein geprüfter Wert"), "0.6.2: /warhorn taint ohne Befund")
+  check(#mod.db.taint == n0 + 1 and mod.db.taint[#mod.db.taint].total == 0, "0.6.2: Messung gespeichert")
+  touched[LFGBrowseFrame.CategoryDropdown] = { selectedCategoryID = "Peon_Warhorn" }
+  LFGBrowseFrame.CategoryDropdown.selectedCategoryID = 2
+  touched[LFGParentFrame] = { selectedTab = "Peon_Warhorn" }
+  gTouched.PENDING_LISTING_UPDATE = "AnderesAddon"
+  out = {}
+  SlashCmdList.PEON_WARHORN("taint")
+  local now = mod.db.taintNow
+  check(#now == 3 and now[1] == "CategoryDropdown.selectedCategoryID: Peon_Warhorn" and now[2] == "LFGParentFrame.selectedTab: Peon_Warhorn"
+    and now[3] == "PENDING_LISTING_UPDATE: AnderesAddon", "0.6.2: beruehrte Werte mit Addon: " .. table.concat(now, " | "))
+  check(said("3 Werte von Addons berührt") and said("CategoryDropdown.selectedCategoryID"), "0.6.2: Ausgabe im Chat")
+  local last = mod.db.taint[#mod.db.taint]
+  check(#last.new == 3, "0.6.2: neu seit der letzten Messung")
+  -- ohne Debug: Oeffnen misst nicht
+  local n1 = #mod.db.taint
+  ns.Overlay.Toggle()
+  check(#mod.db.taint == n1, "0.6.2: ohne Debug keine Messung beim Oeffnen")
+  -- mit Debug: nach Oeffnen und Kommentar je eine Messung, Rueckgaben bleiben
+  mod.db.debug = true
+  touched[LFGListingFrame] = { categorySelection = "Peon_Warhorn" }
+  LFGListingFrame.categorySelection = 2
+  ns.Overlay.Toggle()
+  check(#mod.db.taint == n1 + 1 and mod.db.taint[#mod.db.taint].label:find("Oeffnen", 1, true)
+    and mod.db.taint[#mod.db.taint].new[1] == "LFGListingFrame.categorySelection: Peon_Warhorn", "0.6.2: Debug misst nach dem Oeffnen")
+  local r = ns.Overlay.ShowSearchTab()
+  check(type(r) == "boolean" and mod.db.taint[#mod.db.taint].label == "Reiter Suchen", "0.6.2: Rueckgabe bleibt erhalten")
+  mod.db.debug = false
+  -- Sperre fuer Warhorn misst immer, fuer andere nicht
+  local n2 = #mod.db.taint
+  fire("ADDON_ACTION_BLOCKED", "AnderesAddon", "Search()")
+  check(#mod.db.taint == n2, "0.6.2: Sperre anderer Addons zaehlt nicht")
+  fire("ADDON_ACTION_BLOCKED", "Peon_Warhorn", "Search()")
+  check(#mod.db.taint == n2 + 1 and mod.db.taint[#mod.db.taint].label == "ADDON_ACTION_BLOCKED Search()", "0.6.2: Sperre fuer Warhorn wird gemessen")
+  fire("ADDON_LOADED", "Blizzard_GroupFinder_VanillaStyle")
+  check(mod.db.taint[#mod.db.taint].label == "Blizzards Gruppensuche geladen", "0.6.2: Laden der Gruppensuche wird gemessen")
+  for i = 1, 40 do T.Check("x", true) end
+  check(#mod.db.taint == T.MAX_LOG, "0.6.2: hoechstens 30 Messungen")
+  issecurevariable = nil
+  LFGBrowseFrame.CategoryDropdown.selectedCategoryID = nil
+  LFGListingFrame.categorySelection = nil
+end
+
 -- ===== Ohne Gruppensuche =====
 local saved = LFGVanilla_ToggleFrame
 LFGVanilla_ToggleFrame = nil

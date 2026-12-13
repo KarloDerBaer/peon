@@ -12,6 +12,7 @@
 --   Overlay.lua ueber Blizzards Gruppensuche legen, Seiten nach Blizzards Reiter, Reiter Einstellungen
 --   Journal.lua Dungeon aus ForeverDungeonJournal uebernehmen (ab 0.4.0)
 --   Probe.lua   Pruefaufbau aus 0.1.0 (/peon warhorn pruefen)
+--   Taint.lua   ab 0.6.2: welche Werte der Gruppensuche hat ein Addon beruehrt (/warhorn taint)
 -- Einstellungen in PeonWarhornDB (accountweit) und PeonWarhornCharDB (je Charakter).
 
 local ADDON_NAME, ns = ...
@@ -32,6 +33,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         hideCols   = {},            -- ab 0.3.0: ausgeblendete Spalten je Liste (groups, players, who)
         colors     = {},            -- ab 0.3.0: Farben new und own ({ r, g, b, a }), leer = Standard
         probe      = {},            -- Ergebnis der letzten Pruefung (/peon warhorn pruefen)
+        taint      = {},            -- ab 0.6.2: Messungen von Taint.lua (/warhorn taint), hoechstens 30
+        taintNow   = {},            -- ab 0.6.2: beruehrte Werte der letzten Messung
         category   = 0,             -- je Charakter: gewaehlte Kategorie (0 = noch keine, beim ersten Oeffnen aus Blizzards Auswahl)
         activities = {},            -- je Charakter: gewaehlte Aktivitaeten (leer = alle der Kategorie)
         tab        = "groups",      -- je Charakter: groups oder players
@@ -47,7 +50,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         contactKeep = 120,          -- ab 0.5.0: so viele Minuten werden Anfragen gemerkt
     },
     choices  = { tab = { groups = true, players = true } },
-    keepOnReset = { probe = true, category = true, activities = true, tab = true, whisper = true, contacts = true,
+    keepOnReset = { probe = true, taint = true, taintNow = true, category = true, activities = true, tab = true, whisper = true, contacts = true,
                     lCategory = true, lActivities = true, wText = true },
     slash    = { "/warhorn" },
     onSlash  = function(m, cmd)
@@ -55,6 +58,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             ns.Probe.Start("key")
         elseif cmd == "optionen" or cmd == "options" then
             m:OpenOptions()
+        elseif cmd == "taint" then
+            ns.Taint.Report()   -- ab 0.6.2 (Fehlerbericht 87)
         elseif cmd == "suchen" or cmd == "search" then
             ns.Search.Search()
         elseif cmd == "" and m._fromOwnSlash then
