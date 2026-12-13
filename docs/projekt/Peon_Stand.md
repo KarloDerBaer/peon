@@ -144,12 +144,13 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - SavedVariables `PeonMoverDB` (Konto): `enabled`, `frames[Fenstername] = { x, y, s, off }` (bleibt bei „Standardwerte“).
 - Befehle: `/peon mover`, `/peon mover zuruecksetzen`, `/peon debug mover`.
 
-## Peon_Panel – 0.5.0 (Leiste und Panel)
+## Peon_Panel – 0.5.1 (Leiste und Panel)
 
 - Dateien: Locales.lua, Panel.lua, Skin.lua, Display.lua, Menu.lua, Info.lua, InfoXP.lua, InfoPlace.lua, InfoSystem.lua, InfoSocial.lua, Options.lua, `Media\corner_fill.tga` und `corner_line.tga` (aus `scripts\panel_media.js`). Konzept `docs\konzepte\panel\Peon_Panel_Konzept.md`.
 - SavedVariables `PeonPanelDB` (Konto): Aussehen der Leiste (`bar…`) und des Panels (`box…`), `style`, Schrift und Farben, `entries[Starter] = { bar, box, text, side, show }`, `barOrder`, `boxOrder`, `known`, `hintShown`, `xpLog`, `session`.
 - Allgemeine Einträge: XP, XP pro Stunde, Zeit bis Level-Up, Zone, Koordinaten, Haltbarkeit, Uhr, Leistung, Spielzeit, Lautstärke, Freunde, Gilde, Ruf, Reset-Zeiten.
 - Braucht Peon API 15. Module melden sich als Starter (`mod:NewLauncher`).
+- Weltkarte (ab 0.5.1): Zone und Koordinaten öffnen sie über einen sicheren Knopf (`PeonPanelSecureClick`, Einträge mit `secureClick` in `ns.InfoDef`), der Blizzards `MinimapCluster.ZoneTextButton` anklickt. Freunde, Gilde, Charakter, Ruf und Kalender öffnet Panel weiter direkt (`ns.OpenBlizzard`).
 - Optionsseite (ab 0.5.0, Leitfaden für Einstellungen): Reiter Allgemein mit der Liste der Einträge, Anzeige, Erweitert.
 - Befehle: `/peon panel`, `/peon debug panel`.
 

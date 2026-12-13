@@ -71,11 +71,25 @@ local function SubZone()
     return sub
 end
 
-local function OpenMap() ns.OpenBlizzard("ToggleWorldMap") end
+-- Weltkarte: ab 0.5.1 (Fehlerbericht 84) ueber Blizzards Knopf am Zonennamen der Minikarte, angeklickt von einem
+-- sicheren Knopf (Display.lua, secureClick). Ein direkter Aufruf von ToggleWorldMap baute die Karte im Namen von
+-- Panel auf, spaeter sperrte das Spiel Blizzards Questpunkte auf der Karte (SetPassThroughButtons).
+function ns.MapClickTarget()
+    local mc = rawget(_G, "MinimapCluster")
+    local b = type(mc) == "table" and rawget(mc, "ZoneTextButton") or nil
+    if type(b) == "table" and type(b.Click) == "function" then return b end
+    return nil
+end
+
+-- Normaler Klick: nur ohne Blizzards Knopf (sonst oeffnet der sichere Knopf die Karte, im Kampf gar nicht)
+local function OpenMap()
+    if ns.MapClickTarget() then return end
+    ns.OpenBlizzard("ToggleWorldMap")
+end
 
 ns.DefineInfo({
     key = "zone", title = L.ZONE_TITLE, icon = "Interface\\Icons\\INV_Misc_Map_01", bar = true, side = "center",
-    noLabel = true, defaultText = "zone", onClick = OpenMap,
+    noLabel = true, defaultText = "zone", onClick = OpenMap, secureClick = ns.MapClickTarget,
     events = { "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" },
     texts = {
         { key = "zone", label = L.ZONE_ZONE, get = function() return Tint(GetZoneText()) end },
@@ -117,7 +131,7 @@ end
 
 ns.DefineInfo({
     key = "coords", title = L.COORDS_TITLE, icon = "Interface\\Icons\\INV_Misc_Spyglass_02", bar = true, side = "center",
-    noLabel = true, defaultText = "xy", tick = 0.5, onClick = OpenMap,
+    noLabel = true, defaultText = "xy", tick = 0.5, onClick = OpenMap, secureClick = ns.MapClickTarget,
     texts = { { key = "xy", label = L.COORDS_TITLE, get = CoordsText } },
     onTooltip = function(_, tt) tt:AddLine(L.COORDS_TIP, 1, 1, 1, true) end,
 })

@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.5.1
+
+Kurz: Behoben: Nach dem Öffnen der Weltkarte über Zone oder Koordinaten im Panel kam später beim Questlog eine Fehlermeldung „geschützte Funktion“. Panel öffnet die Karte jetzt über Blizzards eigenen Knopf.
+
+- 0.5.1 (13.12.2026, Fehlerbericht `ADDON_ACTION_BLOCKED` mit `Button:SetPassThroughButtons()`):
+  - **Behoben, Weltkarte öffnen (`InfoPlace.lua`, `Display.lua`):** Panel rief `ToggleWorldMap` direkt auf. Damit baute sich die Karte im Namen von Panel auf, und das Spiel sperrte später Blizzards Questpunkte auf der Karte. Jetzt legt sich außerhalb des Kampfs ein unsichtbarer sicherer Knopf über Zone und Koordinaten, sobald die Maus darauf ist (`ns.ArmSecure`, wie Alt + Klick in Peon_Profession). Sein Linksklick klickt Blizzards Knopf am Zonennamen der Minikarte (`MinimapCluster.ZoneTextButton`, nachgelesen im Zweig forever), das Öffnen läuft als Blizzards Code. Rechtsklick (Menü), Ziehen und Tooltip reicht der Knopf an Panel weiter. Er wird nur neu gesetzt, wenn sich die Lage ändert (`ns.FollowSecure`), und verschwindet bei Kampfbeginn. Im Kampf öffnet der Klick wie bisher nichts. Fehlt Blizzards Knopf, öffnet Panel die Karte wie bisher.
+  - Tests: sicherer Knopf an Zone und Koordinaten, Lage, Ziehen, Kampf (`test_panel_info.lua`).
+
 ## 0.5.0
 
 Kurz: Die Einstellungen haben jetzt die Reiter Allgemein, Anzeige und Erweitert. Die Liste der Einträge steht auf Allgemein, Erklärungen im Tooltip.

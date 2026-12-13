@@ -72,6 +72,8 @@ local function W(kind, name, parent)
   function m.SetShadowOffset(s, x, y) s.shadow = { x, y } end
   function m.SetTextColor(s, ...) s.textColor = { ... } end
   function m.EnableMouseWheel(s, v) s.wheel = v end
+  function m.SetAttribute(s, k, v) s.attr = s.attr or {}; s.attr[k] = v end
+  function m.GetAttribute(s, k) return s.attr and s.attr[k] end
   return setmetatable(o, { __index = function(_, k) if m[k] then return m[k] end if type(k) == "string" and k:match("^%u") and k ~= "Low" and k ~= "High" and k ~= "Text" and k ~= "Center" then return function() end end end })
 end
 UIParent = W("Frame", "UIParent")
@@ -321,6 +323,52 @@ local before = #opened
 Btn("zone").scripts.OnClick(Btn("zone"), "LeftButton")
 check(#opened == before, "im Kampf oeffnet sich nichts")
 combat = false
+-- 0.5.1 (Fehlerbericht 84): mit Blizzards Knopf am Zonennamen oeffnet ein sicherer Knopf die Karte
+do
+  local clicks = 0
+  MinimapCluster = { ZoneTextButton = { Click = function() clicks = clicks + 1 end } }
+  local b = Btn("zone")
+  b.GetBottom = function() return 650 end
+  b.GetWidth = function() return 80 end
+  b.GetHeight = function() return 20 end
+  b.GetFrameLevel = function() return 5 end
+  b.IsMouseOver = function() return true end
+  before = #opened
+  b.scripts.OnClick(b, "LeftButton")
+  check(#opened == before, "0.5.1: normaler Klick ruft ToggleWorldMap nicht mehr auf")
+  b.scripts.OnEnter(b)
+  local sec, ss, sb = ns.SecureButton()
+  check(sec and sec.template == "SecureActionButtonTemplate" and sec.shown and sb == b and ss == bar, "0.5.1: Maus ueber der Zone legt den sicheren Knopf darueber")
+  check(sec.points[1] and sec.points[1][1] == "BOTTOMLEFT" and sec.points[1][2] == UIParent and sec.points[1][4] == 100 and sec.points[1][5] == 650,
+      "0.5.1: an derselben Stelle, nicht an den Eintrag gehaengt")
+  check(sec.attr.type1 == "click" and sec.attr.clickbutton1 == MinimapCluster.ZoneTextButton and sec.attr.type2 == nil,
+      "0.5.1: Linksklick klickt Blizzards Knopf am Zonennamen, Rechtsklick nicht")
+  local pts = #sec.points
+  sec.points.same = true
+  ns.ArmSecure(bar, b)
+  check(sec.points.same and #sec.points == pts, "0.5.1: an gleicher Stelle nicht neu gesetzt (verliert sonst die Maus)")
+  sec.scripts.PostClick(sec, "LeftButton")
+  check(#opened == before, "0.5.1: Linksklick oeffnet nichts selbst")
+  sec.scripts.OnDragStart(sec)
+  check(bar.dragging == b, "0.5.1: Ziehen geht an den Eintrag weiter")
+  sec.scripts.OnLeave(sec)
+  check(sec.shown, "0.5.1: waehrend des Ziehens bleibt der Knopf")
+  sec.scripts.OnDragStop(sec)
+  check(bar.dragging == nil and not sec.shown, "0.5.1: nach dem Ziehen weg")
+  b.scripts.OnEnter(b)
+  check(sec.shown, "0.5.1: wieder da")
+  fire("PLAYER_REGEN_DISABLED")
+  check(not sec.shown and sec.attr.clickbutton1 == nil, "0.5.1: Kampf beginnt, Knopf weg")
+  combat = true
+  b.scripts.OnEnter(b)
+  check(not sec.shown, "0.5.1: im Kampf kein sicherer Knopf")
+  combat = false
+  Btn("coords").scripts.OnEnter(Btn("coords"))
+  check(not sec.shown or select(3, ns.SecureButton()) == Btn("coords"), "0.5.1: Koordinaten nutzen denselben Weg")
+  ns.HideSecure("test")
+  check(clicks == 0, "0.5.1: Blizzards Knopf klickt nur das Spiel")
+  MinimapCluster = nil
+end
 
 -- ===== Koordinaten =====
 check(T("coords", "xy") == "28,6 / 62,8", "Koordinaten: " .. tostring(T("coords", "xy")))

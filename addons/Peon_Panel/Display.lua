@@ -1,6 +1,7 @@
 -- Peon_Panel - Display.lua
 -- Die beiden Anzeigen: Leiste oben in der Mitte mit drei Bereichen (bar) und verschiebbares Panel im Raster (box).
--- Nichts davon ist geschuetzt, alles darf sich auch im Kampf aendern.
+-- Nichts davon ist geschuetzt, alles darf sich auch im Kampf aendern. Einzige Ausnahme ab 0.5.1: der sichere Knopf
+-- fuer die Weltkarte (siehe "Sicherer Knopf"), er liegt nur ausserhalb des Kampfs ueber seinem Eintrag.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -177,6 +178,111 @@ local function SetHover(s, on)
     end
 end
 
+---------------------------------------------------------------------------
+-- Sicherer Knopf (ab 0.5.1, Fehlerbericht 84). Eintraege mit secureClick (Info.lua: Funktion, die Blizzards Knopf
+-- liefert) oeffnen ihr Fenster ueber einen sicheren Knopf, der diesen Blizzard-Knopf anklickt. Dann laeuft das
+-- Oeffnen als Blizzards Code. Muster wie Alt + Klick in Peon_Profession: Faehrt die Maus ausserhalb des Kampfs ueber
+-- den Eintrag, legt sich der unsichtbare Knopf genau darueber (nur an dieselbe Stelle gesetzt, nicht daran gehaengt).
+-- Linksklick macht das Spiel, Rechtsklick (Menue), Ziehen und Tooltip reicht der Knopf an Panel weiter.
+-- Im Kampf gibt es den Knopf nicht, der normale Klick oeffnet dann nichts.
+---------------------------------------------------------------------------
+local secure, secureS, secureB
+
+local function SecureTarget(b)
+    local def = b and b.starter and ns.InfoDef and ns.InfoDef[b.starter.key]
+    if not (def and type(def.secureClick) == "function") then return nil end
+    local ok, target = pcall(def.secureClick)
+    return ok and type(target) == "table" and target or nil
+end
+
+function ns.HideSecure(why)
+    if not secure or InCombatLockdown() then return end
+    if secureS and secureS.dragging == secureB then
+        if why ~= "combat" then return end   -- Ziehen laeuft noch
+        DragStop(secureS, secureB)            -- Kampf beginnt mitten im Ziehen: hier ablegen
+    end
+    secure:Hide()
+    secure:ClearAllPoints()
+    secure:SetAttribute("clickbutton1", nil)
+    secure.at = nil
+    secureS, secureB = nil, nil
+end
+
+local function CreateSecure()
+    if secure then return secure end
+    secure = CreateFrame("Button", "PeonPanelSecureClick", UIParent, "SecureActionButtonTemplate")
+    secure:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    secure:RegisterForDrag("LeftButton")
+    secure:SetAttribute("useOnKeyDown", false)
+    secure:SetAttribute("type1", "click")   -- nur Linksklick, Rechtsklick bleibt beim Menue
+    secure:EnableMouse(true)
+    secure:Hide()
+    secure:SetScript("OnEnter", function()
+        if secureS and secureB then SetHover(secureS, true); ShowTooltip(secureS, secureB) end
+    end)
+    secure:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+        local s = secureS
+        ns.HideSecure("leave")
+        if s and not s.frame:IsMouseOver() then SetHover(s, false) end
+    end)
+    secure:SetScript("PostClick", function(_, button)
+        GameTooltip:Hide()
+        if button == "RightButton" and secureS and secureB then mod:Call("Menue", ns.OpenMenu, secureS, secureB) end
+    end)
+    secure:SetScript("OnDragStart", function()
+        if secureS and secureB then DragStart(secureS, secureB) end
+    end)
+    secure:SetScript("OnDragStop", function()
+        local s, b = secureS, secureB
+        if s and b then DragStop(s, b) end
+        ns.HideSecure("drag")
+    end)
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED")   -- kommt vor der Sperre: jetzt darf er noch weg
+    ev:SetScript("OnEvent", function() ns.HideSecure("combat") end)
+    return secure
+end
+
+-- Knopf ueber b legen (Bildschirmposition ueber UIParent), nur ausserhalb des Kampfs
+function ns.ArmSecure(s, b)
+    if InCombatLockdown() or (Peon.InCombat and Peon.InCombat()) or s.dragging then return false end
+    local target = SecureTarget(b)
+    if not target then return false end
+    local l, bt = b:GetLeft(), b:GetBottom()
+    local w, h = b:GetWidth(), b:GetHeight()
+    if not (l and bt and w and h) or Peon.IsSecret(l) or Peon.IsSecret(bt) then return false end
+    -- Schon genau hier: nichts anfassen. Jedes Neusetzen loest den Knopf kurz, er verliert die Maus (wie bei
+    -- Alt + Klick in Peon_Profession 0.7.3). Die Koordinaten ordnen sich alle 0,5 Sek. neu an.
+    local at = secure and secure.at
+    if secure and secure:IsShown() and secureB == b and at and at[1] == l and at[2] == bt and at[3] == w and at[4] == h then
+        return true
+    end
+    local f = CreateSecure()
+    f.at = { l, bt, w, h }
+    local sc = (b:GetEffectiveScale() or 1) / (f:GetEffectiveScale() or 1)
+    f:ClearAllPoints()
+    f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * sc, bt * sc)
+    f:SetSize(w * sc, h * sc)
+    f:SetFrameStrata(s.frame:GetFrameStrata() or "MEDIUM")
+    f:SetFrameLevel((b:GetFrameLevel() or 1) + 10)
+    f:SetAttribute("clickbutton1", target)
+    secureS, secureB = s, b
+    f:Show()
+    return true
+end
+
+-- Nach dem Anordnen (ns.Layout): Knopf wieder genau ueber seinen Eintrag legen, weg, wenn der Eintrag fehlt
+function ns.FollowSecure(s)
+    if not (secure and secureS == s and secureB) or InCombatLockdown() or s.dragging then return end
+    local b = secureB
+    if not (b:IsShown() and b:IsMouseOver()) then ns.HideSecure("layout"); return end
+    ns.ArmSecure(s, b)
+end
+
+-- Fuer Tests
+function ns.SecureButton() return secure, secureS, secureB end
+
 local function NewButton(s, l)
     local b = CreateFrame("Button", nil, s.frame)
     b.starter = l
@@ -212,6 +318,7 @@ local function NewButton(s, l)
     b:SetScript("OnEnter", function(self)
         SetHover(s, true)
         ShowTooltip(s, self)
+        if SecureTarget(self) then mod:Call("Sicherer Knopf", ns.ArmSecure, s, self) end   -- ab 0.5.1
     end)
     b:SetScript("OnLeave", function()
         GameTooltip:Hide()
@@ -533,6 +640,7 @@ function ns.Layout(s)
     end
     s.list = list
     ns.ApplySurfaceVisibility(s)
+    ns.FollowSecure(s)   -- ab 0.5.1: sicherer Knopf folgt seinem Eintrag
 end
 
 -- Soll dieser Starter auf der Anzeige stehen?
