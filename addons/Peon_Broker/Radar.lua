@@ -1078,7 +1078,7 @@ function R.AuctionQueue(d, n)
     for _, r in ipairs(rows) do
         for _, id in ipairs(r.ids or {}) do
             if #q >= n then return q end
-            q[#q + 1] = { id = id, price = r.price }
+            if not R.IsDead(id) then q[#q + 1] = { id = id, price = r.price } end   -- ab 0.179
         end
     end
     return q
@@ -1150,12 +1150,61 @@ function R.IsStale(key)
     return type(lv) == "table" and lv.staleAt ~= nil and Now() - lv.staleAt < R.STALE_MAX
 end
 
+---------------------------------------------------------------------------
+-- ab 0.179 (KarloDerBaer 13.12.2026): Einzelauktionen, die es nicht mehr gibt. Laut Kaufprotokoll lieferte das Spiel
+-- nach einem Kauf anderer minutenlang dieselbe alte Liste. Jeder Klick bot auf dieselbe Auktion, das Spiel antwortete
+-- nicht oder mit "Gegenstand nicht gefunden", und der Direktkauf kam nie weiter. Jetzt merkt sich Broker eine solche
+-- Auktion R.DEAD_KEEP Sekunden lang und laesst sie aus den Stufen weg (Buy.ReadItemRows), der naechste Klick nimmt das
+-- naechste Angebot. Tot ist eine Auktion nach einem dieser Fehler oder nach R.DEAD_TRIES Kaeufen ohne Antwort.
+---------------------------------------------------------------------------
+R.DEAD_KEEP = 600
+R.DEAD_TRIES = 2
+R.dead = {}      -- [auctionID] = Zeitpunkt
+R.noAnswer = {}  -- [auctionID] = Kaeufe ohne Antwort
+
+function R.MarkDead(id)
+    if id == nil then return end
+    R.dead[id] = Now()
+    R.noAnswer[id] = nil
+    R.Trace("dead auction=%s", B2S(id))
+end
+
+function R.IsDead(id)
+    local t = id ~= nil and R.dead[id]
+    if not t then return false end
+    if Now() - t > R.DEAD_KEEP then R.dead[id] = nil; return false end
+    return true
+end
+
+-- Fehlercodes des Spiels, nach denen eine Auktion nicht mehr zu kaufen ist (Werte aus Forever, Enum.AuctionHouseError)
+function R.GoneCode(code)
+    if not Num(code) then return false end
+    local E = Enum and Enum.AuctionHouseError or {}
+    for _, name in ipairs({ "ItemNotFound", "ItemNotAvailable", "AuctionNotFound" }) do
+        if E[name] == code then return true end
+    end
+    return E.ItemNotFound == nil and code == 4
+end
+
+-- Auktion, auf die der Kauf gerade wartet (Einzelgegenstand), oder nil
+local function WaitingAuction(job)
+    if not (job and job.items and job.stage == "wait" and job.queue) then return nil end
+    local a = job.queue[job.idx]
+    return a and a.id or nil
+end
+
 local function JobTimer(job, sec)
     job.stamp = (job.stamp or 0) + 1
     local stamp = job.stamp
     if C_Timer then
         C_Timer.After(sec, function() if R.job == job and job.stamp == stamp then
-            R.Trace("timeout"); job.failWhy = job.failWhy or "timeout"; R.FinishJob(job.done and job.done > 0) end end)
+            R.Trace("timeout")
+            local id = WaitingAuction(job)
+            if id ~= nil then
+                R.noAnswer[id] = (R.noAnswer[id] or 0) + 1
+                if R.noAnswer[id] >= R.DEAD_TRIES then R.MarkDead(id) end
+            end
+            job.failWhy = job.failWhy or "timeout"; R.FinishJob(job.done and job.done > 0) end end)
     end
 end
 
@@ -1247,6 +1296,7 @@ function R.BuyStep(d, mode)
                   stage = "wait", kind = d.kind, mode = mode, t = Now(), target = d.ref }
     end
     R.job.quick = d.quick   -- ab 0.104: Kauf aus dem Schnellkauf (Bilanz)
+    R.job.direct = (d.quick and d.buyKind == "normal") or nil   -- ab 0.179: Direktkauf (Menge statt Preisziel)
     -- ab 0.112 (Schnellkauf): mit "Durchschnitt zaehlt" gilt der Preis des Spiels, solange der Durchschnitt je Stueck
     -- hoechstens Kaufen bis ist, ohne Warnung. Max. Gold begrenzt den Gesamtpreis.
     if d.commodity and Num(d.avgLimit) then R.job.limit, R.job.avg = math.max(R.job.limit or 0, d.avgLimit), true end
@@ -1262,7 +1312,18 @@ function R.OnPriceUpdated(unitPrice, totalPrice)
     local job = R.job
     R.Trace("quote unit=%s total=%s job=%s limit=%s", B2S(unitPrice), B2S(totalPrice), B2S(job and job.stage), B2S(job and job.limit))
     if not job or job.stage ~= "quote" then return end
-    if (Num(unitPrice) and unitPrice > job.limit) or (Num(job.goldCap) and Num(totalPrice) and totalPrice > job.goldCap) then
+    local tooHigh = Num(unitPrice) and unitPrice > job.limit
+    local overGold = Num(job.goldCap) and Num(totalPrice) and totalPrice > job.goldCap
+    -- ab 0.179 (KarloDerBaer 13.12.2026): Der Direktkauf kauft eine Menge, kein Preisziel. Laut Kaufprotokoll lieferte
+    -- das Spiel minutenlang dieselbe alte Liste (11 Stueck zu 400), sein Preis war aber 409. Bis 0.178 brach jeder
+    -- Klick mit "das guenstige Angebot ist weg" ab. Jetzt gilt im Direktkauf der Preis des Spiels: liegt der
+    -- Gesamtpreis hoechstens um die Preistoleranz ueber dem erwarteten, kauft der Klick sofort, sonst kommt die
+    -- Warnung mit dem neuen Preis und ein zweiter Klick kauft. Die Goldreserve gilt weiter.
+    if tooHigh and not overGold and job.direct then
+        R.Trace("direct higher unit=%s limit=%s", B2S(unitPrice), B2S(job.limit))
+        tooHigh = false
+    end
+    if tooHigh or overGold then
         -- nicht mehr so guenstig: Treffer neu pruefen lassen. Ab 0.111.1 ohne CancelCommoditiesPurchase (Versuch,
         -- KarloDerBaer 19.11.2026): laut Kaufprotokoll folgte jedem Abbruch 0,1 Sek. spaeter der Fehler Code 10
         -- ("Interner Auktionshausfehler"). Der Preis verfaellt ohne Bestaetigung von selbst.
@@ -1370,9 +1431,10 @@ function R.OnBought(ok, auctionID)
     R.FinishJob(ok)
 end
 
-function R.OnError()
+function R.OnError(code)
     if R.job then
         local job = R.job
+        if R.GoneCode(code) then R.MarkDead(WaitingAuction(job)) end   -- ab 0.179
         job.failWhy = job.failWhy or "gone"
         R.FinishJob(job.items and job.done > 0)
         mod:Print(L.BUY_FAILED)
@@ -1608,7 +1670,7 @@ function R.Init()
     mod:RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function(_, code)
         R.Trace("ev error code=%s job=%s pending=%s", B2S(code), B2S(R.job and R.job.stage),
             B2S(R.pending and math.floor((Now() - R.pending.sent) * 100) / 100))
-        R.stats.errors = R.stats.errors + 1; R.LogAHError(code); R.OnError()
+        R.stats.errors = R.stats.errors + 1; R.LogAHError(code); R.OnError(code)
         -- ab 0.130.2 (Kaufprotokoll 21.11.2026): Nach einem fehlgeschlagenen Kauf beantwortet das Spiel das folgende
         -- "Neu laden" mit diesem Fehler. Bisher wartete der Fokus 1 Sek. und schaltete dann auf die Suche um. Die
         -- lieferte die alte Liste mit den laengst verkauften billigen Angeboten, der Kaufknopf wurde frei und der

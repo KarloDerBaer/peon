@@ -751,6 +751,8 @@ function B.ReadItemRows(itemKey, key)
         if okr and ns.Probe and ns.Probe.Field then ns.Probe.Field("item", r) end
         if okr and type(r) == "table" and ns.Live.Foreign(r, want) then
             rows.foreign = (rows.foreign or 0) + 1   -- Ergebnis eines anderen Gegenstands (ab 0.21.1)
+        elseif okr and type(r) == "table" and not r.containsOwnerItem and Num(r.auctionID) and ns.Radar and ns.Radar.IsDead(r.auctionID) then
+            rows.dead = (rows.dead or 0) + 1   -- ab 0.179: Auktion gibt es nicht mehr, das Spiel liefert noch die alte Liste
         elseif okr and type(r) == "table" and Num(r.buyoutAmount) then
             local k = r.itemLink and ns.Data.KeyFromLink(r.itemLink)
             if k ~= nil and type(r.itemKey) == "table" then B.LearnKey(k, r.itemKey) end   -- ab 0.28

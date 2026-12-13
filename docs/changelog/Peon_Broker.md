@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.179.0
+
+Kurz: Behoben: Der Direktkauf brach oft mit „das günstige Angebot ist weg“ ab. Jetzt kauft er die eingestellte Menge zum Preis des Spiels. Ist der Preis deutlich höher als erwartet, zeigt der Knopf den neuen Preis und ein zweiter Klick kauft.
+Kurz: Behoben: Bei Einzelstücken scheiterte jeder Klick mit „Kauf fehlgeschlagen“, wenn das Angebot schon weg war. Broker überspringt solche Angebote jetzt und nimmt das nächste.
+
+- 0.179.0 (13.12.2026, Rückmeldung KarloDerBaer mit Kaufprotokoll von 23:24 bis 23:31 Uhr):
+  - **Behoben, Direktkauf bricht ab** (`Radar.OnPriceUpdated`, `job.direct`): Das Spiel lieferte über eine Minute dieselbe alte Liste (11 Stück zu 400), sein Preis für 4 Stück lag aber bei 409 je Stück. Jeder Klick brach ab, weil der Preis über dem teuersten Stück der Liste lag. Im Direktkauf zählt jetzt die Menge: Der Preis des Spiels gilt, bis zur Preistoleranz (`focusPriceTol`) kauft der Klick sofort, darüber kommt die bekannte Warnung mit dem neuen Gesamtpreis und ein zweiter Klick kauft. Die Goldreserve gilt weiter. Limitkauf und Aufkauf brechen wie bisher ab.
+  - **Behoben, Einzelstück schon verkauft** (`Radar.MarkDead`, `Radar.IsDead`, `Buy.ReadItemRows`, `Radar.AuctionQueue`): Das Spiel zeigte eine verkaufte Auktion weiter an. Jeder Klick bot auf sie, das Spiel antwortete gar nicht oder mit „Gegenstand nicht gefunden“ (Code 4). Nach diesem Fehler oder nach zwei Geboten ohne Antwort (`R.DEAD_TRIES`) merkt sich Broker die Auktion 10 Minuten (`R.DEAD_KEEP`) und lässt sie aus den Preisstufen weg. Der nächste Klick nimmt das nächste Angebot.
+  - Tests: Direktkauf mit höherem Preis (Warnung und zweiter Klick, kleine Abweichung sofort, Goldreserve), verschwundene Auktion nach Fehler und nach zwei Geboten ohne Antwort (`test_broker.lua`).
+
 ## 0.178.1
 
 Kurz: Behoben: Bei offenem Verkaufsfenster konnte Broker eine Fehlermeldung aus Blizzards Verkaufsfenster auslösen. Bei leerem Mengenfeld wartet Broker jetzt mit seinen Abfragen.

@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 13.12.2026: Direktkauf kauft eine Menge, kein Preisziel (Broker 0.179.0)
+
+- **Im Direktkauf gilt der Preis des Spiels** (KarloDerBaer): Wer eine Menge kaufen will, soll nicht an einer Preisgrenze aus einer veralteten Liste scheitern. Bis zur Preistoleranz kauft der Klick sofort, darüber zeigt der Knopf den neuen Gesamtpreis und ein zweiter Klick kauft (Claude, nutzt die vorhandene Warnung). Die Goldreserve gilt weiter, Limitkauf und Aufkauf brechen wie bisher ab.
+- **Verkaufte Einzelauktionen 10 Minuten überspringen** (Claude): Das Spiel zeigt sie teils noch minutenlang. Tot ist eine Auktion nach „Gegenstand nicht gefunden“ oder nach zwei Geboten ohne Antwort. Eine fälschlich übersprungene Auktion kostet höchstens den Kauf des nächsten Angebots.
+
 ## 02.12.2026: Gegenseite und Alter der Preise im Markttausch (Broker 0.178.0, Bridge 0.16.0, Manager 0.61.0)
 
 - **Preise der Gegenseite kommen nur vom Manager** (KarloDerBaer): Broker sieht das Haus der anderen Fraktion nie selbst. Der Manager rechnet sie schon seit 0.60.0 als Deckel ein und gibt sie jetzt mit.

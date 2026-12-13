@@ -8211,4 +8211,110 @@ end)()
   ns.Scan.ahOpen = wasOpen
 end)()
 
+-- 0.179.0: Direktkauf kauft die Menge zum Preis des Spiels, verschwundene Einzelauktionen werden uebersprungen
+;(function()
+  local F, Q = ns.Focus, ns.Quick
+  local ah = C_AuctionHouse
+  local keepOpen, keepMoney = ns.Scan.ahOpen, GetMoney
+  local keepStart, keepConfirm, keepBid = ah.StartCommoditiesPurchase, ah.ConfirmCommoditiesPurchase, ah.PlaceBid
+  local keepNI, keepII = ah.GetNumItemSearchResults, ah.GetItemSearchResultInfo
+  local confirmed = 0
+  ah.StartCommoditiesPurchase = function() end
+  ah.ConfirmCommoditiesPurchase = function() confirmed = confirmed + 1 end
+  GetMoney = function() return 10000000 end
+  ns.Scan.ahOpen = true
+  local K = 7975
+  mod.acc.commodity[K] = true
+  market.items[K] = { m = 400, md = 410, q = 50, n = 2, t = clock, nm = "Direktstein", ql = 1 }
+  Rd.entries, Rd.gone, Rd.job = {}, {}, nil
+  Q.SetMode("quick")
+  F.Set(K)
+  Q.SetTab("direct")
+  Q.SetQty(4)
+  local function live(t)
+    ns.Buy.live[K] = { rows = { { price = 400, qty = 11, own = 0 }, { price = 420, qty = 10, own = 0 }, commodity = true }, t = t, commodity = true }
+    F.Update()
+  end
+  live(clock)
+  F.Buy()
+  check(Rd.job and Rd.job.direct and Rd.job.limit == 400 and Rd.job.expect == 1600, "0.179.0: Direktkauf merkt sich die Kaufart")
+  Rd.OnPriceUpdated(409, 1636)
+  check(Rd.job and Rd.job.stage == "confirm" and Rd.job.warn and confirmed == 0,
+        "0.179.0: Preis des Spiels hoeher als die alte Liste: Warnung mit neuem Preis statt Abbruch")
+  Rd.BuyStep(F.Plan(), Rd.job.mode)
+  check(confirmed == 1 and Rd.job and Rd.job.stage == "wait", "0.179.0: zweiter Klick kauft die Menge")
+  Rd.FinishJob(true)
+  -- knapp ueber dem erwarteten Preis (innerhalb der Preistoleranz): ein Klick kauft
+  Q.SetQty(4)
+  live(clock + 5)
+  F.Buy()
+  Rd.OnPriceUpdated(402, 1608)
+  check(confirmed == 2 and Rd.job and Rd.job.stage == "wait" and not Rd.job.warn, "0.179.0: kleine Abweichung kauft sofort")
+  Rd.FinishJob(true)
+  -- die Goldreserve gilt weiter
+  local keepReserve = mod.db.radarReserve
+  GetMoney = function() return 1001900 end
+  mod.db.radarReserve = 100
+  Q.SetQty(4)
+  live(clock + 10)
+  F.Buy()
+  check(Rd.job and Rd.job.goldCap == 1900, "0.179.0: Goldreserve im Kauf")
+  Rd.OnPriceUpdated(500, 2000)
+  check(Rd.job == nil and confirmed == 2, "0.179.0: Direktkauf greift die Goldreserve nicht an")
+  mod.db.radarReserve, GetMoney = keepReserve, function() return 10000000 end
+  Rd.failNote = nil
+  -- Einzelauktion, die es nicht mehr gibt
+  local K2 = 284871
+  local RES = { { buyoutAmount = 60606, quantity = 1, auctionID = 901, itemKey = { itemID = K2 } },
+                { buyoutAmount = 61000, quantity = 1, auctionID = 902, itemKey = { itemID = K2 } } }
+  ah.GetNumItemSearchResults = function() return #RES end
+  ah.GetItemSearchResultInfo = function(_, i) return RES[i] end
+  Rd.dead, Rd.noAnswer = {}, {}
+  local rows = ns.Buy.ReadItemRows({ itemID = K2 }, K2)
+  check(#rows == 2 and rows[1].ids[1] == 901, "0.179.0: beide Auktionen in der Liste")
+  local function itemJob() return { key = K2, items = true, queue = { { id = 901, price = 60606 } }, idx = 1, qty = 1, done = 0, cost = 0,
+                                    name = "Ring", stage = "wait", mode = "best", t = 0 } end
+  Rd.job = itemJob()
+  Rd.OnError(4)
+  check(Rd.job == nil and Rd.IsDead(901) and not Rd.IsDead(902), "0.179.0: Gegenstand nicht gefunden: Auktion gilt als weg")
+  rows = ns.Buy.ReadItemRows({ itemID = K2 }, K2)
+  check(#rows == 1 and rows[1].price == 61000 and rows.dead == 1, "0.179.0: die alte Liste des Spiels zeigt sie nicht mehr")
+  local q = Rd.AuctionQueue({ rows = { { price = 60606, qty = 1, ids = { 901 } }, { price = 61000, qty = 1, ids = { 902 } } } }, 1)
+  check(#q == 1 and q[1].id == 902, "0.179.0: der naechste Klick nimmt das naechste Angebot")
+  Rd.dead[901] = clock - Rd.DEAD_KEEP - 1
+  local keepGT = GetTime
+  GetTime = function() return clock end
+  check(not Rd.IsDead(901), "0.179.0: nach 10 Minuten zaehlt die Auktion wieder")
+  GetTime = keepGT
+  Rd.dead = {}
+  Rd.job = itemJob()
+  Rd.OnError(7)   -- Spiel ausgelastet: Auktion bleibt
+  check(not Rd.IsDead(901), "0.179.0: andere Fehler lassen die Auktion stehen")
+  -- ohne Antwort: nach zwei Versuchen gilt sie als weg
+  local bids = 0
+  ah.PlaceBid = function() bids = bids + 1 end
+  local d = { key = K2, name = "Ring", rows = { { price = 60606, qty = 1, ids = { 901 } }, { price = 61000, qty = 1, ids = { 902 } } },
+              live = true, checked = GetTime and GetTime() or 0, best = { qty = 1 } }
+  for i = 1, 2 do
+    Rd.job = nil
+    ns.Buy.live[K2] = nil
+    Rd.BuyStep(d, "best")
+    check(Rd.job and Rd.job.queue[1].id == 901 and bids == i, "0.179.0: Klick " .. i .. " bietet auf 901")
+    timers[#timers]()
+    check(Rd.job == nil, "0.179.0: ohne Antwort abgebrochen")
+  end
+  check(Rd.IsDead(901), "0.179.0: nach zwei Kaeufen ohne Antwort gilt die Auktion als weg")
+  d.checked = GetTime and GetTime() or 0
+  Rd.BuyStep(d, "best")
+  check(Rd.job and Rd.job.queue[1].id == 902, "0.179.0: danach bietet der Klick auf das naechste Angebot")
+  -- aufraeumen
+  Rd.job, Rd.dead, Rd.noAnswer, Rd.failNote = nil, {}, {}, nil
+  Q.SetMode("buyout", true)
+  ah.StartCommoditiesPurchase, ah.ConfirmCommoditiesPurchase, ah.PlaceBid = keepStart, keepConfirm, keepBid
+  ah.GetNumItemSearchResults, ah.GetItemSearchResultInfo = keepNI, keepII
+  ns.Scan.ahOpen, GetMoney = keepOpen, keepMoney
+  market.items[K], ns.Buy.live[K], mod.acc.commodity[K], ns.Buy.live[K2] = nil, nil, nil, nil
+  Rd.entries, Rd.gone, Rd.focus = {}, {}, nil
+end)()
+
 print("ALLE TESTS OK")
