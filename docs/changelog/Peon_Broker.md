@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.179.1
+
+Kurz: Behoben: Bei Einzelstücken im Direktkauf ging etwa jeder dritte Klick ins Leere und brach nach 2 Sekunden ab. Jetzt pausiert Broker die Abfragen, solange du kaufen kannst. Ist das Spiel gerade beschäftigt, steht kurz „nochmal“ auf dem Knopf und der nächste Klick geht durch.
+
+- 0.179.1 (13.12.2026, Kaufprotokoll 23:51 bis 23:52 Uhr mit 0.179.0):
+  - **Behoben, Gebot geht verloren** (`Radar.BuyStep`, `R.quietUntil`, `R.BID_QUIET`): Läuft gerade eine Abfrage, verwirft das Spiel ein Gebot ohne jede Antwort (kein `AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED`). Ein Kauf von Massenware landet dagegen in der Warteschlange. Vormerken geht nicht, weil ein Gebot nur aus einem echten Klick kommen darf. Jetzt bietet Broker nicht in eine belegte Leitung, zeigt „Fehlschlag: Spiel ausgelastet, nochmal“ und fragt 1,5 Sek. nichts ab.
+  - **Behoben, Pause der Abfragen im Direktkauf** (`Quick.CheckAlarm` mit `holdQty`): Die Pause nach einer Antwort (`quickHold`) galt seit 0.143 nur im Limitkauf. Im Direktkauf fragte Broker ohne Pause etwa jede Sekunde, ein Klick traf dann oft eine laufende Abfrage. Für Einzelstücke gilt die Pause jetzt auch im Direktkauf, Alarm und Gelegenheiten bleiben beim Limitkauf.
+  - **Behoben, Auktion fälschlich als weg gemerkt** (0.179.0): Zwei Gebote ohne Antwort zählen nur noch, wenn das Spiel sie wirklich abgeschickt hat (`job.sent`).
+  - Tests: Gebot bei laufender Abfrage und belegter Bremse, nicht abgeschicktes Gebot, Pause ohne Alarm (`test_broker.lua`).
+
 ## 0.179.0
 
 Kurz: Behoben: Der Direktkauf brach oft mit „das günstige Angebot ist weg“ ab. Jetzt kauft er die eingestellte Menge zum Preis des Spiels. Ist der Preis deutlich höher als erwartet, zeigt der Knopf den neuen Preis und ein zweiter Klick kauft.

@@ -8295,11 +8295,20 @@ end)()
   ah.PlaceBid = function() bids = bids + 1 end
   local d = { key = K2, name = "Ring", rows = { { price = 60606, qty = 1, ids = { 901 } }, { price = 61000, qty = 1, ids = { 902 } } },
               live = true, checked = GetTime and GetTime() or 0, best = { qty = 1 } }
+  -- 0.179.1: Gebot verworfen (nie abgeschickt): sagt nichts ueber die Auktion
+  Rd.pending = nil
+  Rd.BuyStep(d, "best")
+  timers[#timers]()
+  check(Rd.job == nil and not Rd.IsDead(901) and (Rd.noAnswer[901] or 0) == 0, "0.179.1: nicht abgeschicktes Gebot macht die Auktion nicht tot")
+  Rd.failNote = nil
   for i = 1, 2 do
     Rd.job = nil
     ns.Buy.live[K2] = nil
+    d.checked = GetTime and GetTime() or 0
     Rd.BuyStep(d, "best")
-    check(Rd.job and Rd.job.queue[1].id == 901 and bids == i, "0.179.0: Klick " .. i .. " bietet auf 901")
+    check(Rd.job and Rd.job.queue[1].id == 901 and bids == i + 1, "0.179.0: Klick " .. i .. " bietet auf 901")
+    fire("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT")
+    check(Rd.job.sent, "0.179.1: Gebot abgeschickt")
     timers[#timers]()
     check(Rd.job == nil, "0.179.0: ohne Antwort abgebrochen")
   end
@@ -8307,6 +8316,32 @@ end)()
   d.checked = GetTime and GetTime() or 0
   Rd.BuyStep(d, "best")
   check(Rd.job and Rd.job.queue[1].id == 902, "0.179.0: danach bietet der Klick auf das naechste Angebot")
+  -- 0.179.1: laufende Abfrage: kein Gebot, Knopf sagt nochmal, Abfragen pausieren kurz
+  Rd.job, Rd.failNote, Rd.dead = nil, nil, {}
+  local nb = bids
+  Rd.pending = { key = K2, sent = GetTime and GetTime() or 0 }
+  d.checked = GetTime and GetTime() or 0
+  Rd.BuyStep(d, "best")
+  check(bids == nb and Rd.job == nil and Rd.failNote and Rd.failNote.why == "busy" and (Rd.quietUntil or 0) > (GetTime and GetTime() or 0),
+        "0.179.1: Gebot nicht in eine laufende Abfrage")
+  Rd.pending = nil
+  local keepReady = ah.IsThrottledMessageSystemReady
+  ah.IsThrottledMessageSystemReady = function() return false end
+  Rd.failNote = nil
+  Rd.BuyStep(d, "best")
+  check(bids == nb and Rd.failNote and Rd.failNote.why == "busy", "0.179.1: Gebot nicht bei belegter Bremse")
+  ah.IsThrottledMessageSystemReady = function() return true end
+  Rd.BuyStep(d, "best")
+  check(bids == nb + 1 and Rd.job, "0.179.1: freie Leitung: Gebot geht raus")
+  ah.IsThrottledMessageSystemReady = keepReady
+  Rd.quietUntil = nil
+  -- 0.179.1: Pause der Abfragen auch im Direktkauf fuer Einzelstuecke
+  Q.hold, Q.alarm = nil, {}
+  Q.CheckAlarm(K2, {}, 0, nil, 1)
+  check(Q.hold and Q.hold.key == K2, "0.179.1: Pause ohne Alarm, wenn ein Einzelstueck kaufbar ist")
+  Q.hold, Q.alarm = nil, {}
+  Q.CheckAlarm(K2, {}, 0, nil)
+  check(Q.hold == nil, "0.179.1: ohne Menge keine Pause")
   -- aufraeumen
   Rd.job, Rd.dead, Rd.noAnswer, Rd.failNote = nil, {}, {}, nil
   Q.SetMode("buyout", true)

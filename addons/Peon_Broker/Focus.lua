@@ -2987,7 +2987,11 @@ function F.Update()
         F.UpdateQuick(d, live)
         -- ab 0.143: Alarm, Gelegenheiten und Pause nur mit Limit oder Gleitend (im normalen Einkauf gibt es immer etwas)
         local alarmQty = (live and d and not d.gone and Q.BuyKind(key) ~= "normal" and (d.maxQty or d.qty)) or 0
-        Q.CheckAlarm(key, liveRows, alarmQty, F.buyButton)
+        -- ab 0.179.1: Die Pause der Abfragen gilt im Direktkauf auch fuer Einzelstuecke. Ein Gebot in eine laufende
+        -- Abfrage verwirft das Spiel, ohne Pause traf etwa jeder dritte Klick eine (Kaufprotokoll 13.12.2026).
+        local holdQty = alarmQty
+        if holdQty == 0 and live and d and not d.gone and key ~= nil and not ns.Data.IsCommodity(key) then holdQty = d.maxQty or d.qty or 0 end
+        Q.CheckAlarm(key, liveRows, alarmQty, F.buyButton, holdQty)
     end
 end
 

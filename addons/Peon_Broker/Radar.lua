@@ -743,6 +743,7 @@ function R.Tick()
     if ns.Buying() and not R.job then R.Schedule(); return end   -- ab 0.74: fremder Kauf laeuft, warten
     -- ab 0.114: Kaufknopf im Schnellkauf frei -> kurz keine Abfrage (Bremse des Spiels frei halten)
     if not R.job and R.focus and ns.Quick and ns.Quick.HoldQueries(R.focus.key) then R.Schedule(); return end
+    if not R.job and (R.quietUntil or 0) > Now() then R.Schedule(); return end   -- ab 0.179.1: Gebot kam in eine belegte Leitung
     if not (AHOpen() and R.Active()) then R.Halt(); return end
     -- der Scan laeuft nur, solange der Reiter Chancen zu sehen ist (ab 0.105, vorher die Seite Radar)
     if R.running and not R.Shown() then R.running = false end
@@ -1159,6 +1160,7 @@ end
 ---------------------------------------------------------------------------
 R.DEAD_KEEP = 600
 R.DEAD_TRIES = 2
+R.BID_QUIET = 1.5   -- ab 0.179.1: so lange keine Abfrage, nachdem ein Gebot in eine belegte Leitung kam
 R.dead = {}      -- [auctionID] = Zeitpunkt
 R.noAnswer = {}  -- [auctionID] = Kaeufe ohne Antwort
 
@@ -1199,7 +1201,9 @@ local function JobTimer(job, sec)
     if C_Timer then
         C_Timer.After(sec, function() if R.job == job and job.stamp == stamp then
             R.Trace("timeout")
-            local id = WaitingAuction(job)
+            -- ab 0.179.1 nur, wenn das Gebot wirklich abgeschickt wurde (job.sent). Verworfene Gebote sagen nichts
+            -- ueber die Auktion (Kaufprotokoll 23:52 Uhr: Auktion faelschlich als weg gemerkt).
+            local id = job.sent and WaitingAuction(job) or nil
             if id ~= nil then
                 R.noAnswer[id] = (R.noAnswer[id] or 0) + 1
                 if R.noAnswer[id] >= R.DEAD_TRIES then R.MarkDead(id) end
@@ -1290,6 +1294,20 @@ function R.BuyStep(d, mode)
         end
         local queue = R.AuctionQueue(d, qty)
         if #queue == 0 then R.Send(d.key, true); R.UpdateView(); return end
+        -- ab 0.179.1 (Kaufprotokoll 13.12.2026, 23:51 Uhr): Laeuft gerade eine Abfrage, verwirft das Spiel das Gebot
+        -- ohne Antwort (kein ..._MESSAGE_QUEUED, Kauf nach 2 Sek. abgebrochen). Ein Kauf von Massenware wird dagegen
+        -- in die Warteschlange gestellt. Ein Gebot geht nur aus einem echten Klick, vormerken geht nicht. Deshalb jetzt
+        -- kein Gebot in eine belegte Leitung: der Knopf sagt "nochmal" und die Abfragen pausieren kurz, damit der
+        -- naechste Klick durchgeht.
+        local ready = not ah.IsThrottledMessageSystemReady or ah.IsThrottledMessageSystemReady()
+        local busy = R.pending ~= nil and Now() - (R.pending.sent or 0) < R.BID_QUIET
+        if busy or not ready then
+            R.Trace("bid busy pending=%s ready=%s", B2S(busy), B2S(ready))
+            R.quietUntil = Now() + R.BID_QUIET
+            R.NoteFail(d.key, "busy")
+            R.UpdateView()
+            return
+        end
         local ok = pcall(ah.PlaceBid, queue[1].id, queue[1].price)
         if not ok then mod:Print(L.BUY_FAILED); return end
         R.job = { key = d.key, items = true, queue = queue, idx = 1, qty = #queue, done = 0, cost = 0, name = d.name,

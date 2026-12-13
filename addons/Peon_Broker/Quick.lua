@@ -1243,15 +1243,16 @@ end
 
 -- Ton, wenn nach einer Antwort ohne Menge unter Kaufen bis jetzt etwas da ist. Der Kaufknopf leuchtet, solange
 -- etwas da ist. Gleiche Antwort (z. B. nur Kaufen bis geaendert): kein Ton.
-function Q.CheckAlarm(key, rows, qty, button)
+function Q.CheckAlarm(key, rows, qty, button, holdQty)
     local a = Q.alarm
+    holdQty = holdQty or qty   -- ab 0.179.1: Pause auch ohne Alarm (Einzelstuecke im Direktkauf)
     -- ab 0.114: neue Antwort mit etwas Kaufbarem -> Abfragen kurz anhalten, damit die Bremse des Spiels beim Klick frei
     -- ist. Ohne Kaufbares keine Pause.
     if rows ~= nil and rows ~= a.rows then
         local sec = tonumber(mod.db.quickHold) or 1
-        if qty > 0 and sec > 0 then
+        if holdQty > 0 and sec > 0 then
             Q.hold = { key = key, rows = rows, untilT = Now() + sec }
-            Q.Trace("hold %s s qty=%s", sec, qty)
+            Q.Trace("hold %s s qty=%s", sec, holdQty)
             if C_Timer then C_Timer.After(sec + 0.05, function() if ns.Focus.Shown() then ns.Focus.Update() end end) end
         else
             Q.hold = nil
