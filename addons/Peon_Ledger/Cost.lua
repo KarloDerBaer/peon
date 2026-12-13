@@ -333,12 +333,13 @@ function C.StartEvents(fromT)
     return ev
 end
 
+-- ab 0.19.3: Art (Class) einmal je Ereignis vorab, nicht in jedem Vergleich (echte Daten: ein Fuenftel der Zeit)
 local function Sorted(ev)
-    for i, e in ipairs(ev) do e.__i = i end
+    for i, e in ipairs(ev) do e.__i = i; e.__c = Class(e.e or e) end
     table.sort(ev, function(a, b)
         local ta, tb = a.t or 0, b.t or 0
         if ta ~= tb then return ta < tb end
-        local ca, cb = Class(a.e or a), Class(b.e or b)
+        local ca, cb = a.__c, b.__c
         if ca ~= cb then return ca < cb end
         return a.__i < b.__i
     end)
@@ -812,7 +813,8 @@ function C.Replay(observer)
     return C.WithValues(C.ReplayNow, observer)
 end
 
-function C.ReplayNow(observer)
+-- pause (ab 0.19.3): wird nach dem Sortieren und alle C.STEP Ereignisse aufgerufen (Nachspielen in Haeppchen, C.Job)
+function C.ReplayNow(observer, pause)
     local r = ns.Inventory.RealmData()
     local base = type(r.lotBase) == "table" and r.lotBase or nil
     local st = NewState()
@@ -821,12 +823,15 @@ function C.ReplayNow(observer)
     local moves = ns.Moves.List()
     for _, e in ipairs(moves) do ev[#ev + 1] = { e = e, t = e.t or 0 } end
     Sorted(ev)
+    if pause then pause() end
     local groups = TradeGroups(moves)
-    for _, x in ipairs(ev) do
+    local step = C.STEP
+    for i, x in ipairs(ev) do
         local e = x.start and x or x.e
         C.Apply(st, e, groups)
         Touch(st, e)
         if observer then observer(st, e) end
+        if pause and i % step == 0 then pause() end
     end
     st.moves = moves
     return st, fromT
@@ -834,12 +839,18 @@ end
 
 -- ab 0.17.2: Im Kampf nimmt der Tooltip (C.lenient) einen veralteten Stand, statt alles nachzuspielen. Neu gerechnet
 -- wird danach im Hintergrund (C.Soon).
+-- ab 0.19.3 auch ausserhalb des Kampfs (Fehlerbericht "script ran too long" im Tooltip): Gibt es einen Stand, zeigt der
+-- Tooltip ihn, bis die Rechnung im Hintergrund fertig ist (sonst hoechstens C.LATER Sek. plus ein paar Bilder).
+-- Laeuft gerade eine Rechnung im Hintergrund (C.job), rechnet C.State sie zu Ende, statt von vorn zu beginnen.
 function C.State()
     if C.dirty and C.state and C.lenient and C.realm == ns.Realm() then
-        local ic = rawget(_G, "InCombatLockdown")
-        if (ic and ic()) or (Peon.InCombat and Peon.InCombat()) then C.Soon(); return C.state end
+        C.Soon()
+        return C.state
     end
     if C.dirty or not C.state or C.realm ~= ns.Realm() then
+        local job = C.job
+        if job and C.JobValid(job) and C.RunJob(job, true) == "done" then return C.state end
+        C.job = nil
         C.state = C.Replay()
         C.realm = ns.Realm()
         C.dirty = false
@@ -897,12 +908,19 @@ function C.Add(e, dn, dm, oldT)
     return true
 end
 
-function C.Invalidate() C.dirty = true end
+function C.Invalidate() C.dirty = true; C.Changed() end
+
+-- ab 0.19.3: Zaehler fuer Aenderungen an den Daten der Rechnung (Bewegungen, Anfangsbestand, Einstellungen). Eine
+-- Rechnung im Hintergrund, waehrend der sich etwas aendert, wird verworfen.
+C.gen = 0
+function C.Changed() C.gen = C.gen + 1 end
 
 -- ab 0.17.1: nach einer neuen Bewegung kurz danach im Hintergrund neu rechnen statt erst beim naechsten Tooltip.
--- Mehrere Bewegungen kurz hintereinander (Beute, Post) ergeben nur eine Rechnung. Im Kampf wird verschoben.
--- Kommt ein Tooltip vorher, rechnet C.State wie bisher sofort.
+-- Mehrere Bewegungen kurz hintereinander (Beute, Post) ergeben nur eine Rechnung. Im Kampf wird der Beginn verschoben.
+-- Ab 0.19.3 in Haeppchen (C.Job): je Bild C.STEP Ereignisse. Vorher lief die ganze Rechnung am Stueck (echte Daten:
+-- 19.047 Bewegungen, ausserhalb des Spiels 65 ms) und konnte mit "script ran too long" abbrechen.
 C.LATER = 2
+C.STEP = 1000
 function C.Soon()
     if C.pending then return end
     local CT = rawget(_G, "C_Timer")
@@ -911,10 +929,60 @@ function C.Soon()
     CT.After(C.LATER, function()
         C.pending = nil
         if not C.dirty then return end
+        if C.job and C.JobValid(C.job) then return end   -- laeuft schon
         local cl = rawget(_G, "InCombatLockdown")
         if cl and cl() then C.Soon() return end
-        pcall(C.State)
+        C.Drive(C.StartJob())
     end)
+end
+
+-- Rechnung im Hintergrund anlegen (Coroutine ueber C.ReplayNow, haelt nach jedem Happen an)
+function C.StartJob()
+    local job = { gen = C.gen, realm = ns.Realm(), mv = {} }
+    job.co = coroutine.create(function() return C.ReplayNow(nil, coroutine.yield) end)
+    C.job = job
+    return job
+end
+
+-- Passt die Rechnung noch zu den Daten (nichts geaendert, gleicher Realm)?
+function C.JobValid(job)
+    return job.gen == C.gen and job.realm == ns.Realm()
+end
+
+-- Einen Happen rechnen, mit all = true bis zum Ende. Rueckgabe "busy" (geht weiter), "done" (Stand uebernommen),
+-- "stale" (Daten haben sich geaendert, verworfen), "error" (Fehler, beim naechsten Bedarf rechnet C.State am Stueck)
+function C.RunJob(job, all)
+    if C.job ~= job then return "stale" end
+    if not C.JobValid(job) then C.job = nil; return "stale" end
+    local keep = C.mv
+    C.mv = job.mv   -- Marktwerte je Gegenstand einmal je Rechnung (C.WithValues), auch ueber mehrere Bilder
+    local ok, st, fromT
+    repeat
+        ok, st, fromT = coroutine.resume(job.co)
+    until not all or not ok or coroutine.status(job.co) == "dead"
+    C.mv = keep
+    if not ok then
+        C.job = nil
+        mod:Dbg("Kosten im Hintergrund: " .. tostring(st))
+        return "error"
+    end
+    if coroutine.status(job.co) ~= "dead" then return "busy" end
+    C.job = nil
+    if not C.JobValid(job) then return "stale" end
+    if C.dirty then C.state, C.realm, C.dirty = st, job.realm, false end
+    return "done"
+end
+
+-- Happen fuer Happen, je Bild einer (C_Timer.After mit 0 Sek. = naechstes Bild)
+function C.Drive(job)
+    local CT = rawget(_G, "C_Timer")
+    local function Step()
+        if C.job ~= job then return end
+        local r = C.RunJob(job)
+        if r == "busy" then CT.After(0, Step)
+        elseif r == "stale" and C.dirty then C.Soon() end
+    end
+    Step()
 end
 
 -- Vor dem Zusammenfassen alter Bewegungen (Moves.Prune): ihren Stand in lotBase uebernehmen
@@ -939,6 +1007,7 @@ function C.AbsorbNow(old, limit)
     for c, x in pairs(st.chars) do chars[c] = { lots = x.lots, fee = x.fee, listed = x.listed } end
     r.lotBase = { untilT = limit, chars = chars, transit = st.transit }
     C.dirty = true
+    C.Changed()
 end
 
 -- Buch zuruecksetzen mit Kosten (ab 0.14.1): Posten aus dem bisherigen Stand (st) passend zum neuen Anfangsbestand.

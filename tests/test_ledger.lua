@@ -2364,8 +2364,35 @@ end)()
   local nt = #timers
   ns.Moves.Changed(); ns.Moves.Changed()
   check(#timers == nt + 1 and ns.Cost.dirty, "0.17.1: nach Bewegungen ein Zeitgeber zum Neurechnen")
+  -- ab 0.19.3 in Haeppchen: je Bild C.STEP Ereignisse (hier 100, 502 Bewegungen)
+  local Co, keepStep = ns.Cost, ns.Cost.STEP
+  Co.STEP = 100
+  local before = Co.state
   timers[#timers]()
-  check(not ns.Cost.dirty and ns.Cost.state, "0.17.1: im Hintergrund neu gerechnet, der Tooltip muss nicht mehr rechnen")
+  check(Co.job and Co.dirty and Co.state == before, "0.19.3: Rechnung im Hintergrund begonnen, noch nicht fertig")
+  -- der Tooltip nimmt solange den letzten Stand, ohne selbst zu rechnen (auch ausserhalb des Kampfs)
+  Co.lenient = true
+  check(Co.State() == before and Co.job, "0.19.3: Tooltip zeigt den letzten Stand, die Rechnung laeuft weiter")
+  Co.lenient = nil
+  local steps = 1
+  while Co.job and #timers > 0 and steps < 50 do table.remove(timers)(); steps = steps + 1 end
+  check(not Co.dirty and Co.state ~= before and steps >= 5, "0.19.3: in " .. steps .. " Happen fertig, Stand uebernommen")
+  check(Co.Info(7300, "Mirel Dorna").value == 700, "0.17.1: im Hintergrund neu gerechnet, der Tooltip muss nicht mehr rechnen")
+  -- Aenderung waehrend der Rechnung: verwerfen und neu beginnen
+  Co.pending = nil
+  ns.Moves.Changed()
+  timers[#timers]()
+  local job = Co.job
+  ns.Moves.Changed()
+  check(Co.RunJob(job) == "stale" and Co.job == nil and Co.dirty, "0.19.3: Rechnung nach einer Aenderung verworfen")
+  -- braucht jemand den Stand sofort, rechnet C.State eine laufende Rechnung zu Ende
+  Co.pending = nil
+  timers[#timers]()
+  timers[#timers]()
+  check(Co.job and Co.dirty, "0.19.3: neue Rechnung laeuft")
+  local st2 = Co.State()
+  check(Co.job == nil and not Co.dirty and st2 == Co.state and Co.Info(7300, "Mirel Dorna").value == 700, "0.19.3: C.State rechnet die laufende Rechnung zu Ende")
+  Co.STEP = keepStep
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
   ns.Cost.Invalidate()
 end)()

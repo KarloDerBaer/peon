@@ -156,6 +156,7 @@ end
 function M.Changed(e, dn, dm, oldT)
     M.cache = nil
     M.vendorIdx = nil   -- ab 0.19.2: Index fuer mod:VendorBuy
+    if ns.Cost and ns.Cost.Changed then ns.Cost.Changed() end   -- ab 0.19.3: Rechnung im Hintergrund veraltet
     if ns.Cost and not (e and ns.Cost.Add and ns.Cost.Add(e, dn, dm, oldT)) then
         ns.Cost.dirty = true
         if ns.Cost.Soon then ns.Cost.Soon() end   -- ab 0.17.1 im Hintergrund

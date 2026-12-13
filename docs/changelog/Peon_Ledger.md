@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.19.3
+
+Kurz: Der Tooltip eines Gegenstands bringt keine Fehlermeldung „script ran too long“ mehr. Ledger rechnet die Kosten jetzt in kleinen Schritten im Hintergrund.
+
+- 0.19.3 (13.12.2026, Fehlerbericht „script ran too long“ im Tooltip, `Cost.lua`):
+  - **Behoben, Tooltip rechnet nicht mehr alles nach (`Cost.State`, `Cost.lenient`):** Gibt es schon einen Stand der Kosten, zeigt der Tooltip ihn, bis die Rechnung im Hintergrund fertig ist. Bisher galt das nur im Kampf, sonst spielte der erste Tooltip nach einer Bewegung den ganzen Verlauf am Stück nach (echte Daten: 19.047 Bewegungen, außerhalb des Spiels 67 ms).
+  - **Geändert, Rechnung im Hintergrund in Häppchen (`Cost.StartJob`, `Cost.RunJob`, `Cost.Drive`, `Cost.STEP`):** Je Bild 1.000 Ereignisse statt alles auf einmal. Ändert sich währenddessen etwas (`Cost.gen`, `Cost.Changed`), wird die Rechnung verworfen und neu begonnen. Braucht etwas den Stand sofort (Buch, Profession, Broker), rechnet Ledger die laufende Rechnung zu Ende, statt von vorn zu beginnen. Echte Daten: 21 Happen, der längste 19 ms (Sortieren am Anfang), gleiches Ergebnis wie am Stück.
+  - **Geändert, Sortieren (`Sorted`):** Die Art jeder Bewegung wird einmal vorab bestimmt statt in jedem Vergleich.
+  - Tests: Rechnung in Happen, Tooltip mit dem letzten Stand, Verwerfen nach einer Änderung, Zu-Ende-Rechnen bei Bedarf (`test_ledger.lua`).
+
 ## 0.19.2
 
 Kurz: Preise im Berufsfenster und in Broker kommen schneller, das Spiel ruckelt dabei nicht mehr.
