@@ -17,9 +17,12 @@
 --       openOptions = function() end,                 -- Standard: Optionsseite des Moduls
 --       onWheel = function(mod, delta, owner) end,    -- ab API 15: Mausrad ueber dem Eintrag
 --       available = function(mod) return true end,    -- ab API 15: false = gerade nicht anzeigen (z. B. XP auf Hoechststufe)
+--       secureClick = function(mod) return SomeBlizzardButton end,  -- ab API 31: Blizzards Knopf, den eine Anzeige
+--                                     -- ueber einen sicheren Knopf klickt (Linksklick), statt onClick aufzurufen
 --   })
 --   local e = mod:AddLauncher({ key = "uhr", ... })   -- ab API 15: weiterer Starter eines Moduls, key ist Pflicht
 --   s:Refresh()                     -- Symbol und Text neu zeichnen
+--   s:SecureTarget()                -- ab API 31: Blizzards Knopf aus secureClick, nil = keiner oder nicht klickbar
 --   Peon.GetLaunchers()             -- Liste aller Starter
 --   Peon.OnLauncherAdded(fn)        -- fn(starter), auch fuer alle schon angelegten
 --   Peon.OnLauncherRefresh(fn)      -- fn(starter) bei s:Refresh()
@@ -70,6 +73,7 @@ local function Create(self, o)
         showKey = o.showKey, onClick = o.onClick, onTooltip = o.onTooltip, hint = o.hint,
         update = o.update, menu = o.menu, texts = o.texts or {}, defaultText = o.defaultText,
         openOptions = o.openOptions, onWheel = o.onWheel, available = o.available,
+        secureClick = type(o.secureClick) == "function" and o.secureClick or nil,
     }, Launcher)
     launchers[#launchers + 1] = l
     Restore(l)
@@ -112,6 +116,19 @@ end
 
 function Launcher:Wheel(delta, owner)
     if self.onWheel then self.mod:Call("Starter", self.onWheel, self.mod, delta, owner) end
+end
+
+-- Ab API 31: Blizzards Knopf, den eine Anzeige sicher anklicken soll. Nur ein Knopf mit Click, der gerade
+-- klickbar ist. Ruft Blizzard-Code ueber einen sicheren Knopf auf, sonst liefe er im Namen des Addons (Taint).
+function Launcher:SecureTarget()
+    if not self.secureClick then return nil end
+    local ok, b = pcall(self.secureClick, self.mod)
+    if not ok or type(b) ~= "table" or type(b.Click) ~= "function" then return nil end
+    if type(b.IsEnabled) == "function" then
+        local okE, on = pcall(b.IsEnabled, b)
+        if okE and on == false then return nil end
+    end
+    return b
 end
 
 function Launcher:HasMinimap() return self.showKey ~= nil end

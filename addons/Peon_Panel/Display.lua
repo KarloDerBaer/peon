@@ -188,8 +188,16 @@ end
 ---------------------------------------------------------------------------
 local secure, secureS, secureB
 
+-- Ab 0.5.2: jeder Starter mit secureClick (Kern-API 31, l:SecureTarget), etwa Warhorn. Ohne API 31 nur
+-- Panels eigene Eintraege ueber ns.InfoDef.
 local function SecureTarget(b)
-    local def = b and b.starter and ns.InfoDef and ns.InfoDef[b.starter.key]
+    local l = b and b.starter
+    if not l then return nil end
+    if type(l.SecureTarget) == "function" then
+        local ok, target = pcall(l.SecureTarget, l)
+        return ok and type(target) == "table" and target or nil
+    end
+    local def = ns.InfoDef and ns.InfoDef[l.key]
     if not (def and type(def.secureClick) == "function") then return nil end
     local ok, target = pcall(def.secureClick)
     return ok and type(target) == "table" and target or nil

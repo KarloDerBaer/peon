@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.31.0
+
+Kurz: Für Entwickler von Modulen: Starter können Blizzards Knopf angeben, den Anzeigen wie Peon_Panel sicher anklicken. So öffnen sich Blizzard-Fenster ohne Fehlermeldung „geschützte Funktion“.
+
+- 0.31.0 (13.12.2026, Anlass Messung mit `/warhorn taint`): **Neu, Kern-API 31:**
+  - **Starter mit `secureClick`:** `mod:NewLauncher` und `mod:AddLauncher` nehmen `secureClick = function(mod) return BlizzardKnopf end`. `l:SecureTarget()` liefert den Knopf, nur wenn er `Click` hat und nicht abgeschaltet ist, sonst `nil`. Eine Anzeige legt dann einen sicheren Knopf über den Eintrag, der Blizzards Knopf anklickt. So läuft Blizzards Code nicht im Namen des Addons.
+  - Bestehendes bleibt unverändert.
+  - Tests: `test_panel.lua` (Knopf, abgeschaltet, Fehler, ohne `Click`).
+
 ## 0.30.0
 
 Kurz: Ein Charakter kann jetzt für ein einzelnes Peon-Modul ein eigenes Profil wählen, zum Beispiel nur für Bags. Die anderen Module behalten ihr Profil.

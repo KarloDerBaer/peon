@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.5.2
+
+Kurz: Auch Einträge anderer Module, etwa Warhorn, öffnen Blizzard-Fenster jetzt über einen sicheren Knopf, wenn das Modul das anbietet.
+
+- 0.5.2 (13.12.2026, Messung mit `/warhorn taint`):
+  - **Geändert, sicherer Knopf (`Display.lua`, `Info.lua`):** Der sichere Knopf aus 0.5.1 liegt jetzt über jedem Starter mit `secureClick` (Kern-API 31, `l:SecureTarget`), nicht nur über Zone und Koordinaten. Panels eigene Einträge melden `secureClick` dafür beim Kern an. Ohne API 31 gilt der Weg aus 0.5.1.
+  - Tests: `test_panel_info.lua` (Starter eines anderen Moduls, ohne `secureClick`).
+
 ## 0.5.1
 
 Kurz: Behoben: Nach dem Öffnen der Weltkarte über Zone oder Koordinaten im Panel kam später beim Questlog eine Fehlermeldung „geschützte Funktion“. Panel öffnet die Karte jetzt über Blizzards eigenen Knopf.

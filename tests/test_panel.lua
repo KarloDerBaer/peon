@@ -816,4 +816,17 @@ Peon.OpenOptions = keepOpen
 local errs = 0 for _, l in ipairs(out) do if l:find("Fehler") and not l:find("^ok ") then errs = errs + 1 end end
 check(errs == 1, "nur die eine erwartete Meldung zum kaputten Text")
 check(PeonDB.errors == nil or #PeonDB.errors == 0, "keine weiteren gespeicherten Meldungen")
+-- ab Kern-API 31: secureClick, Blizzards Knopf fuer einen sicheren Klick
+do
+  check(Peon.API >= 31 and tm.launcher:SecureTarget() == nil, "API 31: ohne secureClick kein Knopf")
+  local blizz = { Click = function() end, IsEnabled = function(s) return s.on end, on = true }
+  local sl = tm:AddLauncher({ key = "sicher", secureClick = function(m) check(m == tm, "secureClick bekommt das Modul") return blizz end })
+  check(sl:SecureTarget() == blizz, "API 31: SecureTarget liefert Blizzards Knopf")
+  blizz.on = false
+  check(sl:SecureTarget() == nil, "API 31: abgeschalteter Knopf zaehlt nicht")
+  local bad = tm:AddLauncher({ key = "kaputt2", secureClick = function() error("weg") end })
+  check(bad:SecureTarget() == nil, "API 31: Fehler in secureClick ohne Abbruch")
+  local noClick = tm:AddLauncher({ key = "ohneklick", secureClick = function() return {} end })
+  check(noClick:SecureTarget() == nil, "API 31: nur Knoepfe mit Click")
+end
 print("ALLE TESTS OK")

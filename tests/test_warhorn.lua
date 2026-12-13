@@ -1132,6 +1132,17 @@ do
   LFGListingFrame.categorySelection = nil
 end
 
+-- ===== 0.6.4: Starter klickt Blizzards Knopf im Mikromenue sicher (Kern-API 31) =====
+do
+  local l = mod.launcher
+  check(l and type(l.SecureTarget) == "function" and l:SecureTarget() == nil, "0.6.4: ohne LFDMicroButton kein sicherer Klick")
+  LFDMicroButton = { Click = function() end, IsEnabled = function() return true end }
+  check(l:SecureTarget() == LFDMicroButton, "0.6.4: Starter liefert LFDMicroButton")
+  LFDMicroButton.IsEnabled = function() return false end
+  check(l:SecureTarget() == nil, "0.6.4: abgeschaltet (etwa zu niedrige Stufe): normaler Klick")
+  LFDMicroButton = nil
+end
+
 -- ===== Ohne Gruppensuche =====
 local saved = LFGVanilla_ToggleFrame
 LFGVanilla_ToggleFrame = nil

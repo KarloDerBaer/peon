@@ -60,7 +60,7 @@ function ns.InitInfos()
         local l = mod:AddLauncher({
             key = def.key, title = def.title, icon = def.icon, texts = def.texts, defaultText = def.defaultText,
             onTooltip = def.onTooltip, onClick = def.onClick, onWheel = def.onWheel, available = def.available,
-            menu = def.menu,
+            menu = def.menu, secureClick = def.secureClick,   -- secureClick ab 0.5.2 (Kern-API 31)
         })
         def.launcher = l
         if def.init then mod:Call("Eintrag", def.init, l) end

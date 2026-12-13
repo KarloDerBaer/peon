@@ -97,6 +97,9 @@ mod:On("LOGIN", function()
             mod:NewLauncher({
                 icon = "Interface\\Icons\\INV_Misc_Horn_01",
                 onClick = function() ns.Overlay.Toggle() end,
+                -- ab 0.6.4: Anzeigen wie Peon_Panel klicken Blizzards Knopf im Mikromenue sicher (Kern-API 31).
+                -- Toggle ruft LFGVanilla_ToggleFrame direkt auf und beruehrt dabei LFGParentFrame.selectedTab.
+                secureClick = function() return ns.Overlay.MicroButton() end,
                 onTooltip = function(_, tooltip) tooltip:AddLine(L.LAUNCHER_TIP, 1, 1, 1) end,
             })
         end)

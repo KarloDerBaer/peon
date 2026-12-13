@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.6.4
+
+Kurz: Öffnest du Warhorn über den Eintrag in Peon_Panel, öffnet Blizzard die Gruppensuche jetzt selbst. Das verhindert Fehlermeldungen beim späteren Öffnen über Blizzards Taste. Die Gruppensuche öffnet sich dabei auf dem zuletzt gewählten Reiter.
+
+- 0.6.4 (13.12.2026, Messung mit `/warhorn taint`):
+  - **Geändert, Öffnen über Peon_Panel (`Warhorn.lua`, `Overlay.lua`):** Die Messung zeigte, dass der Starter beim Öffnen `LFGParentFrame.selectedTab` berührt. Er rief `LFGVanilla_ToggleFrame(2)` direkt auf. Blizzard liest diesen Wert beim nächsten Öffnen über Taste oder Knopf, dann liefe auch dieses Öffnen im Namen von Warhorn. Jetzt gibt der Starter `secureClick` an (Kern-API 31): Panel klickt über einen sicheren Knopf Blizzards Knopf `LFDMicroButton` im Mikromenü (`O.MicroButton`, nachgelesen im Zweig forever, `LFDMicroButtonMixin:OnClick` ruft `ToggleGroupFinderFrame`). Die Gruppensuche öffnet sich auf Blizzards zuletzt gewähltem Reiter, nicht mehr immer auf Suchen. Ist der Knopf abgeschaltet, die Gruppensuche noch nicht geladen oder im Kampf, bleibt der alte Weg. `/warhorn` im Chat und „Gruppensuche öffnen“ auf der Optionsseite können nicht sicher klicken und bleiben wie bisher.
+  - Tests: `test_warhorn.lua` (Knopf da, fehlt, abgeschaltet).
+
 ## 0.6.3
 
 Kurz: Behoben: Nach „Kommentar bei Blizzard“ und dem Eintragen kam eine Fehlermeldung „geschützte Funktion Search()“. Der Knopf wählt Blizzards Kategorie jetzt über Blizzards eigenen Knopf.

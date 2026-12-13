@@ -129,6 +129,8 @@ mod:NewLauncher({ icon = "...", showKey = "minimapShow", onClick = function(mod,
     texts = { { key = "free", label = "Freie Plätze", get = function(mod) return "23 frei" end } }, defaultText = "free" })
 mod:AddLauncher({ key = "uhr", ... })   -- API 15: weiterer Starter eines Moduls, key ist Pflicht
 -- API 15, neue Felder: onWheel = function(mod, delta, owner) end, available = function(mod) return true end
+-- API 31: secureClick = function(mod) return BlizzardKnopf end   -- Anzeigen klicken diesen Knopf sicher (Taint)
+-- l:SecureTarget() liefert ihn, nil = keiner oder nicht klickbar
 ```
 - **Gegenstandsmenü (API 16, ItemMenu.lua):** Strg+Rechtsklick (einstellbar, `PeonDB.itemMenuClick`) auf einen Gegenstand öffnet ein Menü. Module hängen Einträge an, zwischen Modulen eine Trennlinie. Tastenbelegung `PEON_ITEM_MENU`.
 ```lua

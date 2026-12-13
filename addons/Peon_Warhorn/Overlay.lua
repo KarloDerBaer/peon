@@ -420,6 +420,17 @@ function O.OnParentShow()
     end
 end
 
+-- Ab 0.6.4: Blizzards Knopf der Gruppensuche im Mikromenue (LFDMicroButtonMixin:OnClick ruft
+-- ToggleGroupFinderFrame, im Vanilla-Stil LFGVanilla_ToggleFrame). Ein sicherer Knopf in Peon_Panel klickt ihn,
+-- so oeffnet Blizzards eigener Code die Gruppensuche und nichts wird von Warhorn beruehrt. Nur im Vanilla-Stil.
+O.MICRO_BUTTON = "LFDMicroButton"
+function O.MicroButton()
+    if not O.Available() then return nil end
+    local b = rawget(_G, O.MICRO_BUTTON)
+    if type(b) ~= "table" or type(b.Click) ~= "function" then return nil end
+    return b
+end
+
 -- /warhorn, Starter: Blizzards Gruppensuche auf dem Reiter Suchen oeffnen oder schliessen
 function O.Toggle()
     if Peon.InCombat() then mod:Print(L.MSG_COMBAT) return end

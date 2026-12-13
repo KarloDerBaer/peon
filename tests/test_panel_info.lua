@@ -365,7 +365,24 @@ do
   combat = false
   Btn("coords").scripts.OnEnter(Btn("coords"))
   check(not sec.shown or select(3, ns.SecureButton()) == Btn("coords"), "0.5.1: Koordinaten nutzen denselben Weg")
+  -- 0.5.2: jeder Starter mit secureClick (Kern-API 31), etwa Warhorn
   ns.HideSecure("test")
+  local foreign = { Click = function() clicks = clicks + 1 end }
+  e1.secureClick = function() return foreign end
+  local fb = bar.buttons.eins or box.buttons.eins
+  if not fb then
+    PeonPanelDB.entries.eins.bar = true
+    ns.Layout(bar)
+    fb = bar.buttons.eins
+  end
+  fb.GetBottom, fb.GetWidth, fb.GetHeight = b.GetBottom, b.GetWidth, b.GetHeight
+  fb.GetFrameLevel, fb.IsMouseOver = b.GetFrameLevel, b.IsMouseOver
+  fb.scripts.OnEnter(fb)
+  check(sec.shown and sec.attr.clickbutton1 == foreign and select(3, ns.SecureButton()) == fb, "0.5.2: Starter eines anderen Moduls klickt seinen Blizzard-Knopf sicher")
+  e1.secureClick = nil
+  ns.HideSecure("test")
+  fb.scripts.OnEnter(fb)
+  check(not sec.shown, "0.5.2: ohne secureClick kein sicherer Knopf")
   check(clicks == 0, "0.5.1: Blizzards Knopf klickt nur das Spiel")
   MinimapCluster = nil
 end
