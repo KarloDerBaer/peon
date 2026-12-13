@@ -208,6 +208,7 @@ function M.ReadAll()
     if ns.Friends then ns.Friends.OwnChanged() end      -- ab 0.6.0: neuer Stand fuer Freunde
     if skill then mod.char.skills[key] = skill end
     M.key, M.skill = key, skill
+    M.readAt = GetTime and GetTime() or 0   -- ab 0.8.1: Craft.ReadAll liest nicht gleich noch einmal
     mod:Dbg(("Berufe: %d Rezepte gelesen (%s, Stufe %s, %d fremde verworfen)"):format(n, tostring(key), tostring(skill), M.foreign))
     if skill then M.CheckMilestone(key, skill, max) end   -- neue Farben koennen das Rezept des Guides wechseln
     return n

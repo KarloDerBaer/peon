@@ -202,16 +202,32 @@ function ns.FindItem(text)
 end
 
 -- Letzter Kauf beim Haendler (ab 0.13.1, fuer Brokers Berufsfenster): Preis je Stueck und Zeit, nil ohne Kauf
+-- Ab 0.19.2 ueber einen Index je Gegenstand (ns.VendorBuyIndex). Vorher ging jede Abfrage alle Bewegungen rueckwaerts
+-- durch, bei Material aus dem Auktionshaus immer bis zum Anfang (echte Daten: 19.047 Bewegungen je Abfrage). Broker
+-- fragt das fuer jedes Material im Berufsfenster, das Fenster ruckelte (Fehlerbericht "script ran too long").
 function mod:VendorBuy(id)
     if not ns.Moves or type(id) ~= "number" then return nil end
-    local list = ns.Moves.List()
-    for i = #list, 1, -1 do
-        local e = list[i]
-        if e.k == "vendor" and e.id == id and type(e.n) == "number" and e.n > 0 and type(e.m) == "number" and e.m < 0 then
-            return -e.m / e.n, e.t
+    local b = ns.VendorBuyIndex()[id]
+    if not b then return nil end
+    return b[1], b[2]
+end
+
+-- Index { [itemID] = { Preis je Stueck, Zeit } } des letzten Kaufs beim Haendler. Neu gebaut, wenn sich die Bewegungen
+-- aendern (Moves.Changed setzt ns.Moves.vendorIdx = nil) oder die Liste eine andere ist (Realm, neue Tabelle).
+function ns.VendorBuyIndex()
+    local M = ns.Moves
+    local list = M.List()
+    local x = M.vendorIdx
+    if x and x.list == list and x.n == #list then return x.map end
+    local map = {}
+    for _, e in ipairs(list) do   -- spaetere Eintraege ueberschreiben fruehere: der letzte Kauf gilt
+        local id = e.id
+        if e.k == "vendor" and id ~= nil and type(e.n) == "number" and e.n > 0 and type(e.m) == "number" and e.m < 0 then
+            map[id] = { -e.m / e.n, e.t }
         end
     end
-    return nil
+    M.vendorIdx = { list = list, n = #list, map = map }
+    return map
 end
 
 -- Wert eines Gegenstands von Peon_Broker (Zeile 1 des Broker-Tooltips), nil ohne Broker oder ohne Preis

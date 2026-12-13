@@ -428,6 +428,47 @@ mod.db.titleButton = true
   -- 0.28.1 (Broker): GetChildren nie ueber pcall
   local src = io.open("Peon_Profession/Craft.lua"):read("*a")
   check(not src:find("pcall%([^)]*GetChildren"), "GetChildren ohne pcall")
+  -- 0.8.1: je Rechnung jedes Material nur einmal an Broker und Ledger (3001 steckt in beiden Rezepten)
+  do
+    local asked, own, keepBuy, keepCost = {}, {}, fb.BuyPrice, ledger.Cost
+    fb.BuyPrice = function(self, id) asked[id] = (asked[id] or 0) + 1 return keepBuy(self, id) end
+    ledger.Cost = function(self, id) own[id] = (own[id] or 0) + 1 return keepCost(self, id) end
+    MINE[3001] = { 2, 1 }
+    OTH[3001] = 10
+    Cr.Compute()
+    check(asked[3001] == 1 and asked[3002] == 1 and own[3001] == 1, "0.8.1: Kaufpreis und eigene Kosten je Material einmal je Rechnung")
+    check(Cr.memo == nil and Cr.calc[3100].cost == 50, "0.8.1: Zwischenspeicher nur waehrend der Rechnung, Ergebnis wie vorher")
+    Cr.BuyPrice(3001); Cr.BuyPrice(3001)
+    check(asked[3001] == 3, "0.8.1: ausserhalb einer Rechnung wird jedes Mal gefragt")
+    fb.BuyPrice, ledger.Cost = keepBuy, keepCost
+  end
+  -- 0.8.1: Rezept in der Liste, das das Spiel beim Lesen nicht meldet: nur einmal nachlesen, nicht alle 0,5 Sek.
+  do
+    local reads, keepRead = 0, Cr.ReadAll
+    Cr.ReadAll = function(...) reads = reads + 1 return keepRead(...) end
+    rows[#rows + 1] = RowFor(77)
+    for _ = 1, 5 do now = now + 1; Cr.Tick() end
+    check(reads == 1 and not Cr.needRead, "0.8.1: unbekanntes Rezept in der Liste wird einmal nachgelesen (" .. reads .. ")")
+    fire("TRADE_SKILL_SHOW")
+    reads = 0
+    for _ = 1, 3 do now = now + 1; Cr.Tick() end
+    check(reads == 1, "0.8.1: nach neuem Oeffnen wieder einmal")
+    rows[#rows] = nil
+    Cr.ReadAll = keepRead
+  end
+  -- 0.8.1: hat Measure den Beruf gerade gelesen, liest Craft nicht gleich noch einmal
+  do
+    local mreads, keepM = 0, ns.Measure.ReadAll
+    ns.Measure.ReadAll = function(...) mreads = mreads + 1 return keepM(...) end
+    now = now + 5
+    keepM()
+    Cr.ReadAll()
+    check(mreads == 0 and Cr.known[11], "0.8.1: Craft.ReadAll nutzt das Lesen von Measure")
+    now = now + 5
+    Cr.ReadAll()
+    check(mreads == 1, "0.8.1: spaeter liest Craft.ReadAll wieder selbst")
+    ns.Measure.ReadAll = keepM
+  end
   fire("TRADE_SKILL_CLOSE")
   Peon.GetModule = savedGM
   C_Item.GetItemCount = keepCount

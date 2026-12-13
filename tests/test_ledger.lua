@@ -1046,6 +1046,16 @@ realm.moves = { { t = 1, k = "vendor", id = 2450, n = 5, m = -50 }, { t = 2, k =
                 { t = 5, k = "buyback", id = 2450, n = 1, m = -1 } }
 local vu, vt = mod:VendorBuy(2450)
 check(vu == 15 and vt == 4 and mod:VendorBuy(9999) == nil, "0.13.1: mod:VendorBuy = letzter Kauf beim Haendler je Stueck")
+-- 0.19.2: Index statt Suche, neu gebaut bei neuer Bewegung, geaendertem Eintrag oder anderer Liste
+realm.moves[#realm.moves + 1] = { t = 6, k = "vendor", id = 2450, n = 4, m = -80 }
+check(mod:VendorBuy(2450) == 20, "0.19.2: neue Bewegung kommt in den Index")
+realm.moves[#realm.moves].m = -40
+ns.Moves.Changed()
+check(mod:VendorBuy(2450) == 10, "0.19.2: geaenderter Eintrag nach Moves.Changed")
+realm.moves = { { t = 7, k = "vendor", id = 9999, n = 1, m = -3 } }
+check(mod:VendorBuy(2450) == nil and mod:VendorBuy(9999) == 3, "0.19.2: andere Liste, neuer Index")
+local vsrc = io.open("Peon_Ledger/Ledger.lua"):read("*a")
+check(not vsrc:find("for i = #list, 1, %-1 do%s+local e = list%[i%]%s+if e.k == \"vendor\""), "0.19.2: VendorBuy sucht nicht mehr durch alle Bewegungen")
 realm.lotBase = nil
 me.start, realm.moves = savedStart, savedMoves
 Co.Invalidate()

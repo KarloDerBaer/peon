@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.8.1
+
+Kurz: Das Berufsfenster öffnet sich ohne Ruckeln, und das Spiel wird nicht mehr langsam, solange es offen ist.
+
+- 0.8.1 (13.12.2026, Fehlerberichte zu Ruckeln und „script ran too long“ im Berufsfenster):
+  - **Behoben, Dauerrechnung bei offenem Berufsfenster (`Craft.DecorateRow`, `Craft.asked`):** Zeigte die Rezeptliste ein Rezept, das das Spiel beim Lesen nicht meldet, las Profession alle 0,5 Sekunden alle Rezepte neu und rechnete Kosten und Gewinn für den ganzen Beruf neu. Jetzt liest es je Rezept nur einmal nach, bis das Fenster neu aufgeht.
+  - **Geändert, Zwischenspeicher je Rechnung (`Craft.Compute`, `Craft.memo`):** Kaufpreis, Wert und eigene Kosten eines Materials fragt Profession je Rechnung nur einmal bei Broker und Ledger ab. Echte Daten Ingenieurskunst (77 Rezepte, 218 Materialzeilen, 82 verschiedene): vorher 93 ms je Rechnung, mit Zwischenspeicher 39 ms, zusammen mit Ledger 0.19.2 noch 16 ms (gemessen außerhalb des Spiels). Ergebnis gleich für alle 185 Rezepte von sieben Berufen.
+  - **Geändert, kein doppeltes Lesen (`Craft.ReadAll`, `Measure.readAt`):** Hat Measure denselben Beruf gerade gelesen, liest das Berufsfenster nicht gleich noch einmal.
+  - Tests: einmal je Material und Rechnung, unbekanntes Rezept wird einmal nachgelesen, Lesen von Measure wird genutzt (`test_profession.lua`).
+
 ## 0.8.0
 
 Kurz: Die Einstellungen sind aufgeräumt und haben zwei Reiter: Allgemein und Anzeige. Erklärungen stehen im Tooltip, wenn du mit der Maus auf eine Einstellung zeigst.

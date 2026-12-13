@@ -25,6 +25,19 @@ C.TOP = 5   -- so viele beste Rezepte in der Box
 
 function C.Broker() return ns.Prices and ns.Prices.Broker() end
 
+-- Ab 0.8.1: Zwischenspeicher fuer eine Rechnung (C.Compute). Dasselbe Material steckt in vielen Rezepten (echte Daten
+-- Ingenieurskunst: 218 Materialzeilen, 82 verschiedene), jede Abfrage geht an Broker oder Ledger. Ausserhalb einer
+-- Rechnung ist C.memo nil, dann wird wie bisher jedes Mal gefragt.
+local function Memo(kind, key, fn, ...)
+    local mm = C.memo
+    if not mm or key == nil then return fn(...) end
+    local t = mm[kind]
+    if not t then t = {}; mm[kind] = t end
+    local hit = t[key]
+    if not hit then hit = { fn(...) }; t[key] = hit end
+    return unpack(hit, 1, 6)   -- hoechstens 6 Werte (C.BuyPrice)
+end
+
 -- Rezept aus mod.db.known (flache Liste m = { id, q, ... }) -> { r, name, n, m = { [itemID] = Stueck }, o = Reihenfolge }
 function C.FromKnown(id, k)
     if type(k) ~= "table" or type(k.m) ~= "table" or not k.out then return nil end
@@ -67,7 +80,13 @@ end
 function C.ReadAll()
     C.readAt = GetTime and GetTime() or 0
     C.needRead = false
-    if ns.Measure then ns.Measure.ReadAll() end
+    -- ab 0.8.1: hat Measure denselben Beruf gerade gelesen (eigenes Ereignis, kurz vorher), nicht noch einmal lesen.
+    -- Jedes Lesen fragt das Spiel fuer alle Rezepte des Berufs ab.
+    local M = ns.Measure
+    if M then
+        local key = M.OpenProfession()
+        if not (key ~= nil and M.key == key and M.readAt and C.readAt - M.readAt < C.READ_GAP) then M.ReadAll() end
+    end
     C.list = nil
     C.open, C.byRecipe, C.known = {}, {}, {}
     local ts = TS()
@@ -99,12 +118,15 @@ function C.UnitCost(id)
 end
 
 -- Wert des Ergebnisses (Zeile 1 des Broker-Tooltips) fuer count Stueck
-function C.ItemValue(id, count)
+function C.ItemValueNow(id, count)
     local b = C.Broker()
     if not (b and b.ItemValue) then return nil end
     local ok, v = pcall(b.ItemValue, b, id, count)
     if ok and Num(v) then return v end
     return nil
+end
+function C.ItemValue(id, count)
+    return Memo("value", id ~= nil and (tostring(id) .. ":" .. tostring(count)) or nil, C.ItemValueNow, id, count)
 end
 
 -- Rechnung fuer ein Rezept: { cost, missing (Anzahl Materialien ohne Preis), value, profit, n }
@@ -308,6 +330,7 @@ end
 
 function C.OnShow()
     C.selected = nil
+    C.asked = nil
     mod:Call("Berufe", C.ReadAll)
     C.dirty = true
     local function Start()
@@ -385,13 +408,14 @@ function C.Ledger()
 end
 
 -- Eigene Kosten je Stueck laut Ledger (naechstes Stueck, aelteste zuerst), nil ohne Ledger oder ohne Posten
-function C.OwnCost(id)
+function C.OwnCostNow(id)
     local l = C.Ledger()
     if not l or type(l.Cost) ~= "function" then return nil end
     local ok, nxt = pcall(l.Cost, l, id)
     if ok and Num(nxt) and nxt >= 0 then return nxt end
     return nil
 end
+function C.OwnCost(id) return Memo("own", id, C.OwnCostNow, id) end
 
 -- Vorrat wie im Reiter Behalten: gesamt, Taschen, Bank, andere Charaktere (nur mit Haken "Twinks mitzaehlen")
 -- Haken "Twinks mitzaehlen" (craftTwinks, nur mit Ledger)
@@ -433,7 +457,7 @@ end
 
 -- Kaufpreis je Stueck: Preis, Quelle ("vendor", "ah", "none"), AH-Preis, Haendlerpreis, Herkunft des Haendlerpreises, Haendler
 -- (rechnet Broker, broker:BuyPrice ab 0.94)
-function C.BuyPrice(id)
+function C.BuyPriceNow(id)
     local b = C.Broker()
     if not b then return nil, "none" end
     local ok, p, src, ah, vp, vsrc, vwho = pcall(b.BuyPrice, b, id)
@@ -441,6 +465,7 @@ function C.BuyPrice(id)
     if not Num(p) then p = nil end
     return p, src or "none", Num(ah) and ah or nil, Num(vp) and vp or nil, vsrc, vwho
 end
+function C.BuyPrice(id) return Memo("buy", id, C.BuyPriceNow, id) end
 
 function C.CalcFull(rec, outID, cache)
     if type(rec) ~= "table" or type(rec.m) ~= "table" then return nil end
@@ -505,6 +530,13 @@ end
 -- Alle Rezepte des offenen Berufs rechnen. Der goldene Strich geht an das Rezept mit dem hoechsten Gewinn,
 -- bei dem Herstellen mehr bringt als das Material zu verkaufen.
 function C.Compute()
+    C.memo = {}   -- ab 0.8.1: Preise und Kosten je Material nur einmal je Rechnung fragen
+    local ok, err = pcall(C.ComputeNow)
+    C.memo = nil
+    if not ok then error(err, 0) end
+end
+
+function C.ComputeNow()
     local list = C.List(false) or {}
     local cache, res, ranked = {}, {}, {}
     for _, out in ipairs(C.open or {}) do
@@ -601,8 +633,14 @@ end
 
 function C.DecorateRow(row)
     local id = RowRecipeID(row)
-    -- Rezept in der Liste, das wir noch nicht gelesen haben (anderer Beruf, Liste kam spaeter): nachlesen
-    if id and not (C.known and C.known[id]) then C.needRead = true end
+    -- Rezept in der Liste, das wir noch nicht gelesen haben (anderer Beruf, Liste kam spaeter): nachlesen.
+    -- Ab 0.8.1 je Rezept nur einmal, bis das Fenster neu aufgeht (C.asked). Meldet das Spiel ein Rezept der Liste beim
+    -- Lesen nicht, las Profession sonst alle 0,5 Sek. alles neu und rechnete alle Rezepte neu: Das Spiel ruckelte,
+    -- solange das Berufsfenster offen war.
+    if id and not (C.known and C.known[id]) then
+        C.asked = C.asked or {}
+        if not C.asked[id] then C.asked[id] = true; C.needRead = true end
+    end
     local out = id and C.byRecipe and C.byRecipe[id]
     local c = out and C.calc and C.calc[out]
     local text = c and C.ListText(c) or nil

@@ -110,7 +110,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Schnittstelle: `mod:Chances(market)` und ab 0.13.0 `mod:Compare(market)` (Marktvergleich, `markets[Heimat].cmp`, ab 0.16.0 mit `info.enemy` und `info.stand` für Gegenseite und Alter der Preise), ab 0.14.0 `mod:Packages(market)` (`markets[Heimat].pkg`) für Broker.
 - Befehle: `/peon bridge`, `/peon bridge senden`, `/peon bridge status`, `/peon debug bridge`.
 
-## Peon_Ledger – 0.19.1 (Charaktere, Buch und Postfenster)
+## Peon_Ledger – 0.19.2 (Charaktere, Buch und Postfenster)
 
 - Konzepte: `docs\konzepte\ledger\` (Konzept, Zuordnen, Gegenstand, Neuaufbau, Buch_AH, Schlank). Es gilt der Neuaufbau (0.14.0) mit dem Buch nach `Peon_Ledger_Buch_AH.md` (0.15.0) und der Oberfläche nach `Peon_Ledger_Schlank.md` (0.18.0, S1, S2, S4, S5).
 - Dateien: Locales.lua, Ledger.lua, Inventory.lua, Moves.lua, Cost.lua, Check.lua, Last.lua, Trend.lua, Tooltip.lua, Window.lua, Overview.lua, Chars.lua, History.lua, Book.lua, Info.lua, Mail.lua, Pick.lua, Probe.lua, Options.lua, Bindings.xml
@@ -122,7 +122,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - SavedVariables `PeonLedgerDB` (Konto): Einstellungen, `realms[Realm]` mit `chars[Vorname Nachname]` (Bestand je Ort), `moves` (Bewegungen, älteste zuerst, nach 90 Tagen in `weeks`, ab 0.17.0 Haus `h` bei Bewegungen im Auktionshaus), `bookV`, `last`, `trend`, `pre`, dazu `items`, `session`, Fehlersuche `mailLog`, `bankLog`, Prüfung `probe`, `probeEvents`, `probeHooks`, `probeSnaps`.
 - Schnittstellen: `mod:Stock`, `mod:StockOthers`, `mod:Cost`, `mod:OpenFee`, `mod:SellRate`, `mod:LastBuy`, `mod:LastSale`, `mod:SalesSince` (ab 0.19.0), `mod:ShowItem`, `mod:HouseLots` (ab 0.17.0).
 - Kontrollrechnung (ab 0.18.1): vergleicht nur Taschen, Bank und Angelegtes, die Ware im Auktionshaus folgt aus den Bewegungen statt aus der Liste des Spiels. Einmaliger Nachtrag alter Abweichungen nach dem Einstellen (`fixSoldDiff`).
-- Kostenrechnung: Beute, Benutzt, Quest und Zerstört trägt Ledger ab 0.17.2 in den gespeicherten Stand nach (`Cost.Add`), alles andere rechnet 2 Sekunden später im Hintergrund neu (ab 0.17.1). Im Kampf zeigt der Tooltip den letzten Stand. Marktwerte fragt eine Rechnung je Gegenstand nur einmal.
+- Kostenrechnung: Beute, Benutzt, Quest und Zerstört trägt Ledger ab 0.17.2 in den gespeicherten Stand nach (`Cost.Add`), alles andere rechnet 2 Sekunden später im Hintergrund neu (ab 0.17.1). Im Kampf zeigt der Tooltip den letzten Stand. Marktwerte fragt eine Rechnung je Gegenstand nur einmal. Den letzten Händlerkauf (`mod:VendorBuy`) liest Ledger ab 0.19.2 aus einem Index (`ns.VendorBuyIndex`, neu bei jeder Bewegung). Offen: Das volle Nachspielen dauert mit echten Daten (19.047 Bewegungen) außerhalb des Spiels etwa 70 ms und läuft in einem Stück (Fehlerbericht „script ran too long“ im Tooltip, `Cost.lua`).
 - Käufe im Auktionshaus (ab 0.17.3): Zahlungen gehören zum bestätigten Kauf mit gleichem Gesamtpreis (`M.buys`), Ware aus der Post trägt den Durchschnitt der offenen Käufe des Gegenstands.
 - Panel-Texte: Gold aller Charaktere, Gold dieses Charakters, Gold dieser Sitzung, ab 0.17.3 Gold dieses Charakters mit allen in Klammern.
 - Markttausch (ab 0.17.0): Posten aus Auktionskäufen tragen das Haus, ein Verkauf im anderen Haus zählt im Buch als „davon Markttausch“.
@@ -172,11 +172,11 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Offen: Fenster „Einstellen“ übersichtlicher und im Peon-Design, Konzept `docs\konzepte\bags\Peon_Bags_Einstellen.md` (von KarloDerBaer angenommen am 02.12.2026). E1 in 0.18.0, E2 in 0.19.0, E3 und E4 in 0.20.0 gebaut. Liegt KarloDerBaer zur Prüfung vor.
 - Offen: Gildenbank speichern und zeigen (Ledger-Konzept S6, erst wenn mit einer Gildenbank prüfbar). Ledger 0.18.0 nutzt `ShowSaved` und `HasSaved` für Taschen und Bank.
 
-## Peon_Profession – 0.8.0 (Berufe)
+## Peon_Profession – 0.8.1 (Berufe)
 
 - Konzepte: `docs\konzepte\profession\Peon_Profession_Konzept.md`, `Peon_Profession_Codex.md`.
 - Dateien: siehe `Peon_Profession.toc`, dazu `Media\guide_arrow.tga` (aus `scripts\profession_media.js`). `Routes.lua` stammt aus `tools\plg_convert.lua` (MIT-Hinweis im Kopf) und wird von Hand gepflegt.
-- Reiter Guide, Route, Material, Verlauf, Codex. Kosten und Gewinn im Berufsfenster (`Craft.lua`, früher Broker), Leiste am Berufsfenster.
+- Reiter Guide, Route, Material, Verlauf, Codex. Kosten und Gewinn im Berufsfenster (`Craft.lua`, früher Broker), Leiste am Berufsfenster. Ab 0.8.1 fragt eine Rechnung jedes Material nur einmal (`Craft.memo`), ein Rezept, das das Spiel beim Lesen nicht meldet, wird nur einmal nachgelesen (`Craft.asked`).
 - Alt + Klick in der Tasche (`AltClick.lua`, ab 0.7.0): Entzaubern (Waffen und Rüstung ab grün) und Schlossknacken (verschlossene Kassetten, Schurke, auch im Feld „Wird nicht gehandelt“ des Handelsfensters) über einen sicheren Knopf an der Stelle des Platzes (nicht daran gehängt, Schicht DIALOG, wirkt beim Loslassen, ab 0.7.3). Debug-Zeilen zu Maus, Klick und Knopf mit `/peon debug profession`. Einstellung `altClick`.
 - SavedVariables: `PeonProfessionDB` (Konto): Einstellungen, Berufsfenster (`craft…`), Messungen `colors`, `ups`, Codex `nodes`, `recipes`, `teach`, `sold`, `npcs`. `PeonProfessionCharDB` (je Charakter): `sel`, `known`, `skills`, `target`, `friends` (Rezepte von Freunden und Gilde, höchstens 200, 30 Tage).
 - Braucht Peon API 18, für die Rezepte der Freunde API 24 (Dienst `recipes`). Nutzt Broker (Preise, Einkaufsliste), Ledger (Vorrat der Twinks), Fishing (`CatchZones`).

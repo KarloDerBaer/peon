@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.19.2
+
+Kurz: Preise im Berufsfenster und in Broker kommen schneller, das Spiel ruckelt dabei nicht mehr.
+
+- 0.19.2 (13.12.2026, Fehlerbericht „script ran too long“ im Berufsfenster):
+  - **Behoben, letzter Kauf beim Händler (`mod:VendorBuy`, `ns.VendorBuyIndex`):** Broker fragt das für jedes Material im Berufsfenster. Ledger ging dafür alle Bewegungen rückwärts durch, bei Material aus dem Auktionshaus immer bis zum Anfang (echte Daten: 19.047 Bewegungen je Abfrage). Jetzt steht der letzte Händlerkauf je Gegenstand in einem Index, der bei jeder neuen oder geänderten Bewegung neu entsteht (`Moves.Changed`). Ergebnis gleich für alle 1.540 Gegenstände der echten Daten.
+  - Tests: neue Bewegung, geänderter Eintrag, andere Liste (`test_ledger.lua`).
+
 ## 0.19.1
 
 Kurz: Beim Herstellen ruckelt das Spiel nicht mehr nach jedem fertigen Stück.
