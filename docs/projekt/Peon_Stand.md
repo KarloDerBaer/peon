@@ -186,7 +186,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Offen (Fehlerbericht 89): Alt + Klick im Handel wählt das Feld direkt über `ClickTargetTradeButton`, das kann im Kampf Blizzards Aktionsleiste sperren. Vorerst nur Aufzeichnung (`altLog`, `/prof altklick`), KarloDerBaer möchte keine zwei Klicks. Tritt der Fehler wieder auf, wird die Aufzeichnung ausgewertet.
 - Offen: Gibt es in Forever `GetProfessionInfoByRecipeID` oder `GetTradeSkillLineForRecipe` (Ergebnis von `/prof pruefen`)? Als nächster Dienst über `Peon.Comm` die Sammelstellen (`nodes`, fremde Stellen getrennt von den eigenen). Anzeige auf Welt- und Minikarte zurückgestellt (KarloDerBaer, 17.11.2026).
 
-## Peon_Warhorn – 0.6.2 (Gruppen, Dungeons und Raids)
+## Peon_Warhorn – 0.6.3 (Gruppen, Dungeons und Raids)
 
 - Konzept: `docs\konzepte\warhorn\Peon_Warhorn_Konzept.md`.
 - Dateien: Locales.lua, Warhorn.lua, Search.lua, Filter.lua, Window.lua, Whisper.lua, Placeholders.lua, Contacts.lua, Listing.lua, Who.lua, Settings.lua, Overlay.lua, Journal.lua, Probe.lua, Taint.lua, Options.lua, Bindings.xml
@@ -195,7 +195,8 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Braucht Peon API 18. Optional ForeverDungeonJournal (übernimmt den gesuchten Dungeon).
 - Optionsseite (ab 0.6.0, Leitfaden für Einstellungen): nur Allgemein mit Knopf „Gruppensuche öffnen“ und dem Schalter `show`. Die Prüfung läuft über `/peon warhorn pruefen`, alle weiteren Einstellungen stehen im Fenster.
 - Befehle: `/warhorn`, `/warhorn suchen`, `/warhorn optionen`, `/warhorn taint` (ab 0.6.2), `/peon warhorn`, `/peon warhorn pruefen`, `/peon debug warhorn`.
-- Offen (Fehlerbericht 87): Nach dem Eintragen sperrt das Spiel Blizzards eigene Suche nach dem Eintrag und nennt Warhorn. Die Messung `/warhorn taint` soll zeigen, welcher Weg von Warhorn Blizzards Werte berührt. Danach wird gezielt umgebaut.
+- „Kommentar bei Blizzard“ (ab 0.6.3, Fehlerbericht 87): Ein sicherer Knopf (`PeonWarhornCommentClick`) klickt Blizzards Kategorieknopf, Warhorn ruft `SetCategorySelection` nie selbst auf. Die Messung `/warhorn taint` bleibt für die Fehlersuche.
+- Offen: Das Öffnen über `/warhorn` und den Starter berührt `LFGParentFrame.selectedTab` (`LFGVanilla_ToggleFrame` direkt aufgerufen). Bisher ohne Fehler, bleibt vorerst.
 - Weitere Ideen zu Dungeons und Raids gibt KarloDerBaer einzeln vor.
 
 ## Peon_Tribute – 0.3.0 (Abgaben an NPC, nur Entwicklung)

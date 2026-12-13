@@ -8,6 +8,12 @@
 --     Der Knopf "Kommentar bei Blizzard" zeigt fuer diesen Schritt Blizzards Seite, ab 0.3.1 gleich in der
 --     Ansicht mit dem Kommentarfeld (Blizzards SetCategorySelection mit Warhorns Kategorie). Den Text liest das
 --     Spiel beim Eintragen selbst aus diesem Feld, Warhorn zeigt ihn nur an, wenn er lesbar ist.
+--   * Ab 0.6.3 (Fehlerbericht 87, gemessen mit /warhorn taint): Warhorn ruft SetCategorySelection nicht mehr selbst
+--     auf. Sonst schrieb Blizzards Eintragen-Seite ihre Felder im Namen von Warhorn, und nach dem Eintragen sperrte
+--     das Spiel Blizzards Suche nach dem eigenen Eintrag (ADDON_ACTION_BLOCKED Search). Jetzt liegt ausserhalb des
+--     Kampfs ein sicherer Knopf ueber "Kommentar bei Blizzard". Zeigt Blizzards Seite noch die Kategorien, klickt er
+--     Blizzards Kategorieknopf, so waehlt Blizzards eigener Code die Kategorie. Ist dort schon eine Kategorie gewaehlt,
+--     steht das Kommentarfeld schon da (es gilt fuer jede Kategorie), dann zeigt Warhorn nur die Seite. Ebenso im Kampf.
 --   * Spielstil (ab 0.3.1): Pflicht bei Blizzard, Vorgabe "Entspannt" (Enum.LFGEntryGeneralPlaystyle.FunRelaxed).
 -- Auswahl je Charakter: lCategory, lActivities, lNewPlayer, lPlaystyle (0 = Vorgabe).
 
@@ -162,18 +168,110 @@ function Lst.Comment()
     return t
 end
 
--- Blizzards Seite fuer den Kommentar, gleich in der Ansicht mit dem Kommentarfeld
+-- Blizzards Seite fuer den Kommentar. Die Ansicht mit dem Kommentarfeld waehlt ab 0.6.3 der sichere Knopf
+-- (Lst.ArmComment), nie mehr Warhorn selbst.
 function Lst.OpenComment()
     ns.Overlay.ShowBlizzardOnce("listing")
+end
+
+---------------------------------------------------------------------------
+-- Sicherer Knopf ueber "Kommentar bei Blizzard" (ab 0.6.3)
+---------------------------------------------------------------------------
+Lst.SECURE_NAME = "PeonWarhornCommentClick"
+local secure
+
+-- Blizzards Kategorieknopf fuer cat auf der Eintragen-Seite (nur lesen)
+function Lst.CategoryButton(cat)
+    local lf = rawget(_G, "LFGListingFrame")
+    local cv = type(lf) == "table" and rawget(lf, "CategoryView")
+    local list = type(cv) == "table" and rawget(cv, "CategoryButtons")
+    if type(list) ~= "table" then return nil end
+    for _, b in ipairs(list) do
+        local id = type(b) == "table" and rawget(b, "categoryID")
+        if id == cat and not Secret(id) and type(b.Click) == "function" then return b end
+    end
+    return nil
+end
+
+-- Blizzards Kategorieknopf, den der sichere Knopf klicken soll. nil = nicht noetig oder nicht sicher moeglich:
+-- eingetragen, Kampf, schon eine Kategorie gewaehlt (Kommentarfeld steht da) oder kein passender Knopf.
+function Lst.CommentTarget()
+    if Peon.InCombat() or InCombatLockdown() or Lst.Active() then return nil end
     local lf = rawget(_G, "LFGListingFrame")
     local cat = mod.db.lCategory
-    if type(lf) ~= "table" or type(cat) ~= "number" or cat <= 0 or Lst.Active() then return end
-    if type(lf.SetCategorySelection) ~= "function" then return end
-    local okG, cur = pcall(lf.GetCategorySelection, lf)
-    if okG and cur == cat then return end
-    local ok, err = pcall(lf.SetCategorySelection, lf, cat)
-    if not ok then mod:Dbg("Kommentar: Blizzards Ansicht nicht gewechselt: " .. tostring(err)) end
+    if type(lf) ~= "table" or type(cat) ~= "number" or cat <= 0 then return nil end
+    if type(lf.GetCategorySelection) ~= "function" then return nil end
+    local ok, cur = pcall(lf.GetCategorySelection, lf)
+    if not ok or Secret(cur) or cur ~= nil then return nil end
+    return Lst.CategoryButton(cat)
 end
+
+function Lst.HideComment(why)
+    if not secure or InCombatLockdown() then return end
+    secure:Hide()
+    secure:ClearAllPoints()
+    secure:SetAttribute("clickbutton1", nil)
+    secure.at = nil
+end
+
+local function CreateSecure()
+    if secure then return end
+    secure = CreateFrame("Button", Lst.SECURE_NAME, UIParent, "SecureActionButtonTemplate")
+    secure:RegisterForClicks("LeftButtonUp")
+    secure:SetAttribute("useOnKeyDown", false)
+    secure:SetAttribute("type1", "click")
+    secure:EnableMouse(true)
+    secure:Hide()
+    secure:SetScript("OnEnter", function()
+        local b = Lst.commentBtn
+        if b and b.GetScript then
+            local fn = b:GetScript("OnEnter")
+            if fn then pcall(fn, b) end
+        end
+    end)
+    secure:SetScript("OnLeave", function()
+        if GameTooltip then GameTooltip:Hide() end
+        Lst.HideComment("leave")
+    end)
+    -- vor dem Klick: Blizzards Seite zeigen (nur Warhorns eigene Rahmen, gemessen sauber)
+    secure:SetScript("PreClick", function() mod:Call("Kommentar", ns.Overlay.ShowBlizzardOnce, "listing") end)
+    secure:SetScript("PostClick", function()
+        if GameTooltip then GameTooltip:Hide() end
+        mod:Dbg("Kommentar: Blizzards Kategorie ueber sicheren Knopf gewaehlt")
+        Lst.HideComment("click")
+    end)
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_REGEN_DISABLED")          -- kommt vor der Sperre
+    ev:RegisterEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE")   -- eingetragen: Zurueck wuerde austragen
+    ev:SetScript("OnEvent", function(_, e) Lst.HideComment(e) end)
+end
+
+-- Knopf ueber Warhorns Knopf legen (Bildschirmposition ueber UIParent), nur ausserhalb des Kampfs
+function Lst.ArmComment(b)
+    if not b or InCombatLockdown() then return false end
+    local cb = Lst.CommentTarget()
+    if not cb then Lst.HideComment("passt"); return false end
+    local l, bt, w, h = b:GetLeft(), b:GetBottom(), b:GetWidth(), b:GetHeight()
+    if not (l and bt and w and h) or Secret(l) or Secret(bt) then return false end
+    CreateSecure()
+    local at = secure.at
+    if secure:IsShown() and at and at[1] == l and at[2] == bt and at[3] == w and at[4] == h and at[5] == cb then
+        return true
+    end
+    secure.at = { l, bt, w, h, cb }
+    local sc = (b:GetEffectiveScale() or 1) / (secure:GetEffectiveScale() or 1)
+    secure:ClearAllPoints()
+    secure:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l * sc, bt * sc)
+    secure:SetSize(w * sc, h * sc)
+    secure:SetFrameStrata(b.GetFrameStrata and b:GetFrameStrata() or "HIGH")
+    secure:SetFrameLevel((b.GetFrameLevel and b:GetFrameLevel() or 1) + 10)
+    secure:SetAttribute("clickbutton1", cb)
+    secure:Show()
+    return true
+end
+
+-- Fuer Tests
+function Lst.SecureComment() return secure end
 
 -- Empfohlene Stufen einer Aktivitaet als Text ("28-38")
 function Lst.LevelText(id)
@@ -324,6 +422,7 @@ function Lst.Create(page)
     local comment = UI.Button(page, L.LST_COMMENT, 170, function() Lst.OpenComment() end)
     comment:SetPoint("BOTTOMLEFT", 12, 36)
     UI.SetTooltip(comment, { L.LST_COMMENT, L.LST_COMMENT_TIP })
+    comment:HookScript("OnEnter", function(self) mod:Call("Kommentar", Lst.ArmComment, self) end)   -- ab 0.6.3
     Lst.commentBtn = comment
     local ctext = UI.Text(page, "text", "")
     ctext:SetPoint("LEFT", comment, "RIGHT", 10, 0)

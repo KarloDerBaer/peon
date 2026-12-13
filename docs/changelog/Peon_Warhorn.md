@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.6.3
+
+Kurz: Behoben: Nach „Kommentar bei Blizzard“ und dem Eintragen kam eine Fehlermeldung „geschützte Funktion Search()“. Der Knopf wählt Blizzards Kategorie jetzt über Blizzards eigenen Knopf.
+
+- 0.6.3 (13.12.2026, Fehlerbericht `ADDON_ACTION_BLOCKED` mit `Search()`, Ursache gemessen mit `/warhorn taint`):
+  - **Behoben, Kommentar bei Blizzard (`Listing.lua`):** Die Messung zeigte, dass der Knopf Blizzards `SetCategorySelection` direkt aufrief. Danach galten `categorySelection`, `activities` und `viewState` der Eintragen-Seite als von Warhorn berührt. Nach dem Eintragen lädt Blizzard den Eintrag neu, liest diese Felder und sucht dann nach dem eigenen Eintrag. Diese Suche sperrte das Spiel. Jetzt legt sich außerhalb des Kampfs ein unsichtbarer sicherer Knopf über „Kommentar bei Blizzard“ (`Lst.ArmComment`, Muster wie die Weltkarte in Peon_Panel 0.5.1). Zeigt Blizzards Seite noch die Kategorien, klickt er Blizzards Kategorieknopf, und Blizzards eigener Code wählt die Kategorie. Ist dort schon eine Kategorie gewählt, steht das Kommentarfeld schon da, dann zeigt der Knopf nur die Seite. Eingetragen, im Kampf oder ohne passenden Knopf zeigt Warhorn ebenfalls nur die Seite. Bei Kampfbeginn und wenn sich der Eintrag ändert, verschwindet der Knopf.
+  - Offen: Das Öffnen über `/warhorn` und den Starter berührt `LFGParentFrame.selectedTab`. Das liegt nicht auf dem Weg dieses Fehlers und bleibt vorerst.
+  - Tests: `test_warhorn.lua` (sicherer Knopf, kein eigener Aufruf, schon gewählt, eingetragen, Kampf).
+
 ## 0.6.2
 
 Kurz: Neuer Befehl `/warhorn taint` für die Fehlersuche. Er zeigt, welche Werte von Blizzards Gruppensuche ein Addon berührt hat.

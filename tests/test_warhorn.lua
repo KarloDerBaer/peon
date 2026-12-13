@@ -85,6 +85,14 @@ local function W(kind)
   function m.CreateFontString() return W("FontString") end
   function m.CreateTexture() return W("Texture") end
   function m.CreateMaskTexture() return W("MaskTexture") end
+  function m.SetAttribute(s, k, v) s.attr = s.attr or {}; s.attr[k] = v end
+  function m.GetAttribute(s, k) return s.attr and s.attr[k] end
+  function m.GetLeft(s) return s.left end
+  function m.GetBottom(s) return s.bottom end
+  function m.GetWidth(s) return s.w end
+  function m.GetHeight(s) return s.h end
+  function m.GetEffectiveScale() return 1 end
+  function m.SetSize(s, w, h) s.w, s.h = w, h end
   return setmetatable(o, { __index = function(_, k)
     if m[k] then return m[k] end
     if type(k) == "string" and k:match("^%u") and k ~= "Text" and k ~= "Bg" and k ~= "NineSlice" and k ~= "Icon" and k ~= "Low" and k ~= "High" and k ~= "CloseButton" and k ~= "CategoryDropdown" and k ~= "ActivityDropdown" then return function() end end
@@ -96,7 +104,7 @@ local tipLines = {}
 GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = t end
 GameTooltip.SetText = function(_, t) tipLines = { t } end
 function CreateFrame(kind, name, parent, tmpl)
-  if tmpl and tmpl ~= "UIPanelButtonTemplate" and tmpl ~= "InputBoxTemplate" and tmpl ~= "UICheckButtonTemplate" and tmpl ~= "WowStyle1FilterDropdownTemplate" and tmpl ~= "WowStyle1DropdownTemplate" then error("Couldn't find inherited node \"" .. tmpl .. "\"") end
+  if tmpl and tmpl ~= "UIPanelButtonTemplate" and tmpl ~= "InputBoxTemplate" and tmpl ~= "UICheckButtonTemplate" and tmpl ~= "WowStyle1FilterDropdownTemplate" and tmpl ~= "WowStyle1DropdownTemplate" and tmpl ~= "SecureActionButtonTemplate" then error("Couldn't find inherited node \"" .. tmpl .. "\"") end
   local f = W(kind)
   f.name, f.parent, f.tmpl = name, parent, tmpl
   if kind == "Button" then
@@ -703,9 +711,44 @@ check(Lst.statusText:find("abgelehnt"), "Ablehnung beim Eintragen in der Statusz
 -- Kommentar bei Blizzard
 local commentBtn
 for _, c in ipairs(created) do if c.parent == Win.pages.listing and c.txt == "Kommentar bei Blizzard" then commentBtn = c end end
-Click(commentBtn)
+-- 0.6.3 (Fehlerbericht 87): Warhorn waehlt Blizzards Kategorie nie selbst, das macht ein sicherer Knopf
+local catClicks = {}
+local function CatBtn(id) local b = CreateFrame("Button") b.categoryID = id b.Click = function() catClicks[#catClicks + 1] = id end return b end
+rawset(LFGListingFrame, "CategoryView", { CategoryButtons = { CatBtn(1), CatBtn(mod.db.lCategory), CatBtn(99) } })
+blizzCat = nil
+commentBtn.left, commentBtn.bottom, commentBtn.w, commentBtn.h = 40, 60, 170, 22
+commentBtn.scripts.OnEnter(commentBtn)
+local sec = Lst.SecureComment()
+check(sec and sec.shown and sec.attr.type1 == "click" and sec.attr.clickbutton1 == LFGListingFrame.CategoryView.CategoryButtons[2]
+    and sec.points[1][2] == UIParent and sec.points[1][4] == 40 and sec.points[1][5] == 60,
+    "0.6.3: sicherer Knopf ueber Kommentar, klickt Blizzards Kategorieknopf " .. tostring(mod.db.lCategory))
+sec.scripts.PreClick(sec, "LeftButton")
 check(not f.shown and O.buttons.listing.shown and mod.db.replace.listing ~= false, "Kommentar: Blizzards Seite fuer einen Schritt")
-check(blizzCat == mod.db.lCategory, "Kommentar: Blizzards Ansicht mit dem Kommentarfeld")
+sec.scripts.PostClick(sec, "LeftButton")
+check(not sec.shown and sec.attr.clickbutton1 == nil and blizzCat == nil and #catClicks == 0, "0.6.3: Warhorn ruft SetCategorySelection nicht selbst auf")
+LFGListingFrame.scripts.OnHide(LFGListingFrame)
+OnBlizzPage("listing")
+blizzCat = 5
+commentBtn.scripts.OnEnter(commentBtn)
+check(not sec.shown, "0.6.3: Kategorie bei Blizzard schon gewaehlt, kein Knopf (Kommentarfeld steht da)")
+blizzCat = nil
+active = { activityIDs = { 801 } }
+commentBtn.scripts.OnEnter(commentBtn)
+check(not sec.shown, "0.6.3: eingetragen, kein Knopf")
+active = nil
+combat = true
+commentBtn.scripts.OnEnter(commentBtn)
+check(not sec.shown, "0.6.3: im Kampf kein Knopf")
+combat = false
+commentBtn.scripts.OnEnter(commentBtn)
+check(sec.shown, "0.6.3: wieder da")
+fire("PLAYER_REGEN_DISABLED")
+check(not sec.shown, "0.6.3: Kampf beginnt, Knopf weg")
+commentBtn.scripts.OnEnter(commentBtn)
+fire("LFG_LIST_ACTIVE_ENTRY_UPDATE")
+check(not sec.shown, "0.6.3: Eintrag geaendert, Knopf weg")
+Click(commentBtn)
+check(not f.shown and blizzCat == nil, "0.6.3: normaler Klick zeigt nur Blizzards Seite")
 check(O.buttons.listing.strata == "HIGH", "Knopf Warhorn liegt ueber Blizzards Teilen")
 LFGListingFrame.scripts.OnHide(LFGListingFrame)
 OnBlizzPage("listing")
