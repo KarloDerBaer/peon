@@ -68,6 +68,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         craftTwinks  = false,    -- Vorrat der Twinks mitzaehlen (vorher Brokers keepAllChars)
         craftMigrated = false,   -- Einstellungen einmal von Broker uebernommen
         altClick     = true,     -- ab 0.7.0: Alt + Klick in der Tasche entzaubert oder knackt Kassetten (AltClick.lua)
+        altLog       = {},       -- ab 0.8.2: Aufzeichnung Alt + Klick im Handel und Sperren (/prof altklick)
     },
     ranges   = { minimapAngle = { 0, 359, 1 } },
     choices  = { windowTab = { guide = true, route = true, mats = true, history = true, codex = true },   -- history ab 0.4.1, codex ab 0.5.0
@@ -90,7 +91,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         acc.craftMigrated = true
     end,
     keepOnReset = { windowPos = true, colors = true, ups = true, sel = true, known = true, skills = true, target = true,
-                    craftMigrated = true, nodes = true, recipes = true, teach = true, sold = true, npcs = true, friends = true },
+                    craftMigrated = true, nodes = true, recipes = true, teach = true, sold = true, npcs = true, friends = true,
+                    altLog = true },
     slash    = { "/prof" },
     onSlash  = function(m, cmd, rest)
         cmd = (cmd or ""):lower()
@@ -106,6 +108,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             ns.Gather.Report()
         elseif cmd == "freunde" or cmd == "friends" then    -- ab 0.6.0
             ns.Friends.Report()
+        elseif cmd == "altklick" or cmd == "altclick" then  -- ab 0.8.2 (Fehlerbericht 89)
+            ns.AltClick.Report()
         else
             ns.Window.Toggle()
         end

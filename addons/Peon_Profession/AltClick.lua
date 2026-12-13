@@ -15,6 +15,10 @@
 -- Laesst man Alt los, verlaesst den Platz, schliesst den Handel oder beginnt ein Kampf, verschwindet der Knopf.
 -- Verschlossen erkennt AltClick an der Tooltipzeile LOCKED des Spiels ("Verschlossen"), nicht an Gegenstandsnummern:
 -- So bietet es eine schon geknackte Kassette nicht noch einmal an.
+-- Ab 0.8.2 (Fehlerbericht 89): Aufzeichnung fuer den Handel (A.Record, PeonProfessionDB.altLog, /prof altklick).
+-- Verdacht: ClickTargetTradeButton im PostClick laeuft als Code von Profession. Der Zauber beginnt dann in dessen
+-- Namen, und im Kampf sperrt das Spiel danach Blizzards Aktionsleiste (MainActionBar:SetPointBase). Bis die
+-- Aufzeichnung das bestaetigt, bleibt der Ablauf gleich.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -33,6 +37,54 @@ A.current = nil        -- { kind, spell, bag, slot, trade, macro } auf das der K
 local function Secret(v) return Peon.IsSecret and Peon.IsSecret(v) end
 local function Num(v) if v == nil or Secret(v) or type(v) ~= "number" then return nil end return v end
 local function Str(v) if v == nil or Secret(v) or type(v) ~= "string" then return nil end return v end
+
+---------------------------------------------------------------------------
+-- Aufzeichnung (ab 0.8.2): jeder Klick im Handel und jede Sperre fuer Profession, hoechstens A.LOG_MAX Eintraege
+---------------------------------------------------------------------------
+A.LOG_MAX = 20
+A.LOG_NEAR = 10   -- Sperre bis so viele Sekunden nach einem Klick im Handel gilt als "kurz danach"
+
+local function Now() return GetTime and GetTime() or 0 end
+local function Fighting(unit)
+    local fn = rawget(_G, "UnitAffectingCombat")
+    if type(fn) ~= "function" then return nil end
+    local ok, v = pcall(fn, unit)
+    if not ok or Secret(v) then return nil end
+    return v and true or false
+end
+
+function A.Record(e)
+    local db = mod.db
+    if not db then return nil end
+    if type(db.altLog) ~= "table" then db.altLog = {} end
+    e.date = date and date("%Y-%m-%d %H:%M:%S") or ""
+    e.lockdown = InCombatLockdown() and true or false
+    e.combat, e.petCombat = Fighting("player"), Fighting("pet")
+    local log = db.altLog
+    log[#log + 1] = e
+    while #log > A.LOG_MAX do table.remove(log, 1) end
+    return e
+end
+
+-- /prof altklick
+function A.Report()
+    local log = mod.db and mod.db.altLog or {}
+    if #log == 0 then mod:Print(L.ALTLOG_NONE) return end
+    mod:Print(L.ALTLOG_HEAD:format(#log))
+    for i = math.max(1, #log - 9), #log do
+        local e = log[i]
+        local fight = (e.lockdown and "Kampf" or "kein Kampf") .. (e.petCombat and ", Begleiter im Kampf" or "")
+        local what
+        if e.what == "trade" then
+            what = ("Handel: Ziel %s, Zauber wartete %s"):format(e.ok and "gewaehlt" or (e.err and ("Fehler " .. e.err) or "nicht gewaehlt"),
+                e.targeting == nil and "?" or (e.targeting and "ja" or "nein"))
+        else
+            what = ("%s %s%s"):format(tostring(e.event), tostring(e.func),
+                e.sinceTrade and (" (%.1f s nach Klick im Handel)"):format(e.sinceTrade) or "")
+        end
+        mod:Print(("  %s  %s, %s"):format(e.date or "?", what, fight))
+    end
+end
 
 local function LastBag()
     return Num(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")) or Num(rawget(_G, "NUM_BAG_SLOTS")) or 4
@@ -262,12 +314,24 @@ function A.PostClick()
     if cur and cur.trade then
         local targeting = rawget(_G, "SpellIsTargeting")
         local click = rawget(_G, "ClickTargetTradeButton")
-        if click and (not targeting or targeting()) then
+        local waits = nil
+        if targeting then
+            local okT, v = pcall(targeting)
+            if okT and not Secret(v) then waits = v and true or false end
+        end
+        local rec = { what = "trade", targeting = waits, ok = false }
+        if click and waits ~= false then
             local ok, err = pcall(click, cur.trade)
-            if not ok then mod:Dbg("AltClick: Handelsfeld nicht gewaehlt: " .. tostring(err)) end
+            rec.ok = ok
+            if not ok then
+                rec.err = Secret(err) and "?" or tostring(err):sub(1, 120)
+                mod:Dbg("AltClick: Handelsfeld nicht gewaehlt: " .. rec.err)
+            end
         else
             mod:Dbg("AltClick: Zauber wartet nicht auf ein Ziel")
         end
+        A.lastTrade = Now()
+        A.Record(rec)
     end
     A.Hide("Klick")
 end
@@ -307,10 +371,13 @@ function A.Init()
     end)
     btn:SetScript("PostClick", function() mod:Call("AltClick", A.PostClick) end)
     local ev = CreateFrame("Frame")
+    ev:RegisterEvent("ADDON_ACTION_BLOCKED")     -- ab 0.8.2: Aufzeichnung
+    ev:RegisterEvent("ADDON_ACTION_FORBIDDEN")
     ev:RegisterEvent("MODIFIER_STATE_CHANGED")
     ev:RegisterEvent("PLAYER_REGEN_DISABLED")
     ev:RegisterEvent("TRADE_CLOSED")
-    ev:SetScript("OnEvent", function(_, e)
+    ev:SetScript("OnEvent", function(_, e, ...)
+        if e == "ADDON_ACTION_BLOCKED" or e == "ADDON_ACTION_FORBIDDEN" then mod:Call("AltClick", A.OnBlocked, e, ...) return end
         if e == "MODIFIER_STATE_CHANGED" then mod:Call("AltClick", OnModifier) else A.Hide(e) end
     end)
     if GameTooltip and GameTooltip.SetBagItem then
@@ -319,6 +386,14 @@ function A.Init()
     if GameTooltip and GameTooltip.SetTradeTargetItem then
         hooksecurefunc(GameTooltip, "SetTradeTargetItem", function(tt, index) mod:Call("AltClick", A.OnTradeTooltip, tt, index) end)
     end
+end
+
+-- Sperre fuer Profession: festhalten, wie lange der letzte Klick im Handel zurueckliegt
+function A.OnBlocked(event, addon, func)
+    if Secret(addon) or addon ~= ADDON_NAME then return end
+    local since = A.lastTrade and (Now() - A.lastTrade) or nil
+    A.Record({ what = "blocked", event = event, func = Secret(func) and "?" or tostring(func), sinceTrade = since,
+        near = since ~= nil and since <= A.LOG_NEAR })
 end
 
 -- Fuer Tests

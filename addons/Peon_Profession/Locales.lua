@@ -314,9 +314,13 @@ end
 L.ALTCLICK         = "Alt + click in bags: disenchant and pick locks"
 L.ALTCLICK_TIP     = "Hold Alt and click an item in your bags: weapons and armor from green quality are disenchanted (Enchanting), locked boxes are picked (rogue), also in the 'Will not be traded' slot of the trade window. The tooltip shows what the click does."
 L.ALTCLICK_HINT    = "Alt + click: %s"
+L.ALTLOG_NONE      = "No Alt + click in a trade and no blocked action recorded yet."
+L.ALTLOG_HEAD      = "Alt + click in trades and blocked actions (%d saved, newest last):"
 
 if GetLocale() == "deDE" then
     L.ALTCLICK         = "Alt + Klick in der Tasche: entzaubern und Schlösser knacken"
     L.ALTCLICK_TIP     = "Alt halten und einen Gegenstand in der Tasche anklicken: Waffen und Rüstung ab grün werden entzaubert (Verzauberkunst), verschlossene Kassetten geknackt (Schurke), auch im Feld „Wird nicht gehandelt“ des Handelsfensters. Der Tooltip zeigt, was der Klick tut."
     L.ALTCLICK_HINT    = "Alt + Klick: %s"
+    L.ALTLOG_NONE      = "Noch kein Alt + Klick im Handel und keine Sperre aufgezeichnet."
+    L.ALTLOG_HEAD      = "Alt + Klick im Handel und Sperren (%d gespeichert, neueste unten):"
 end

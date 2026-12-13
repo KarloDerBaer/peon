@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.8.2
+
+Kurz: Profession zeichnet jetzt Alt + Klick im Handelsfenster auf. So lässt sich ein seltener Fehler an der Aktionsleiste auswerten, falls er wieder auftritt. `/prof altklick` zeigt die Aufzeichnung.
+
+- 0.8.2 (13.12.2026, Fehlerbericht `ADDON_ACTION_BLOCKED` mit `MainActionBar:SetPointBase()`):
+  - **Neu, Aufzeichnung (`AltClick.lua`):** Verdacht ist Alt + Klick auf das Feld „Wird nicht gehandelt“. Dort wählt Profession das Feld nach dem Zauber direkt über `ClickTargetTradeButton` als Ziel. Der Zauber beginnt dann im Namen von Profession, und im Kampf sperrt das Spiel danach Blizzards Aktionsleiste. Der Fehler trat bisher nur einmal auf, darum bleibt der Ablauf vorerst gleich (Entscheidung KarloDerBaer). Aufgezeichnet werden jeder Klick im Handel (Ziel gewählt, Zauber wartete auf ein Ziel, Kampf, Begleiter im Kampf) und jede Sperre für Profession mit dem Abstand zum letzten Klick im Handel. Höchstens 20 Einträge in `PeonProfessionDB.altLog`, Ausgabe mit `/prof altklick`.
+  - Tests: `test_profession.lua` (Klick, Sperre, Zauber wartet nicht, Grenze, Befehl).
+
 ## 0.8.1
 
 Kurz: Das Berufsfenster öffnet sich ohne Ruckeln, und das Spiel wird nicht mehr langsam, solange es offen ist.

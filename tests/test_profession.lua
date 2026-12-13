@@ -1091,6 +1091,27 @@ end)()
   ClickTargetTradeButton = function(i) clicked = i end
   A.PostClick()
   check(clicked == 7 and A.current == nil, "0.7.0: Handel, nach dem Klick wird das Feld als Ziel gewaehlt")
+  -- 0.8.2 (Fehlerbericht 89): Aufzeichnung
+  local log = mod.db.altLog
+  check(#log == 1 and log[1].what == "trade" and log[1].ok == true and log[1].targeting == true and log[1].lockdown == false,
+      "0.8.2: Klick im Handel aufgezeichnet")
+  fire("ADDON_ACTION_BLOCKED", "AnderesAddon", "Foo()")
+  check(#log == 1, "0.8.2: Sperre anderer Addons zaehlt nicht")
+  fire("ADDON_ACTION_BLOCKED", "Peon_Profession", "MainActionBar:SetPointBase()")
+  check(#log == 2 and log[2].what == "blocked" and log[2].func == "MainActionBar:SetPointBase()" and log[2].near == true
+      and log[2].sinceTrade == 0, "0.8.2: Sperre mit Abstand zum Klick im Handel")
+  A.OnTradeTooltip(tt, 7)
+  SpellIsTargeting = function() return false end
+  clicked = nil
+  A.PostClick()
+  check(clicked == nil and log[3].targeting == false and log[3].ok == false, "0.8.2: Zauber wartet nicht, aufgezeichnet")
+  SpellIsTargeting = function() return true end
+  for i = 1, 25 do A.Record({ what = "trade", ok = true }) end
+  check(#mod.db.altLog == A.LOG_MAX, "0.8.2: hoechstens 20 Eintraege")
+  out = {}
+  SlashCmdList.PEON_PROFESSION("altklick")
+  check(#out >= 2 and out[1]:find("Alt + Klick im Handel", 1, true) and out[#out]:find("Handel: Ziel gewaehlt", 1, true),
+      "0.8.2: /prof altklick zeigt die Aufzeichnung")
   tradeLines = { "Eiserne Kassette" }
   A.OnTradeTooltip(tt, 7)
   check(A.current == nil, "0.7.0: Handel, offene Kassette nicht")

@@ -173,7 +173,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Offen: Fenster „Einstellen“ übersichtlicher und im Peon-Design, Konzept `docs\konzepte\bags\Peon_Bags_Einstellen.md` (von KarloDerBaer angenommen am 02.12.2026). E1 in 0.18.0, E2 in 0.19.0, E3 und E4 in 0.20.0 gebaut. Liegt KarloDerBaer zur Prüfung vor.
 - Offen: Gildenbank speichern und zeigen (Ledger-Konzept S6, erst wenn mit einer Gildenbank prüfbar). Ledger 0.18.0 nutzt `ShowSaved` und `HasSaved` für Taschen und Bank.
 
-## Peon_Profession – 0.8.1 (Berufe)
+## Peon_Profession – 0.8.2 (Berufe)
 
 - Konzepte: `docs\konzepte\profession\Peon_Profession_Konzept.md`, `Peon_Profession_Codex.md`.
 - Dateien: siehe `Peon_Profession.toc`, dazu `Media\guide_arrow.tga` (aus `scripts\profession_media.js`). `Routes.lua` stammt aus `tools\plg_convert.lua` (MIT-Hinweis im Kopf) und wird von Hand gepflegt.
@@ -182,7 +182,8 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - SavedVariables: `PeonProfessionDB` (Konto): Einstellungen, Berufsfenster (`craft…`), Messungen `colors`, `ups`, Codex `nodes`, `recipes`, `teach`, `sold`, `npcs`. `PeonProfessionCharDB` (je Charakter): `sel`, `known`, `skills`, `target`, `friends` (Rezepte von Freunden und Gilde, höchstens 200, 30 Tage).
 - Braucht Peon API 18, für die Rezepte der Freunde API 24 (Dienst `recipes`). Nutzt Broker (Preise, Einkaufsliste), Ledger (Vorrat der Twinks), Fishing (`CatchZones`).
 - Optionsseite (ab 0.8.0, Leitfaden für Einstellungen): Reiter Allgemein und Anzeige. Kosten und Gewinn im Berufsfenster nur im Zahnrad am Block.
-- Befehle: `/prof`, `/prof optionen`, `/prof messungen`, `/prof pruefen`, `/prof vergessen`, `/prof stellen`, `/prof freunde`, `/peon profession`, `/peon debug profession`.
+- Befehle: `/prof`, `/prof optionen`, `/prof messungen`, `/prof pruefen`, `/prof vergessen`, `/prof stellen`, `/prof freunde`, `/prof altklick` (ab 0.8.2), `/peon profession`, `/peon debug profession`.
+- Offen (Fehlerbericht 89): Alt + Klick im Handel wählt das Feld direkt über `ClickTargetTradeButton`, das kann im Kampf Blizzards Aktionsleiste sperren. Vorerst nur Aufzeichnung (`altLog`, `/prof altklick`), KarloDerBaer möchte keine zwei Klicks. Tritt der Fehler wieder auf, wird die Aufzeichnung ausgewertet.
 - Offen: Gibt es in Forever `GetProfessionInfoByRecipeID` oder `GetTradeSkillLineForRecipe` (Ergebnis von `/prof pruefen`)? Als nächster Dienst über `Peon.Comm` die Sammelstellen (`nodes`, fremde Stellen getrennt von den eigenen). Anzeige auf Welt- und Minikarte zurückgestellt (KarloDerBaer, 17.11.2026).
 
 ## Peon_Warhorn – 0.6.2 (Gruppen, Dungeons und Raids)
