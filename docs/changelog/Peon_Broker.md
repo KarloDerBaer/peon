@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.179.2
+
+Kurz: Behoben: Das Lockangebot findet jetzt auch Gegenstände in der Reagenzientasche.
+Kurz: Behoben: Ein Klick auf einen Aufkauf in Chancen öffnet das Einkaufen mit dem Kaufen bis aus der Liste, auch bei Treffern des Radars.
+
+- 0.179.2 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Behoben, Reagenzientasche** (`Data.LastBag`, `Quick.FindBag`, `Trade.Unbound`): Lockangebot und Markttausch suchten nur in den Taschen bis `NUM_BAG_SLOTS`. Gegenstände in der Reagenzientasche galten als nicht vorhanden („Der Gegenstand liegt nicht in den Taschen.“). Jetzt bis `NUM_TOTAL_EQUIPPED_BAG_SLOTS` wie im Reiter Verkaufen.
+  - **Behoben, Kaufen bis aus Aufkauf** (`Quick.OpenIn` mit den Werten der Zeile, `Quick.aufkaufRow`, `Quick.BuyoutInfo` Quelle `row`): Treffer des Radars sind keine Chance des Managers. Ihr Kaufen bis kam nicht im Einkaufen an, das Feld blieb leer. Jetzt gilt der Wert der angeklickten Zeile, bis Broker mit den Live-Stufen einen Aufkauf findet. Wechsel in Limitkauf oder Direktkauf vergisst ihn.
+  - Tests: Sprung aus Chancen in den Tab Aufkauf (Chance des Managers und Treffer des Radars), Reagenzientasche (`test_broker.lua`).
+
 ## 0.179.1
 
 Kurz: Behoben: Bei Einzelstücken im Direktkauf ging etwa jeder dritte Klick ins Leere und brach nach 2 Sekunden ab. Jetzt pausiert Broker die Abfragen, solange du kaufen kannst. Ist das Spiel gerade beschäftigt, steht kurz „nochmal“ auf dem Knopf und der nächste Klick geht durch.

@@ -273,7 +273,7 @@ function T.Unbound(id)
     local C = rawget(_G, "C_Container")
     if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) or id == nil then return nil end
     local n = 0
-    for bag = 0, (rawget(_G, "NUM_BAG_SLOTS") or 4) do
+    for bag = 0, ns.Data.LastBag() do   -- ab 0.179.2 mit Reagenzientasche
         local okn, slots = pcall(C.GetContainerNumSlots, bag)
         for slot = 1, (okn and tonumber(slots) or 0) do
             local ok, info = pcall(C.GetContainerItemInfo, bag, slot)

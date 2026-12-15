@@ -8074,6 +8074,48 @@ end)()
   mod.acc.commodity[K] = nil
 end)()
 
+-- 0.179.2: Sprung aus Chancen, Unterreiter Aufkauf, oeffnet den Tab Aufkauf mit dem Kaufen bis der Liste
+;(function()
+  local F, Q, B, G = ns.Focus, ns.Quick, ns.Buyout, ns.Go
+  local keepOpen, keepFind, keepGet, keepAtAH = ns.Scan.ahOpen, B.Find, ns.Spec.Get, ns.Window.AtAH
+  ns.Scan.ahOpen = true
+  ns.Window.AtAH = function() return true end
+  local K = 7866
+  mod.acc.commodity[K] = true
+  market.items[K] = { m = 100, md = 150, q = 500, n = 6, t = clock, nm = "Aufkaufsand", ql = 1 }
+  ns.Spec.Get = function(key) if key == K then return { mk = "b", limit = 120, target = 170, qty = 30, gain = 900 } end end
+  B.Find = function() return nil, "gain" end
+  ns.Buy.live[K] = nil
+  Q.SetMode("quick")
+  G.Focus({ key = K, name = "Aufkaufsand", from = "chances", tab = "buyout", mode = "quick" })
+  F.Update()
+  check(Q.IsAufkauf(K) and F.ManualLimit(K) == 120, "0.179.2: aus Chancen im Tab Aufkauf mit Kaufen bis der Chance")
+  -- Treffer des Radars ohne Chance des Managers: Kaufen bis aus der Zeile
+  local K2 = 7867
+  mod.acc.commodity[K2] = true
+  market.items[K2] = { m = 100, md = 150, q = 500, n = 6, t = clock, nm = "Aufkaufkies", ql = 1 }
+  G.Focus({ key = K2, name = "Aufkaufkies", kind = "buyout", limit = 130, target = 180, from = "radar", tab = "buyout", mode = "quick" })
+  F.Update()
+  check(Q.IsAufkauf(K2) and F.ManualLimit(K2) == 130, "0.179.2: Treffer des Radars im Tab Aufkauf mit Kaufen bis der Zeile")
+  mod.acc.commodity[K2] = nil
+  Q.SetTab("limit")
+  check(Q.aufkaufRow[K2] == nil, "0.179.2: Limitkauf vergisst die Werte der Zeile")
+  -- Reagenzientasche: Lockangebot und Markttausch finden auch Tasche 5
+  local keepC, keepN, keepT = rawget(_G, "C_Container"), rawget(_G, "NUM_BAG_SLOTS"), rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")
+  _G.NUM_BAG_SLOTS, _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5
+  _G.C_Container = {
+    GetContainerNumSlots = function(bag) return bag == 5 and 2 or 0 end,
+    GetContainerItemID = function(bag, slot) return (bag == 5 and slot == 2) and 7868 or nil end,
+    GetContainerItemInfo = function(bag, slot) if bag == 5 and slot == 2 then return { itemID = 7868, stackCount = 7 } end end,
+  }
+  local fb, fs = Q.FindBag(7868)
+  check(fb == 5 and fs == 2 and ns.Trade.Unbound(7868) == 7, "0.179.2: Gegenstand in der Reagenzientasche gefunden")
+  _G.C_Container, _G.NUM_BAG_SLOTS, _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS = keepC, keepN, keepT
+  Q.SetTab("direct")
+  B.Find, ns.Spec.Get, ns.Scan.ahOpen, ns.Window.AtAH = keepFind, keepGet, keepOpen, keepAtAH
+  mod.acc.commodity[K] = nil
+end)()
+
 -- 0.177: Chatmeldungen je Gruppe, guenstige Zeit unter Mehr, Gegenstand
 ;(function()
   local keepPrint = mod.Print

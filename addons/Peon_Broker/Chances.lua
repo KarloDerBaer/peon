@@ -572,7 +572,8 @@ function C.Build(c)
                 mod:Call("Sprung", ns.Go.Focus, d)
                 return
             end
-            mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "chances", tab = auf and "buyout" or nil, mode = auf and "quick" or nil })
+            mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "chances", tab = auf and "buyout" or nil, mode = auf and "quick" or nil,
+                limit = r.limit, target = r.target, qty = r.qty })   -- ab 0.179.2 Kaufen bis der Zeile
         end,
         onEnter = function(row, r)
             if not r then return end

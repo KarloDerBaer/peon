@@ -291,9 +291,12 @@ end
 -- Aufkauf der Live-Stufen (Buyout.Find: Kaufen bis, Ziel, Gewinn, Verkaufsdauer), ersatzweise aus der Chance des
 -- Managers. Die Zeile Band zeigt dann Ziel, moeglichen Gewinn und Absatz (Q.BuyoutInfo, Focus.BuyoutRowText).
 Q.aufkauf = {}
+-- ab 0.179.2 (Obsidian KarloDerBaer 03.12.2026): Werte der angeklickten Zeile in Chancen, Unterreiter Aufkauf. Treffer
+-- des Radars sind keine Chance des Managers, ihr Kaufen bis kam bisher nicht im Einkaufen an.
+Q.aufkaufRow = {}
 function Q.IsAufkauf(key) return key ~= nil and Q.aufkauf[key] == true and Q.Tab(key) == "limit" end
 
--- Rueckgabe { limit, target, qty, cost, gain, hours, perHour, src = "live" | "manager" } oder nil, Grund
+-- Rueckgabe { limit, target, qty, cost, gain, hours, perHour, src = "live" | "row" | "manager" } oder nil, Grund
 function Q.BuyoutInfo(key, rows)
     if key == nil then return nil end
     local B = ns.Buyout
@@ -308,6 +311,10 @@ function Q.BuyoutInfo(key, rows)
                      perHour = per, src = "live" }
         end
         if ok then why = w end
+    end
+    local h = Q.aufkaufRow[key]
+    if h then
+        return { limit = h.limit, target = h.target, qty = h.qty, gain = h.gain, perHour = per, src = "row" }
     end
     local x = ns.Spec and ns.Spec.Get(key)
     if x and x.mk == "b" and Num(x.limit) then
@@ -342,6 +349,7 @@ function Q.SetTab(t)
     end
     if t ~= "limit" and t ~= "direct" then return end
     Q.aufkauf[key] = nil
+    Q.aufkaufRow[key] = nil   -- ab 0.179.2
     Q.tab[key] = t
     Q.openTab[key] = nil
     if t == "limit" then Q.EnsureDefaults(key) end   -- ab 0.170
@@ -905,11 +913,15 @@ Q.fromList = {}
 -- Limitkauf, Q.OpenIn). Er geht dem gemerkten Tab vor, bis man selbst einen waehlt.
 Q.openTab = {}
 
-function Q.OpenIn(key, tab)
+function Q.OpenIn(key, tab, item)
     if key == nil then return end
+    Q.aufkaufRow[key] = nil
     -- ab 0.177: aus einer Aufkauf-Chance im Tab Aufkauf. Erst gilt die Chance des Managers, mit den ersten Live-Stufen
     -- rechnet das Einkaufen das Limit neu (Q.pendingAufkauf, Focus).
     if tab == "buyout" then
+        if type(item) == "table" and Num(item.limit) and item.limit > 0 then
+            Q.aufkaufRow[key] = { limit = item.limit, target = item.target, qty = item.qty, gain = item.gain }
+        end
         Q.openTab[key] = nil
         Q.ApplyAufkauf(key, nil)
         Q.pendingAufkauf = key
@@ -1473,7 +1485,7 @@ function Q.FindBag(itemID)
     local slots = (C and C.GetContainerNumSlots) or rawget(_G, "GetContainerNumSlots")
     local idOf = (C and C.GetContainerItemID) or rawget(_G, "GetContainerItemID")
     if not (slots and idOf) then return nil end
-    for bag = 0, (rawget(_G, "NUM_BAG_SLOTS") or 4) do
+    for bag = 0, ns.Data.LastBag() do   -- ab 0.179.2 mit Reagenzientasche
         local okn, n = pcall(slots, bag)
         for slot = 1, (okn and tonumber(n) or 0) do
             local ok, id = pcall(idOf, bag, slot)

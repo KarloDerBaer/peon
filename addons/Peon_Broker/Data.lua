@@ -937,6 +937,12 @@ function D.Deal(e, rows, hp, db, today, key)
     return vendor or market
 end
 
+-- Letzte Tasche einschliesslich Reagenzientasche (ab 0.179.2, Obsidian KarloDerBaer 03.12.2026: das Lockangebot fand
+-- Gegenstaende in der Reagenzientasche nicht, weil nur bis NUM_BAG_SLOTS gesucht wurde)
+function D.LastBag()
+    return tonumber(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")) or tonumber(rawget(_G, "NUM_BAG_SLOTS")) or 4
+end
+
 ---------------------------------------------------------------------------
 -- Bei geoeffnetem Auktionshaus: Warenart merken und Einstellgebuehr mit dem Spiel abgleichen
 ---------------------------------------------------------------------------
@@ -948,8 +954,7 @@ function D.CheckBags()
     -- ab 0.28: nur noch die Warenart (der Abgleich der Einstellgebuehr mit dem Spiel ist erledigt, Formel bestaetigt);
     -- bekannte Gegenstaende werden nicht erneut gefragt
     local n = 0
-    local lastBag = tonumber(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")) or tonumber(rawget(_G, "NUM_BAG_SLOTS")) or 4
-    for bag = 0, lastBag do   -- ab 0.28 mit Reagenzientasche (wie der Reiter Verkaufen)
+    for bag = 0, D.LastBag() do   -- ab 0.28 mit Reagenzientasche (wie der Reiter Verkaufen)
         local ok, slots = pcall(C.GetContainerNumSlots, bag)
         for slot = 1, (ok and tonumber(slots) or 0) do
             local ok2, info = pcall(C.GetContainerItemInfo, bag, slot)
