@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.62.0
+
+Kurz: Fehlen Preise der anderen Fraktion, rechnet der Markttausch den Verkauf im neutralen Haus wieder mit dem neutralen Preis.
+
+- 0.62.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Geändert, Verkauf im neutralen Haus ohne Gegnerpreise** (`compare.computePair`): Bis 0.61 gab es ohne Preise des gegnerischen Hauses keine Chance dieser Richtung. Jetzt rechnet sie ohne Deckel mit dem neutralen Preis wie bis 0.59. Mit Preisen der Gegenseite bleibt der Deckel. `cmp.stand.e` ist dann 0, Broker nennt die Liste „Nach Neutral“. Hinweis im Marktvergleich angepasst.
+  - Tests: ohne gegnerisches Haus eine Chance nach Neutral ohne Deckel, Stand der Gegenseite 0 (`test/marktvergleich.test.js`).
+
 ## 0.61.0
 
 Kurz: Markttausch gibt Broker jetzt den Preis der Gegenseite und das Alter der Preise je Haus mit. Broker zeigt beides in seiner Liste.

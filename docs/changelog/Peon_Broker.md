@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.180.0
+
+Kurz: Markttausch zeigt zwei Listen übereinander: oben „Nach Fraktion“, unten „Zur Gegenseite“. Die Spalten Richtung, Menge, Ampel und Zustand sind weg.
+Kurz: Hat der Peon Manager keine Preise der anderen Fraktion, heißt die untere Liste „Nach Neutral“ und der neutrale Preis zählt.
+
+- 0.180.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Geändert, zwei Listen** (`Trade.BuildList`, `Trade.Refresh`, `Trade.LISTS`): oben im neutralen Haus kaufen und daheim verkaufen, unten daheim kaufen und im neutralen Haus verkaufen. Über jeder Liste ihr Name mit Anzahl. Die Spalte Gegenseite steht nur unten, weil der Preis der anderen Fraktion nur den Verkauf im neutralen Haus deckelt.
+  - **Geändert, Name der Richtung** (`Trade.HasEnemy`, `Trade.DirText`): Mit Preisen der Gegenseite vom Manager (`cmp.stand.e`) heißt die Richtung Neutral „zur Gegenseite“, sonst „nach Neutral“ mit dem Hinweis, dass der neutrale Preis zählt. Braucht Manager 0.62.0, damit es ohne Preise der Gegenseite überhaupt Chancen in dieser Richtung gibt.
+  - **Entfernt, Spalten Richtung, Menge, Ampel und Zustand:** Menge, Beständigkeit, Vorrat und Zustand stehen weiter im Tooltip. Beim Verkauf daheim zeigt der Tooltip keinen Preis der Gegenseite mehr.
+  - Tests: zwei Listen mit ihren Spalten, Name der unteren Liste mit und ohne Preise der Gegenseite (`test_broker.lua`).
+
 ## 0.179.2
 
 Kurz: Behoben: Das Lockangebot findet jetzt auch Gegenstände in der Reagenzientasche.

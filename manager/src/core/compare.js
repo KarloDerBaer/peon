@@ -308,8 +308,9 @@ function computePair(db, homeId, neutralId, opts = {}) {
     return { prices, sales: daySales(db, mid, fromDay + 1), last };
   };
   const H = side(homeId), N = side(neutralId);
-  // ab 0.60.0: Verkauf im neutralen Haus nur mit Preisen des gegnerischen Hauses (opts.enemyId). Ohne sie keine Chance
-  // dieser Richtung, der Kauf im neutralen Haus mit Verkauf daheim bleibt.
+  // ab 0.60.0: Verkauf im neutralen Haus mit Preisen des gegnerischen Hauses (opts.enemyId) als Deckel.
+  // ab 0.62.0 (Obsidian KarloDerBaer 03.12.2026): Fehlen sie, rechnet die Richtung wieder ohne Deckel mit dem neutralen
+  // Preis (bis 0.61 gab es dann keine Chance dieser Richtung). Broker zeigt die Liste dann als "Nach Neutral".
   // Ohne opts.enemyId (undefined, Aufrufe in Tests und Werkzeugen) rechnet computePair wie bis 0.59.x.
   // ab 0.61.0 (Obsidian KarloDerBaer 02.12.2026): dazu der letzte Stand des gegnerischen Hauses (Preis und Zeit je
   // Gegenstand), damit Broker den Gegnerpreis und sein Alter zeigen kann
@@ -325,7 +326,7 @@ function computePair(db, homeId, neutralId, opts = {}) {
   for (const key of keys) {
     if (H.prices.has(key) && N.prices.has(key)) both++;
     const v = vendor.get(key) ?? vendor.get(String(key).split(':')[0]) ?? null;
-    const n = enemyOk ? direction(key, H, N, cutN, ru, minDays, today, v, E) : null;   // Fraktion kaufen, Neutral verkaufen
+    const n = direction(key, H, N, cutN, ru, minDays, today, v, enemyOk ? E : null);   // Fraktion kaufen, Neutral verkaufen
     const h = direction(key, N, H, CUT_HOME, ru, minDays, today, v); // Neutral kaufen, Fraktion verkaufen
     if (!n && !h) continue;
     let best = 'h';
@@ -391,7 +392,7 @@ function forBroker(res, pinned = new Set()) {
   const st = res.stand || {};
   const t0 = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
   return { t: res.t, cutN: Math.round(res.cutN * 10000), cutSure: !!res.cutSure, minPct: Math.round(ru.minPct * 100), minNet: Math.round(ru.minNet), list, say,
-    enemy, stand: { h: t0(st.home), n: t0(st.neutral), e: t0(st.enemy) } };
+    enemy, stand: { h: t0(st.home), n: t0(st.neutral), e: res.enemy === false ? 0 : t0(st.enemy) } };   // ab 0.62.0 e = 0 ohne Gegnerpreise
 }
 
 module.exports = { DEFAULTS, CHOICES, rules, median, computePair, itemSeries, forBroker, pickTop, depositLoss, GAP_DAYS, say, money, BROKER_MAX, SUPPLY_OK, SUPPLY_MAX, LONG };

@@ -354,8 +354,17 @@ function T.Keys()
     return keys
 end
 
+-- ab 0.180 (Obsidian KarloDerBaer 03.12.2026): Hat der Manager Preise der Gegenseite, heisst die Richtung Neutral
+-- "zur Gegenseite" (dort kauft nur die andere Fraktion, ihr Preis zaehlt). Ohne sie bleibt "nach Neutral".
+function T.HasEnemy()
+    local _, _, _, info = T.Manager()
+    local st = type(info) == "table" and info.stand
+    return type(st) == "table" and Num(st.e) and st.e > 0 or false
+end
+
 function T.DirText(dir)
-    return dir == "n" and L.TR_DIR_N or L.TR_DIR_H
+    if dir == "n" then return T.HasEnemy() and L.TR_DIR_E or L.TR_DIR_N end
+    return L.TR_DIR_H
 end
 
 function T.StatusText()
@@ -529,16 +538,18 @@ function T.RowTooltip(row, r)   -- ab 0.131: Zusatzzeilen ueber W.ShowItemToolti
         GameTooltip:AddLine(L.CH_TAB_TRADE .. ": " .. T.DirText(r.dir), 1, 0.82, 0)
         GameTooltip:AddDoubleLine(L.TR_COL_BUY, Money(r.buy), 0.8, 0.8, 0.8, 1, 1, 1)
         GameTooltip:AddDoubleLine(L.TR_COL_SELL, Money(r.sell), 0.8, 0.8, 0.8, 1, 1, 1)
-        -- ab 0.178: Preis der Gegenseite (deckelt den Verkauf im neutralen Haus)
-        local en = type(r.enemy) == "table" and r.enemy or nil
+        -- ab 0.178: Preis der Gegenseite (deckelt den Verkauf im neutralen Haus). Ab 0.180 nur in dieser Richtung, beim
+        -- Verkauf daheim spielt er keine Rolle.
+        local en = r.dir == "n" and type(r.enemy) == "table" and r.enemy or nil
         if en and en.now then GameTooltip:AddDoubleLine(L.TR_TIP_ENEMY_NOW, Money(en.now), 0.8, 0.8, 0.8, 1, 1, 1) end
         if en and en.cap then GameTooltip:AddDoubleLine(L.TR_TIP_ENEMY_CAP, Money(en.cap), 0.8, 0.8, 0.8, 1, 1, 1) end
-        if not en then GameTooltip:AddDoubleLine(L.TR_COL_ENEMY, L.TR_TIP_ENEMY_NONE, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6) end
+        if r.dir == "n" and not en then GameTooltip:AddDoubleLine(L.TR_COL_ENEMY, L.TR_TIP_ENEMY_NONE, 0.8, 0.8, 0.8, 0.6, 0.6, 0.6) end
         GameTooltip:AddDoubleLine(L.TR_COL_NET, Money(math.max(0, r.net or 0)), 0.8, 0.8, 0.8, 0.4, 0.9, 0.4)
         if r.perDay then GameTooltip:AddDoubleLine(L.TR_COL_SALES, ns.Pages.FmtSales(r.perDay), 0.8, 0.8, 0.8, 1, 1, 1) end
         if r.qty then GameTooltip:AddDoubleLine(L.TR_COL_QTY, tostring(r.qty), 0.8, 0.8, 0.8, 1, 1, 1) end
         if r.cons then GameTooltip:AddDoubleLine(L.TR_TIP_CONS, math.floor(r.cons * 100 + 0.5) .. " %", 0.8, 0.8, 0.8, 1, 1, 1) end
         if r.supply then GameTooltip:AddDoubleLine(L.TR_TIP_SUPPLY, ns.Pages.FmtSales(r.supply), 0.8, 0.8, 0.8, 1, 1, 1) end
+        if r.stateText and r.state ~= "away" then GameTooltip:AddDoubleLine(L.CH_COL_STATE, r.stateText, 0.8, 0.8, 0.8, 1, 1, 1) end   -- ab 0.180 ohne Spalte
         local say = T.Say(r.key)
         if say then GameTooltip:AddLine(" "); GameTooltip:AddLine(say, 0.6, 0.9, 1, true) end
         if r.buyNow and r.buyNow ~= r.buy then GameTooltip:AddDoubleLine(L.TR_TIP_BUY_NOW, Money(r.buyNow), 0.8, 0.8, 0.8, 1, 1, 1) end
@@ -550,49 +561,83 @@ function T.RowTooltip(row, r)   -- ab 0.131: Zusatzzeilen ueber W.ShowItemToolti
         local function HouseName(m) return m == ns.NeutralMarketKey() and L.TR_HOUSE_NEUTRAL or L.TR_HOUSE_HOME end
         GameTooltip:AddDoubleLine(HouseName(srcM), T.AgeDot(T.AgeLevel(r.buyT)) .. " " .. T.AgeText(r.buyT), 0.8, 0.8, 0.8, 1, 1, 1)
         GameTooltip:AddDoubleLine(HouseName(dstM), T.AgeDot(T.AgeLevel(r.sellT)) .. " " .. T.AgeText(r.sellT), 0.8, 0.8, 0.8, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L.TR_COL_ENEMY, T.AgeDot(T.AgeLevel(r.enemyT)) .. " " .. T.AgeText(r.enemyT), 0.8, 0.8, 0.8, 1, 1, 1)
+        if r.dir == "n" then GameTooltip:AddDoubleLine(L.TR_COL_ENEMY, T.AgeDot(T.AgeLevel(r.enemyT)) .. " " .. T.AgeText(r.enemyT), 0.8, 0.8, 0.8, 1, 1, 1) end
         GameTooltip:AddLine(L.TR_TIP_AGE_LEGEND, 0.6, 0.6, 0.6, true)
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(T.Where(r.dir) == "dst" and L.TR_TIP_CLICK_DST or L.TR_TIP_CLICK_SRC, 0.6, 0.6, 0.6, true)
     end)
 end
 
-function T.LightText(r)
-    return r.light == "green" and (GREEN .. L.TR_LIGHT_GREEN .. "|r") or (GOLD .. L.TR_LIGHT_YELLOW .. "|r")
+-- ab 0.180 (Obsidian KarloDerBaer 03.12.2026): zwei Listen uebereinander, oben "Nach Fraktion" (im neutralen Haus kaufen,
+-- daheim verkaufen), unten "Zur Gegenseite" (daheim kaufen, im neutralen Haus an die andere Fraktion verkaufen, ihr Preis
+-- deckelt den Verkaufspreis). Ohne Preise der Gegenseite heisst die untere Liste "Nach Neutral", dann zaehlt der neutrale
+-- Preis. Die Spalten Richtung, Menge, Ampel und Zustand entfallen (Menge, Bestaendigkeit und Zustand im Tooltip), die
+-- Spalte Gegenseite gibt es nur unten.
+T.LISTS = { "h", "n" }
+
+local function Columns(dir)
+    local UI = Peon.UI
+    local cols = {
+        { key = "name", title = L.COL_ITEM, sort = function(r) return W.Lower(r.name) end,
+          color = function(r) return UI.QualityColor(r.quality or 1) end },
+        { key = "buy", title = L.TR_COL_BUY, width = 110, align = "RIGHT", format = function(v, r) return v and T.PriceDot(v, r.buyT) or "" end },
+        { key = "sell", title = L.TR_COL_SELL, width = 110, align = "RIGHT", format = function(v, r) return v and T.PriceDot(v, r.sellT) or "" end },
+    }
+    if dir == "n" then
+        cols[#cols + 1] = { key = "enemyPx", title = L.TR_COL_ENEMY, width = 110, align = "RIGHT", format = function(v, r) return T.PriceDot(v, r.enemyT) end,
+            sort = function(r) return r.enemyPx or 0 end }
+    end
+    cols[#cols + 1] = { key = "net", title = L.TR_COL_NET, width = 96, align = "RIGHT", format = function(v) return GREEN .. Money(math.max(0, v or 0)) .. "|r" end }
+    cols[#cols + 1] = { key = "perDay", title = L.TR_COL_SALES, width = 64, align = "RIGHT", format = function(v) return ns.Pages.FmtSales(v) end }
+    return cols
+end
+
+function T.ListTitle(dir, n)
+    local t = dir == "h" and L.TR_LIST_H or (T.HasEnemy() and L.TR_LIST_E or L.TR_LIST_N)
+    if dir == "n" and not T.HasEnemy() then t = t .. "  " .. GREY .. L.TR_LIST_N_NOTE .. "|r" end
+    return GOLD .. t .. "|r" .. (n and (GREY .. "  (" .. n .. ")|r") or "")
 end
 
 function T.BuildList(c, top)
     local UI = Peon.UI
-    local p = UI.Panel(c, "list", true)
-    p:SetPoint("TOPLEFT", 0, top)
-    p:SetPoint("BOTTOMRIGHT", 0, 0)
-    T.panel = p
-    T.list = UI.Table(p, {
-        columns = {
-            { key = "name", title = L.COL_ITEM, sort = function(r) return W.Lower(r.name) end,
-              color = function(r) return UI.QualityColor(r.quality or 1) end },
-            { key = "dir", title = L.TR_COL_DIR, width = 92, align = "RIGHT", format = function(v) return BLUE .. T.DirText(v) .. "|r" end },
-            -- ab 0.178: Punkt hinter dem Preis zeigt das Alter der Preise in diesem Haus, dazu Spalte Gegenseite
-            { key = "buy", title = L.TR_COL_BUY, width = 96, align = "RIGHT", format = function(v, r) return v and T.PriceDot(v, r.buyT) or "" end },
-            { key = "sell", title = L.TR_COL_SELL, width = 96, align = "RIGHT", format = function(v, r) return v and T.PriceDot(v, r.sellT) or "" end },
-            { key = "enemyPx", title = L.TR_COL_ENEMY, width = 96, align = "RIGHT", format = function(v, r) return T.PriceDot(v, r.enemyT) end,
-              sort = function(r) return r.enemyPx or 0 end },
-            { key = "net", title = L.TR_COL_NET, width = 84, align = "RIGHT", format = function(v) return GREEN .. Money(math.max(0, v or 0)) .. "|r" end },
-            { key = "perDay", title = L.TR_COL_SALES, width = 58, align = "RIGHT", format = function(v) return ns.Pages.FmtSales(v) end },
-            { key = "qty", title = L.TR_COL_QTY, width = 50, align = "RIGHT", format = function(v) return v and tostring(v) or "" end },
-            { key = "score", title = L.TR_COL_LIGHT, width = 58, align = "RIGHT", format = function(_, r) return T.LightText(r) end },
-            { key = "state", title = L.CH_COL_STATE, width = 120, align = "RIGHT", format = function(_, r) return r.stateText or "" end,
-              sort = function(r) return r.rank * 1e12 - (r.score or 0) end },
-        },
-        sortKey = "score", sortDesc = true, icon = true, empty = L.TR_EMPTY,
-        onClick = function(r, button) T.Click(r, button, T.panel) end,
-        onEnter = function(row, r) if r then T.RowTooltip(row, r) end end,
-    })
-    return p
+    local holder = CreateFrame("Frame", nil, c)
+    holder:SetPoint("TOPLEFT", 0, top)
+    holder:SetPoint("BOTTOMRIGHT", 0, 0)
+    T.panel = holder
+    T.lists, T.titles = {}, {}
+    for i, dir in ipairs(T.LISTS) do
+        local title = UI.Text(holder, "label", "")
+        local p = UI.Panel(holder, "list", true)
+        if i == 1 then
+            title:SetPoint("TOPLEFT", 6, -2)
+            p:SetPoint("TOPLEFT", 0, -18)
+            p:SetPoint("BOTTOMRIGHT", holder, "RIGHT", 0, 4)
+        else
+            title:SetPoint("TOPLEFT", holder, "LEFT", 6, -2)
+            p:SetPoint("TOPLEFT", holder, "LEFT", 0, -18)
+            p:SetPoint("BOTTOMRIGHT", 0, 0)
+        end
+        T.titles[dir] = title
+        T.lists[dir] = UI.Table(p, {
+            columns = Columns(dir),
+            sortKey = "score", sortDesc = true, icon = true, empty = L.TR_EMPTY_DIR,
+            onClick = function(r, button) T.Click(r, button, holder) end,
+            onEnter = function(row, r) if r then T.RowTooltip(row, r) end end,
+        })
+        title:SetText(T.ListTitle(dir))
+    end
+    T.list = T.lists.h
+    return holder
 end
 
 function T.Refresh(resort)
-    if T.list then W.FillTable(T.list, T.Rows(), resort) end
+    if not T.lists then return end
+    local by = { h = {}, n = {} }
+    for _, r in ipairs(T.Rows()) do local b = by[r.dir]; if b then b[#b + 1] = r end end
+    for _, dir in ipairs(T.LISTS) do
+        W.FillTable(T.lists[dir], by[dir], resort)
+        if T.titles[dir] then T.titles[dir]:SetText(T.ListTitle(dir, #by[dir])) end
+    end
 end
 
 function T.Init()

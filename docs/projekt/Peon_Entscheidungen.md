@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Markttausch in zwei Listen (Broker 0.180.0, Manager 0.62.0)
+
+- **Zwei Listen übereinander statt Spalte Richtung** (KarloDerBaer): oben „Nach Fraktion“, unten „Zur Gegenseite“. Die Gegenseite gehört nur zur unteren Liste, oben verwirrte sie beim Gewinn.
+- **Ohne Preise der Gegenseite wieder „Nach Neutral“** (KarloDerBaer): Der Manager rechnet den Verkauf im neutralen Haus dann mit dem neutralen Preis, ohne Deckel. Das nimmt die Regel vom 01.12.2026 (Manager 0.60.0, ohne Gegnerpreise keine Chance) zurück.
+- **Spalten Menge, Ampel und Zustand entfallen** (KarloDerBaer): Die Ampel (Beständigkeit und Vorrat) ganz, Menge und Zustand stehen weiter im Tooltip (Claude).
+
 ## 13.12.2026: Direktkauf kauft eine Menge, kein Preisziel (Broker 0.179.0)
 
 - **Im Direktkauf gilt der Preis des Spiels** (KarloDerBaer): Wer eine Menge kaufen will, soll nicht an einer Preisgrenze aus einer veralteten Liste scheitern. Bis zur Preistoleranz kauft der Klick sofort, darüber zeigt der Knopf den neuen Gesamtpreis und ein zweiter Klick kauft (Claude, nutzt die vorhandene Warnung). Die Goldreserve gilt weiter, Limitkauf und Aufkauf brechen wie bisher ab.

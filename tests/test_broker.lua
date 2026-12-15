@@ -6304,10 +6304,11 @@ end)()
   local HK, NK = ns.HomeMarketKey(), ns.NeutralMarketKey()
   local oldGet, oldOpen, oldExists, oldUFG, oldCounts = Peon.GetModule, ns.Scan.ahOpen, rawget(_G, "UnitExists"), UnitFactionGroup, ns.Stock.Counts
   local bridgeT = clock - 600
+  local fakeStand = nil   -- ab 0.180: Stand der Gegenseite (e > 0 = Preise der Gegenseite da)
   local fake = { Compare = function(_, market)
       if market ~= HK then return nil end
       return bridgeT, { [2770] = "n:80:200:90:120:2:15:86:900:g", ["7001"] = "h:100:300:185:30:1:9999:50:40:y", [7002] = "kaputt" },
-        { [2770] = "Fraktion kauft für 80c" }, { cutN = 1500, cutSure = false, minPct = 20, minNet = 10 } end }
+        { [2770] = "Fraktion kauft für 80c" }, { cutN = 1500, cutSure = false, minPct = 20, minNet = 10, stand = fakeStand } end }
   Peon.GetModule = function(self, k) if k == "bridge" then return fake end return oldGet(self, k) end
   check(T.Parse("n:80:200:90:120:2:15:86:900:g").perDay == 12 and T.Parse("n:1:2:3:4:5:9999:50:7:y").supply == nil and T.Parse("x") == nil, "0.127: Eintrag lesen")
   local entries, t, mgr = T.Entries()
@@ -6407,6 +6408,24 @@ end)()
   -- Unterreiter in Chancen
   C.SelectTab("trade")
   check(C.Tab() == "trade" and (not C.tpanel or C.tpanel:IsShown()), "0.127: Unterreiter Markttausch waehlbar")
+  -- ab 0.180: zwei Listen, oben nach Fraktion, unten zur Gegenseite oder nach Neutral
+  if T.lists then
+    T.Refresh(true)
+    local function titles(dir) local o = {}; for _, c in ipairs(T.lists[dir].o.columns) do o[#o + 1] = c.title end; return table.concat(o, ",") end
+    check(#T.lists.h.items == 1 and T.lists.h.items[1].key == 7001 and #T.lists.n.items == 1 and T.lists.n.items[1].key == 2770,
+      "0.180: je Richtung eine Liste")
+    check(titles("h") == "Gegenstand,Kaufen bis,Verkaufen für,Gewinn,Absatz", "0.180: oben ohne Richtung, Gegenseite, Menge, Ampel, Zustand: " .. titles("h"))
+    check(titles("n") == "Gegenstand,Kaufen bis,Verkaufen für,Gegenseite,Gewinn,Absatz", "0.180: unten mit Gegenseite: " .. titles("n"))
+    check(plain(T.titles.n.text):find("Nach Neutral", 1, true) and plain(T.titles.n.text):find("neutrale Preis zählt", 1, true)
+      and T.DirText("n") == "nach Neutral", "0.180: ohne Preise der Gegenseite nach Neutral: " .. plain(T.titles.n.text))
+    fakeStand = { h = clock, n = clock, e = clock - 60 }
+    T.Refresh()
+    check(plain(T.titles.n.text):find("Zur Gegenseite", 1, true) and T.DirText("n") == "zur Gegenseite" and plain(T.titles.h.text):find("Nach Fraktion", 1, true),
+      "0.180: mit Preisen der Gegenseite: " .. plain(T.titles.n.text))
+    fakeStand = nil
+  else
+    check(false, "0.180: Listen des Markttauschs gebaut")
+  end
   check(plain(T.StatusText()):find("Anteil Neutral 15 % angenommen", 1, true), "0.127: Status mit angenommenem Anteil")
   -- ohne Manager: keine Liste, nur ein Hinweis (ab 0.128)
   Peon.GetModule = oldGet
