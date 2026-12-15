@@ -321,59 +321,12 @@ test('Verlauf beider Haeuser und Erfolgskontrolle der Auswahl', () => {
   assert.equal(c.compareLogPicks({ home: { id: 1 }, neutral: { id: 2 } }, res), 0);
 });
 
-// ---------- ab 0.53.0: Pakete ----------
-const packages = require('../src/core/packages');
-
-test('Pakete: Gewinn auch bei halbem Verkauf, Streuung, Budget', () => {
-  const ru = cmp.rules({});
-  assert.equal(ru.pkgSize, 8);
-  assert.equal(ru.pkgGold, 0.1);
-  assert.equal(ru.pkgSafe, 0.5);
-  const ch = [];
-  for (let i = 0; i < 20; i++) ch.push({ key: String(100 + i), dir: 'n', ok: true, buy: 1000, sell: 4000, perDay: 2, rate: 0.8, supply: 1 });
-  ch.push({ key: '999', dir: 'n', ok: true, buy: 90000, sell: 400000, perDay: 2, rate: 0.9, supply: 1 });
-  const info = (k) => ({ commodity: false, cls: Number(k) % 5, vendor: 100 });
-  const pk = packages.build(ch, 'n', info, ru, 50000, new Set(), 0.15);
-  assert.ok(pk.offers.length >= 4 && pk.offers.length <= 8, `Angebote ${pk.offers.length}`);
-  assert.ok(!pk.offers.some((o) => o.key === '999'), 'zu teuer fuer Budget und Streuung');
-  assert.ok(pk.stake <= 50000);
-  assert.ok(pk.gainSafe > 0, 'Gewinn bei halbem Verkauf');
-  const perCat = new Map();
-  for (const o of pk.offers) perCat.set(o.cls, (perCat.get(o.cls) || 0) + 1);
-  assert.ok([...perCat.values()].every((v) => v <= packages.PER_CAT), 'hoechstens 3 je Kategorie');
-  const pk2 = packages.build(ch, 'n', info, ru, 50000, new Set(pk.offers.map((o) => `n|${o.key}`)), 0.15);
-  assert.ok(!pk2.offers.some((o) => pk.offers.some((x) => x.key === o.key)), 'ausgeschlossene fehlen');
-  const fb = packages.forBroker(pk, 0.15);
-  const [key, qty, buy, minSell, sell] = fb.list[0].split(':');
-  assert.ok(key);
-  assert.equal(Number(qty), 1);
-  assert.equal(Number(minSell), Math.ceil((Number(buy) + 20) / 0.85), 'Mindestpreis deckt Kauf und Einstellgebuehr');
-  assert.equal(Number(sell), 4000);
-});
-
-test('Pakete: safeGain rechnet mit den schlechtesten Verkaeufen', () => {
-  const offers = [{ revenue: 100, cost: 50, dep: 10 }, { revenue: 1000, cost: 50, dep: 10 }];
-  assert.equal(packages.safeGain(offers, 0.5), 100 - 100 - 10, 'nur das schlechteste verkauft');
-});
-
-test('Pakete: Erfolgskontrolle mit Bewegungen aus Ledger', () => {
-  const c = Object.create(methods);
-  const e = { dir: 'n', t: NOW, offers: [{ key: '100', qty: 2, buy: 100 }, { key: '200', qty: 1, buy: 100 }] };
-  const moves = [[
-    { k: 'ahbuy', id: 100, h: 'f', t: NOW + 10, m: -200, n: 2 },
-    { k: 'ahbuy', id: 200, h: 'f', t: NOW + 20, m: -100, n: 1 },
-    { k: 'ahsold', id: 100, h: 'n', t: NOW + 100, m: 500, q: 2 },
-    { k: 'ahsold', id: 200, h: 'f', t: NOW + 100, m: 999, q: 1 },
-  ]];
-  const r = c.pkgResult(e, moves);
-  assert.equal(r.bought, 2);
-  assert.equal(r.sold, 1, 'im falschen Haus verkauft zaehlt nicht');
-  assert.equal(r.cost, 300);
-  assert.equal(r.income, 500);
-  assert.equal(r.profit, 200);
-  const meta = new Map();
-  const d = Object.assign(Object.create(methods), { meta(k, v) { if (v === undefined) return meta.has(k) ? meta.get(k) : null; meta.set(k, v); return v; } });
-  const pk = { t: NOW, n: { offers: [{ key: '1', qty: 1, buy: 5 }], stake: 5, gain: 3, gainSafe: 1, safe: 0.5 }, h: { offers: [] } };
-  assert.equal(d.pkgLogDay({ home: { id: 1 } }, pk), 1);
-  assert.equal(d.pkgLogDay({ home: { id: 1 } }, pk), 0, 'je Tag und Richtung einmal');
+// ---------- ab 0.63.0: ohne Pakete ----------
+test('Pakete entfernt: keine Regeln, keine Rechnung, nichts fuer Broker', () => {
+  const ru = cmp.rules({ pkgSize: 8, pkgGold: 0.1, pkgSafe: 0.5 });
+  assert.equal(ru.pkgSize, undefined);
+  assert.equal(ru.pkgGold, undefined);
+  assert.equal(methods.comparePackages, undefined);
+  assert.equal(methods.packagesForBroker, undefined);
+  assert.equal(methods.excludePkg, undefined);
 });

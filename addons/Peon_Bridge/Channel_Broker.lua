@@ -509,17 +509,6 @@ function mod:Compare(market)
           enemy = enemy, stand = stand }
 end
 
--- Pakete im Markttausch (ab 0.14.0, Peon_Broker_Pakete.md Abschnitt 3.4): t, pkg oder nil. Steht beim Heimatmarkt.
--- pkg = { safe (Prozent), n = { stake, gain, gainSafe, list = { "Schluessel:Menge:KaufenBis:VerkaufenAb:Erwartet" } }, h = { ... } }
-function mod:Packages(market)
-    if not ns.ChannelOn("broker") then return nil end
-    local d = ns.ManagerData()
-    local m = d and type(d.markets) == "table" and type(market) == "string" and d.markets[ns.MarketOf(d, market)]
-    local p = type(m) == "table" and m.pkg
-    if type(p) ~= "table" then return nil end
-    return tonumber(p.t), p
-end
-
 -- Wie viele Gegenstaende hat der Manager fuer einen Markt (Anzeige)
 function ns.MarketCount(market)
     local d = ns.ManagerData()

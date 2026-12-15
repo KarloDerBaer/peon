@@ -118,24 +118,6 @@ function path(days) {
             </tbody>
           </table>
         </template>
-        <h3>Pakete</h3>
-        <p class="small muted">Je Tag und Richtung das erste Paket. Gekauft zählt im Haus der Quelle bis 7 Tage danach, verkauft im Haus des Ziels (aus Peon Ledger, ab Version 0.17).</p>
-        <p v-if="!d.compare.packages || !d.compare.packages.length" class="muted">Noch keine Pakete gemerkt.</p>
-        <table v-else class="tbl">
-          <thead><tr><th>Paket</th><th>Richtung</th><th class="num">Einsatz geplant</th><th class="num">Gekauft</th><th class="num">Verkauft</th><th class="num">Ausgegeben</th><th class="num">Erlös</th><th class="num">Ergebnis</th></tr></thead>
-          <tbody>
-            <tr v-for="k in d.compare.packages" :key="k.dir + k.t">
-              <td class="small">{{ when(k.t) }}<span class="muted"> · {{ k.names.join(', ') }}<template v-if="k.n > k.names.length"> …</template></span></td>
-              <td class="small">{{ k.dir === 'n' ? `${d.compare.home} → ${d.compare.neutral}` : `${d.compare.neutral} → ${d.compare.home}` }}</td>
-              <td class="num"><Gold :copper="k.stake" compact /></td>
-              <td class="num">{{ k.bought }}/{{ k.n }}</td>
-              <td class="num" :class="{ good: k.share != null && k.share >= k.safe, warn: k.share != null && k.share < k.safe && k.sold > 0 }">{{ k.sold }}/{{ k.bought || 0 }}</td>
-              <td class="num"><Gold :copper="k.cost" compact /></td>
-              <td class="num"><Gold :copper="k.income" compact /></td>
-              <td class="num" :class="{ good: k.profit > 0, warn: k.profit < 0 }"><Gold :copper="k.profit" compact /></td>
-            </tr>
-          </tbody>
-        </table>
         <h3>Echte Tausche aus Peon Ledger</h3>
         <p class="small muted">Im einen Haus gekauft, im anderen verkauft. Ledger merkt sich das Haus ab Version 0.17, ältere Käufe fehlen hier. Den genauen Gewinn mit Gebühren zeigt das Buch in Ledger unter „davon Markttausch“.</p>
         <p v-if="!d.compare.trades.length" class="muted">Noch keine Tausche in den letzten 30 Tagen.</p>

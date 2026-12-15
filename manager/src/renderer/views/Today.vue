@@ -27,7 +27,7 @@ const status = computed(() => {
 });
 const reports = computed(() => props.data.reportCount || 0);
 
-// ---------- Karte Lohnt sich jetzt: die fuenf besten aus Spekulation, Marktvergleich und Pakete ----------
+// ---------- Karte Lohnt sich jetzt: die fuenf besten aus Spekulation und Marktvergleich (ab 0.63.0 ohne Pakete) ----------
 const chances = ref(null);
 const compare = ref(null);
 const shop = ref(null);
@@ -72,13 +72,6 @@ const worth = computed(() => {
     for (const x of m.chances) {
       if (!x.pick || x.light !== 'green' || !(x.gainDay > 0)) continue;
       out.push({ id: `c|${x.key}|${x.dir}`, key: x.key, name: x.name, quality: x.quality, gain: x.gainDay, perDay: true, what: pairText(x.dir), to: 'compare', label: 'Marktvergleich' });
-    }
-    if (m.pkg) {
-      for (const dir of ['n', 'h']) {
-        const p = m.pkg[dir];
-        if (!p || !p.offers.length || !(p.gain > 0)) continue;
-        out.push({ id: `p|${dir}`, key: null, name: `Paket ${pairText(dir).replace(' tauschen', '')}`, gain: p.gain, what: pl(p.offers.length, 'Angebot', 'Angebote'), to: 'packages', label: 'Pakete' });
-      }
     }
   }
   return out.sort((a, b) => b.gain - a.gain).slice(0, 5);

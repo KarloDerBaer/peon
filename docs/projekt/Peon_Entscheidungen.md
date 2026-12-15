@@ -3,6 +3,10 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Pakete entfernt (Broker 0.182.0, Bridge 0.17.0, Manager 0.63.0)
+
+- **Pakete ganz entfernen, in Broker und im Manager** (KarloDerBaer): Sie werden nicht genutzt. Gespeicherte Werte (`chancesTabPkg`, `meta.pkgLog`, `meta.pkgExclude`) bleiben liegen, damit nichts gelöscht wird, sie werden nur nicht mehr gelesen (Claude).
+
 ## 16.12.2026: Höchstens beim gleitenden Limit (Broker 0.181.0)
 
 - **Eigene Zeile „Höchstens“ unter dem Limit** (KarloDerBaer, Vorschlag A von vier): nur sichtbar, wenn das Limit gleitet. Die Namen Limit und Kaufen bis bleiben, wie sie sind. Verworfen: Umbenennen in Kaufen bis und Limit (B), Haken „nie über Fest“ (C), Deckel in Prozent (D, später als Ergänzung möglich).

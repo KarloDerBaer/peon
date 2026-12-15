@@ -48,7 +48,6 @@ const ALL = [
   { key: 'today', label: 'Heute', always: true },
   { key: 'chances', label: 'Spekulation' },
   { key: 'compare', label: 'Marktvergleich' },   // ab 0.50.0: Heimat gegen Neutral (Peon_Broker_Marktvergleich.md)
-  { key: 'packages', label: 'Pakete', needs: 'compare' },   // ab 0.56.0 eigener Unterreiter, vorher Reiter im Marktvergleich
   { key: 'success', label: 'Erfolg' },
   { key: 'shopping', label: 'Einkaufslisten' },   // Name wie in Broker (Peon_Broker_Schlank.md)
   { key: 'favorites', label: 'Beobachten' },
@@ -63,7 +62,7 @@ const ALL = [
 ];
 const SECTIONS = [
   { key: 'today', label: 'Heute', views: ['today'] },
-  { key: 'chancen', label: 'Chancen', views: ['chances', 'compare', 'packages', 'success'] },
+  { key: 'chancen', label: 'Chancen', views: ['chances', 'compare', 'success'] },   // ab 0.63.0 ohne Pakete
   { key: 'listen', label: 'Listen', views: ['shopping', 'favorites'] },
   { key: 'markt', label: 'Markt', views: ['market', 'items', 'vendors'] },
   // ab 0.58.0 unten in der Seitenleiste, ueber Peon unterstuetzen (KarloDerBaer 28.11.2026)
@@ -117,7 +116,7 @@ function pickMarket(key) {
 }
 
 // ---------- Navigation: Verlauf wie im Browser ----------
-const ORIGINS = new Set(['today', 'items', 'favorites', 'shopping', 'chances', 'compare', 'packages', 'market', 'success', 'vendors']);
+const ORIGINS = new Set(['today', 'items', 'favorites', 'shopping', 'chances', 'compare', 'market', 'success', 'vendors']);
 const entries = ref([{ view: 'today' }]);
 const pos = ref(0);
 const canBack = computed(() => pos.value > 0);
@@ -153,7 +152,7 @@ function push(e) {
 function back() { if (canBack.value) { pos.value--; show(entries.value[pos.value]); } }
 function forward() { if (canForward.value) { pos.value++; show(entries.value[pos.value]); } }
 // 'market:stab' oeffnet die Marktuebersicht mit einem Reiter. Alte Namen zeigen auf den neuen Platz (ab 0.56.0).
-const MOVED = { overview: 'today', 'market:items': 'items', 'compare:pkg': 'packages' };
+const MOVED = { overview: 'today', 'market:items': 'items', 'compare:pkg': 'compare', packages: 'compare' };   // ab 0.63.0 ohne Pakete
 function go(v) {
   v = MOVED[v] || v;
   const [view, tab] = String(v).split(':');
@@ -335,7 +334,6 @@ function openCoffee() { window.peon.openLink(COFFEE_URL); }
           <Item v-else-if="view === 'item'" :market="current" :item-key="itemKey" :now="now" :theme="settings.theme" :stamp="stamp" @loaded="itemLoaded" @go="go($event)" @open="openItem" @brief="openBrief" />
           <Chances v-else-if="view === 'chances'" :market="current" :now="now" :stamp="stampOf('chances')" :settings="settings" @open="openItem" @brief="openBrief" @save="saveQuiet" />
           <Compare v-else-if="view === 'compare'" key="compare" :market="current" :now="now" :stamp="stampOf('compare')" :settings="settings" @open="openItem" @save="saveQuiet" />
-          <Compare v-else-if="view === 'packages'" key="packages" packages :market="current" :now="now" :stamp="stampOf('packages')" :settings="settings" @open="openItem" @save="saveQuiet" />
           <Items v-else-if="view === 'items'" :market="current" :now="now" :stamp="stampOf('items')" :settings="settings" @open="openItem" @save="saveQuiet" @go="go($event)" />
           <Market v-else-if="view === 'market'" :market="current" :now="now" :stamp="stampOf('market')" :settings="settings" :theme="settings.theme" :tab="marketTab" @tab="marketTab = $event" @open="openItem" @brief="openBrief" @save="saveQuiet" @go="go($event)" />
           <Success v-else-if="view === 'success'" :market="current" :now="now" :stamp="stampOf('success')" @open="openItem" @brief="openBrief" />

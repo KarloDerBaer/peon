@@ -133,7 +133,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         chancesShowQ = true,    -- ab 0.119: Chancen der Art Schnellkauf (QuickChances.lua)
         chancesMore  = false,   -- ab 0.138 (U6): Weitere Chancen (Spekulation, Aufkauf, Markttausch, Pakete)
         tradeOn = true,         -- ab 0.140 Vorgabe an (alle Chancen zu sehen, KarloDerBaer 26.11.2026)
-        chancesTabBuyout = true, chancesTabSpec = true, chancesTabPkg = true,   -- ab 0.140: Unterreiter der Chancen einzeln
+        chancesTabBuyout = true, chancesTabSpec = true,   -- ab 0.140: Unterreiter der Chancen einzeln
         -- ab 0.128.2: Markttausch in Chancen und Beobachten (Trade.lua), erst nach Einschalten (KarloDerBaer)
         chancesTradeNote = true,   -- ab 0.127: Hinweis am Zielhaus auf Ware aus dem Markttausch
         qcCount      = 10,      -- ab 0.119: so viele Vorschlaege fuer den Schnellkauf
@@ -195,7 +195,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
                  badgeChances = { off = true, ok = true, all = true },
                  focusMode = { buyout = true, quick = true },   -- ab 0.104
                  chancesScan = { mgr = true, watch = true, mass = true, all = true },   -- ab 0.105
-                 chancesTab = { spec = true, buyout = true, quick = true, trade = true, pkg = true },   -- ab 0.119
+                 chancesTab = { spec = true, buyout = true, quick = true, trade = true },   -- ab 0.119, ab 0.182 ohne Pakete
                  watchTab = { buyout = true, quick = true },
                  quickSound = { raid = true, ready = true, alarm = true, tell = true, coin = true, levelup = true, queue = true, ping = true, boss = true, auction = true },
                  quickBaitSound = { raid = true, ready = true, alarm = true, tell = true, coin = true, levelup = true, queue = true, ping = true, boss = true, auction = true },
@@ -747,7 +747,6 @@ mod:On("INIT", function()
     mod:Call("Radar", ns.Radar.Init)
     mod:Call("Chancen", ns.Chances.Init)   -- ab 0.96
     if ns.Trade then mod:Call("Markttausch", ns.Trade.Init) end   -- ab 0.127
-    if ns.Packages then mod:Call("Pakete", ns.Packages.Init) end   -- ab 0.129
     if ns.Lots then mod:Call("Posten", ns.Lots.Init) end   -- ab 0.67 (H3)
     if ns.Quick then mod:Call("Schnellkauf", ns.Quick.Init) end   -- ab 0.104
     if ns.QuickStats then mod:Call("Beobachten", ns.QuickStats.Init) end   -- ab 0.135 (U3): Sitzung am Auktionshaus

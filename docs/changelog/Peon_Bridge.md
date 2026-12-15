@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.17.0
+
+Kurz: Die Bridge gibt keine Pakete mehr an Broker weiter.
+
+- 0.17.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Entfernt, `mod:Packages(market)`:** Broker ab 0.182.0 hat keine Pakete mehr, der Manager ab 0.63.0 schreibt `markets[Heimat].pkg` nicht mehr.
+  - Tests: Schnittstelle Pakete entfernt (`test_bridge.lua`).
+
 ## 0.16.0
 
 Kurz: Der Markttausch bekommt vom Peon Manager jetzt auch den Preis der Gegenseite und wie aktuell die Preise je Haus sind.

@@ -16,7 +16,7 @@ test('Seitenleiste: sechs Eintraege in fester Reihenfolge mit den Unterreitern a
   const rows = [...sec.matchAll(/label: '([^']+)', views: \[([^\]]*)\]/g)].map((m) => [m[1], m[2].split(',').map((x) => x.trim().replace(/'/g, ''))]);
   assert.deepEqual(rows, [
     ['Heute', ['today']],
-    ['Chancen', ['chances', 'compare', 'packages', 'success']],
+    ['Chancen', ['chances', 'compare', 'success']],
     ['Listen', ['shopping', 'favorites']],
     ['Markt', ['market', 'items', 'vendors']],
     ['Addons', ['modules']],
@@ -30,15 +30,15 @@ test('Seitenleiste: sechs Eintraege in fester Reihenfolge mit den Unterreitern a
   assert.match(APP, /<template v-for="sec in topSections"/);
   const all = block(APP, 'const ALL = [');
   const label = (k) => (all.match(new RegExp(`key: '${k}', label: '([^']+)'`)) || [])[1];
-  assert.deepEqual(['chances', 'compare', 'packages', 'success', 'shopping', 'favorites', 'market', 'items', 'vendors'].map(label),
-    ['Spekulation', 'Marktvergleich', 'Pakete', 'Erfolg', 'Einkaufslisten', 'Beobachten', 'Übersicht', 'Gegenstände', 'Händler']);
+  assert.deepEqual(['chances', 'compare', 'success', 'shopping', 'favorites', 'market', 'items', 'vendors'].map(label),
+    ['Spekulation', 'Marktvergleich', 'Erfolg', 'Einkaufslisten', 'Beobachten', 'Übersicht', 'Gegenstände', 'Händler']);
   // Ohne Broker Client bleiben nur Heute, Addons und Mehr (Eintraege mit always)
   for (const k of ['today', 'modules', 'reports', 'help', 'settings']) assert.match(all, new RegExp(`key: '${k}', label: '[^']+', always: true`));
   for (const k of ['chances', 'compare', 'success', 'shopping', 'favorites', 'market', 'items', 'vendors', 'sources']) assert.doesNotMatch(all, new RegExp(`key: '${k}', label: '[^']+', always: true`));
 });
 
 test('Seitenleiste: alte Spruenge zeigen auf den neuen Platz, Unterreiter bleiben gemerkt', () => {
-  assert.match(APP, /const MOVED = \{ overview: 'today', 'market:items': 'items', 'compare:pkg': 'packages' \}/);
+  assert.match(APP, /const MOVED = \{ overview: 'today', 'market:items': 'items', 'compare:pkg': 'compare', packages: 'compare' \}/);
   assert.match(APP, /saveQuiet\(\{ navSubs:/);
   const svc = fs.readFileSync(path.join(__dirname, '..', 'src', 'core', 'service.js'), 'utf8');
   assert.match(svc, /navSubs: \{\},/);

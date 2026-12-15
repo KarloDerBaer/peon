@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.182.0
+
+Kurz: Der Unterreiter Pakete in Chancen ist entfernt.
+
+- 0.182.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Entfernt, Pakete** (`Packages.lua`, Unterreiter `pkg` in `Chances`, Haken `chancesTabPkg` in den Einstellungen der Chancen, Abfragen `pkgcheck` und Kaufart `pkg` im Radar, Texte `PK_`): Der Unterreiter wurde nicht genutzt. `chancesTabPkg` bleibt gespeichert, ungenutzt. Ein gemerkter Unterreiter Pakete öffnet Schnellkauf.
+  - Tests: Unterreiter ohne Pakete, Einstellungen ohne Haken Pakete (`test_broker.lua`).
+
 ## 0.181.0
 
 Kurz: Neu im Limitkauf: Gleitet das Limit, gibt es darunter die Zeile „Höchstens“. Dort trägst du einen Preis ein, über dem Broker nie kauft, auch wenn der Richtpreis steigt.

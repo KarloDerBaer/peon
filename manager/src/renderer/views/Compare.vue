@@ -5,15 +5,13 @@ import { ref, computed, watch, onMounted } from 'vue';
 import Gold from '../components/Gold.vue';
 import { fold, qualityColor, ago, num, perDay } from '../util.js';
 
-// packages (ab 0.56.0): als Unterreiter Pakete unter Chancen, nur der Reiter Pakete ohne Reiterleiste
-const props = defineProps({ market: Object, stamp: Number, now: Number, settings: Object, packages: Boolean });
+const props = defineProps({ market: Object, stamp: Number, now: Number, settings: Object });   // ab 0.63.0 ohne Pakete
 const emit = defineEmits(['open', 'save']);
 const api = window.peon;
 
-// ab 0.56.0: Pakete sind ein eigener Unterreiter unter Chancen
 const TABS = [{ key: 'chances', label: 'Chancen' }, { key: 'all', label: 'Alle Gegenstände' }, { key: 'sum', label: 'Übersicht' }, { key: 'rules', label: 'Einstellen' }];
 const saved = (props.settings && props.settings.compareView) || {};
-const tab = ref(props.packages ? 'pkg' : TABS.some((t) => t.key === saved.tab) ? saved.tab : 'chances');
+const tab = ref(TABS.some((t) => t.key === saved.tab) ? saved.tab : 'chances');
 const d = ref(null);
 const busy = ref(false);
 const search = ref('');
@@ -38,7 +36,6 @@ async function load() {
 onMounted(load);
 watch(() => [props.market && props.market.key, props.stamp], load);
 watch([tab, dir, light, scope, onlyCommodity, quality], () => {
-  if (props.packages) return;
   emit('save', { compareView: { tab: tab.value, dir: dir.value, light: light.value, scope: scope.value, commodity: onlyCommodity.value, quality: quality.value } });
 });
 watch([search, dir, light, scope, onlyCommodity, quality, tab], () => { limit.value = 300; });
@@ -94,23 +91,17 @@ const pctText = (v) => (v == null ? '–' : `${v > 0 ? '+' : ''}${Math.round(v *
 const consText = (v) => `${Math.round((v || 0) * 100)} %`;
 const supplyText = (v) => (v == null ? '–' : v >= 100 ? '99+' : perDay(v));
 
-// ab 0.53.0: Angebot aus dem Paket nehmen oder zurueckholen (der Manager rechnet das Paket neu)
-const pkgEx = computed(() => new Set(d.value && d.value.pkg ? d.value.pkg.excluded : []));
-async function excludePkg(dir, key, on) { busy.value = true; await api.excludePkg(dir, key, on); await load(); }
-const pkgDirs = computed(() => (d.value && d.value.pkg ? ['n', 'h'].map((x) => ({ dir: x, p: d.value.pkg[x] })).filter((x) => x.p) : []));
 async function pin(r) { await api.pinCompare(r.key, !pins.value.has(r.key)); await load(); }
 async function hide(r) { busy.value = true; await api.hideCompare(r.key, !hidden.value.has(r.key)); await load(); }
 
 // Einstellen: Prozente als ganze Zahlen, Silber statt Kupfer
 function toForm(ru) {
   return { days: ru.days, share: Math.round(ru.share * 100), hold: ru.hold, minPct: Math.round(ru.minPct * 100), minNet: ru.minNet / 100,
-    minSales: ru.minSales, minCons: Math.round(ru.minCons * 100), cutN: Math.round(ru.cutN * 100), top: ru.top,
-    pkgSize: ru.pkgSize, pkgGold: Math.round(ru.pkgGold * 100), pkgSafe: Math.round(ru.pkgSafe * 100) };
+    minSales: ru.minSales, minCons: Math.round(ru.minCons * 100), cutN: Math.round(ru.cutN * 100), top: ru.top };
 }
 function fromForm(f) {
   return { days: Number(f.days), share: Number(f.share) / 100, hold: Number(f.hold), minPct: Number(f.minPct) / 100, minNet: Number(f.minNet) * 100,
-    minSales: Number(f.minSales), minCons: Number(f.minCons) / 100, cutN: Number(f.cutN) / 100, top: Number(f.top),
-    pkgSize: Number(f.pkgSize), pkgGold: Number(f.pkgGold) / 100, pkgSafe: Number(f.pkgSafe) / 100 };
+    minSales: Number(f.minSales), minCons: Number(f.minCons) / 100, cutN: Number(f.cutN) / 100, top: Number(f.top) };
 }
 const ruleNote = ref('');
 async function saveRules() {
@@ -128,7 +119,7 @@ async function resetRules() {
 <template>
   <div class="compare">
     <div class="head">
-      <h1>{{ packages ? 'Pakete' : 'Marktvergleich' }}</h1>
+      <h1>Marktvergleich</h1>
       <span class="muted small" v-if="d && d.pair">{{ home }} ↔ {{ neutral }}<template v-if="d.t">, gerechnet {{ ago(d.t, now) }}</template></span>
     </div>
     <p v-if="!d" class="muted">Lädt …</p>
@@ -144,7 +135,7 @@ async function resetRules() {
       <p class="small warn" v-if="d.stale">Die Einstellungen wurden geändert. Die Liste zeigt noch die letzte Rechnung.</p>
       <p class="small muted" v-if="!d.t">Noch nicht gerechnet. Das passiert nach dem nächsten Stand der Blizzard-API oder dem nächsten Einlesen.</p>
 
-      <div class="tabs" role="tablist" v-if="!packages">
+      <div class="tabs" role="tablist">
         <button v-for="t in TABS" :key="t.key" role="tab" :aria-selected="tab === t.key" :class="{ on: tab === t.key }" @click="tab = t.key">
           {{ t.label }}<span class="cnt" v-if="t.key === 'chances' && d.chances">{{ num(scope === 'pick' && d.sum ? (d.sum.picked || 0) : d.chances.length) }}</span>
         </button>
@@ -259,38 +250,6 @@ async function resetRules() {
         <p v-if="!total" class="muted">Nichts gefunden.</p>
       </template>
 
-      <template v-if="tab === 'pkg' && d.t">
-        <p class="small muted">Ein Paket streut den Einsatz auf mehrere kleine Angebote: Einzelstücke oder wenige Stück Massenware, die sich im Ziel schnell verkaufen.
-          Es bleibt im Gewinn, wenn nur {{ Math.round(d.rules.pkgSafe * 100) }} % der Angebote verkauft werden (gerechnet mit den schlechtesten, der Rest zählt mit 0, alle Einstellgebühren abgezogen).
-          Einsatz höchstens {{ Math.round(d.rules.pkgGold * 100) }} % deines Golds<template v-if="d.pkg && d.pkg.gold != null"> (<Gold :copper="d.pkg.budget" compact />)</template><template v-else-if="d.pkg"> (ohne Ledger höchstens <Gold :copper="d.pkg.budget" compact />)</template>, {{ d.rules.pkgSize }} Angebote. Beides unter Marktvergleich, Reiter Einstellen.</p>
-        <p v-if="!pkgDirs.length" class="muted">Noch kein Paket. Es entsteht mit der nächsten Rechnung, wenn genug passende Kandidaten da sind.</p>
-        <section v-for="x in pkgDirs" :key="x.dir" class="pkg">
-          <h3>{{ dirText(x.dir) }}</h3>
-          <p v-if="!x.p.offers.length" class="muted small">Kein Paket möglich: Kein Satz an Angeboten bleibt bei {{ Math.round(d.rules.pkgSafe * 100) }} % Verkauf im Gewinn.</p>
-          <template v-else>
-            <p class="small">Einsatz <Gold :copper="x.p.stake" compact />, erwarteter Gewinn <Gold :copper="x.p.gain" compact />,
-              Gewinn bei {{ Math.round(x.p.safe * 100) }} % Verkauf <Gold :copper="x.p.gainSafe" compact />.</p>
-            <table class="tbl">
-              <thead><tr><th>Gegenstand</th><th class="num">Menge</th><th class="num">Kaufen bis</th><th class="num">Verkaufen für</th><th class="num" title="Wahrscheinlichkeit, dass das Angebot verkauft wird (Absatzquote, Vorrat im Ziel)">Verkauft</th><th class="num">Erwartet</th><th></th></tr></thead>
-              <tbody>
-                <tr v-for="o in x.p.offers" :key="o.key">
-                  <td class="name"><span class="click" tabindex="0" :style="{ color: qualityColor(o.quality) }" @click="emit('open', o.key)" @keydown.enter="emit('open', o.key)">{{ o.name || o.key }}</span>
-                    <span v-if="o.gap" class="pin small" title="Im Ziel gerade kein Angebot">Lücke</span></td>
-                  <td class="num">{{ num(o.qty) }}</td>
-                  <td class="num"><Gold :copper="o.buy" compact /></td>
-                  <td class="num"><Gold :copper="o.sell" compact /></td>
-                  <td class="num">{{ Math.round(o.p * 100) }} %</td>
-                  <td class="num good"><Gold :copper="o.exp" compact /></td>
-                  <td class="acts"><button class="small" @click="excludePkg(x.dir, o.key, true)" title="Aus dem Paket nehmen, der Manager rechnet neu">Ausschließen</button></td>
-                </tr>
-              </tbody>
-            </table>
-          </template>
-        </section>
-        <p v-if="pkgEx.size" class="small muted">Ausgeschlossen: {{ pkgEx.size }}.
-          <button class="small" v-for="id in [...pkgEx]" :key="id" @click="excludePkg(id.split('|')[0], id.split('|').slice(1).join('|'), false)">{{ (d.items.find((i) => i.key === id.split('|').slice(1).join('|')) || {}).name || id.split('|')[1] }} zurück</button></p>
-      </template>
-
       <template v-if="tab === 'sum' && d.t">
         <div class="cards">
           <div class="card"><div class="big">{{ num(d.sum.n) }}</div><div class="muted small">Chancen {{ home }} → {{ neutral }}</div></div>
@@ -319,9 +278,6 @@ async function resetRules() {
           <label>Absatz im Ziel mindestens <input type="number" min="0" step="0.5" v-model.number="form.minSales" /> je Tag</label>
           <label>Gewinn an mindestens <input type="number" min="0" max="100" v-model.number="form.minCons" /> % der Tage</label>
           <label>An Broker die besten <input type="number" min="1" max="100" v-model.number="form.top" /></label>
-          <label>Paket: Angebote <input type="number" min="4" max="24" v-model.number="form.pkgSize" /></label>
-          <label>Paket: Einsatz höchstens <input type="number" min="1" max="100" v-model.number="form.pkgGold" /> % des Golds</label>
-          <label>Paket: Gewinn noch bei <input type="number" min="10" max="100" v-model.number="form.pkgSafe" /> % verkauft</label>
           <label>Anteil des neutralen Hauses, solange nicht gemessen <input type="number" min="0" max="50" v-model.number="form.cutN" /> %</label>
         </div>
         <p class="small muted">Eigener Anteil und Haltedauer bestimmen die Menge: so viel, wie du in der Haltedauer bei deinem Anteil am Absatz los wirst.
@@ -348,8 +304,6 @@ async function resetRules() {
 .light.yellow { background: rgba(255, 209, 0, 0.18); color: #e0b000; }
 .light.red { background: rgba(255, 112, 112, 0.15); color: var(--warn, #ff7070); }
 .pin { margin-left: 6px; color: var(--accent); }
-.pkg { margin: 12px 0 18px; }
-.pkg h3 { margin: 0 0 6px; }
 tr.dim td { opacity: 0.5; }
 tr.more td { background: var(--panel, rgba(127, 127, 127, 0.06)); }
 .acts { white-space: nowrap; }

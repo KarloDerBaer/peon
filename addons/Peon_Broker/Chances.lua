@@ -50,8 +50,9 @@ C.KIND_SETTING = { s = "chancesShowS", l = "chancesShowL", b = "chancesShowB", m
 -- ab 0.119: Unterreiter
 -- ab 0.140 (KarloDerBaer 26.11.2026): alle Unterreiter von Anfang an, Reihenfolge Schnellkauf, Aufkauf, Spekulation,
 -- Markttausch, Pakete. Jeder Unterreiter einzeln abschaltbar (C.TAB_SETTING, Einstellungen der Chancen).
-C.TABS = { "quick", "buyout", "spec", "trade", "pkg" }
-C.TAB_SETTING = { quick = "chancesShowQ", buyout = "chancesTabBuyout", spec = "chancesTabSpec", trade = "tradeOn", pkg = "chancesTabPkg" }
+-- ab 0.182 (Obsidian KarloDerBaer 03.12.2026) ohne Pakete (chancesTabPkg bleibt gespeichert, ungenutzt)
+C.TABS = { "quick", "buyout", "spec", "trade" }
+C.TAB_SETTING = { quick = "chancesShowQ", buyout = "chancesTabBuyout", spec = "chancesTabSpec", trade = "tradeOn" }
 C.TAB_OF_MK = { s = "spec", l = "spec", m = "spec", b = "buyout" }
 C.TAB_OF_KIND = { buyout = "buyout", vendor = "buyout" }
 
@@ -68,7 +69,7 @@ end
 -- ab 0.138 (U6): Weitere Chancen eingeschaltet? Ab 0.140 ohne eigenen Schalter: an, sobald ein Unterreiter ausser
 -- Schnellkauf an ist (chancesMore bleibt gespeichert, ungenutzt)
 function C.More()
-    return C.TabOn("buyout") or C.TabOn("spec") or C.TabOn("trade") or C.TabOn("pkg")
+    return C.TabOn("buyout") or C.TabOn("spec") or C.TabOn("trade")
 end
 
 -- ab 0.140: Unterreiter in den Einstellungen eingeschaltet? (Vorgabe an, Markttausch ueber tradeOn)
@@ -88,14 +89,13 @@ function C.TabOn(tab)
     end
     if tab == "quick" then return true end
     if tab == "trade" then return ns.Trade ~= nil and ns.Trade.On() end   -- ab 0.127
-    if tab == "pkg" then return ns.Packages ~= nil and ns.Packages.On() end   -- ab 0.129
     return false
 end
 
 -- Offener Unterreiter: der gemerkte, wenn er an ist, sonst der erste eingeschaltete
 function C.Tab()
     local t = mod.db.chancesTab
-    if t ~= "spec" and t ~= "buyout" and t ~= "quick" and t ~= "trade" and t ~= "pkg" then t = "quick" end
+    if t ~= "spec" and t ~= "buyout" and t ~= "quick" and t ~= "trade" then t = "quick" end
     if C.TabOn(t) then return t end
     for _, k in ipairs(C.TABS) do if C.TabOn(k) then return k end end
     return t
@@ -286,7 +286,6 @@ function C.BadgeCount(mode, tab)
     end
     if (tab == nil or tab == "quick") and ns.QuickChances then n = n + ns.QuickChances.LivelyCount() end
     if (tab == nil or tab == "trade") and ns.Trade then n = n + ns.Trade.Count() end   -- ab 0.127: gruene Eintraege
-    if (tab == nil or tab == "pkg") and ns.Packages then n = n + ns.Packages.Count() end   -- ab 0.129: Kaufen oder Verkaufen moeglich
     return n
 end
 
@@ -432,7 +431,7 @@ end
 
 -- ab 0.119: Auswahl nur im Unterreiter Aufkauf, Spekulation prueft immer die Chancen des Managers
 function C.Mode()
-    if C.Tab() == "spec" or C.Tab() == "trade" or C.Tab() == "pkg" then return "mgr" end
+    if C.Tab() == "spec" or C.Tab() == "trade" then return "mgr" end
     local v = mod.db.chancesScan
     for _, m in ipairs(C.MODES()) do if m[1] == v then return v end end
     return "mgr"
@@ -472,13 +471,6 @@ function C.CheckAll()
         if ns.Trade then ns.Trade.CheckAll() end
         return
     end
-    if C.Tab() == "pkg" then   -- ab 0.129: Zeilen der Pakete fuer das Haus hier
-        if R.running then R.Stop(); return end
-        R.forceMode = "pkgcheck"
-        R.search = nil
-        R.Start()
-        return
-    end
     if R.running then R.Stop(); return end
     local mode = C.Mode()
     if mode == "mgr" then
@@ -498,7 +490,7 @@ function C.Build(c)
     C.checkButton:SetPoint("TOPRIGHT", -2, -2)
     UI.SetTooltip(C.checkButton, function()
         if C.Tab() == "quick" then return { L.QC_RENEW, L.QC_RENEW_TIP } end
-        if C.Tab() == "trade" or C.Tab() == "pkg" then return { L.CH_CHECK_ALL, L.TR_CHECK_TIP } end
+        if C.Tab() == "trade" then return { L.CH_CHECK_ALL, L.TR_CHECK_TIP } end
         return { C.Tab() == "spec" and L.CH_CHECK_ALL or L.RADAR_START, L.CH_SCAN_TIP }
     end)
     C.modeDrop = UI.Dropdown(c, 140, C.MODES(), function() return C.Mode() end, function(v) C.SetMode(v) end)
@@ -631,9 +623,8 @@ function C.Build(c)
     })
     -- ab 0.127: Liste Markttausch (Trade.lua)
     if ns.Trade then C.tpanel = ns.Trade.BuildList(c, -62) end
-    if ns.Packages then C.kpanel = ns.Packages.BuildList(c, -62) end   -- ab 0.129
     -- ab 0.119: Unterreiter ueber der Liste
-    local defs = { { "quick", L.CH_TAB_QUICK }, { "buyout", L.CH_TAB_BUYOUT }, { "spec", L.CH_TAB_SPEC }, { "trade", L.CH_TAB_TRADE }, { "pkg", L.CH_TAB_PKG } }   -- ab 0.140 Reihenfolge
+    local defs = { { "quick", L.CH_TAB_QUICK }, { "buyout", L.CH_TAB_BUYOUT }, { "spec", L.CH_TAB_SPEC }, { "trade", L.CH_TAB_TRADE } }   -- ab 0.140 Reihenfolge
     C.tabs = UI.TopTabs(c, defs, function(key) mod:Call("Chancen", C.SelectTab, key) end)
     C.LayoutTabs()
     C.tabs:Select(C.Tab())
@@ -668,9 +659,7 @@ function C.SelectTab(key)
         R.search = nil
     end
     local tab = C.Tab()
-    if C.panel then C.panel:SetShown(tab ~= "quick" and tab ~= "trade" and tab ~= "pkg") end
-    if C.kpanel then C.kpanel:SetShown(tab == "pkg") end   -- ab 0.129
-    if ns.Packages and ns.Packages.sellButton and tab ~= "pkg" and not (InCombatLockdown and InCombatLockdown()) then ns.Packages.sellButton:Hide() end
+    if C.panel then C.panel:SetShown(tab ~= "quick" and tab ~= "trade") end
     if C.qpanel then C.qpanel:SetShown(tab == "quick") end
     if C.tpanel then C.tpanel:SetShown(tab == "trade") end   -- ab 0.127
     C.Refresh()
@@ -696,7 +685,6 @@ function C.StatusText()
         return st
     end
     if tab == "trade" and ns.Trade then return ns.Trade.StatusText() end   -- ab 0.127
-    if tab == "pkg" and ns.Packages then return ns.Packages.StatusText() end   -- ab 0.129
     local _, t = Sp.All()
     if tab == "buyout" and not (R.running and R.forceMode == "mgronly") and (R.running or ns.Scan.state) then
         return R.StatusText()   -- ab 0.105: Scan des Radars (enthaelt Erneuern und "nicht live")
@@ -732,7 +720,6 @@ function C.UpdateView()
     local text
     if tab == "quick" then text = L.QC_RENEW
     elseif tab == "trade" then text = (R.running and R.forceMode == "trade") and L.RADAR_STOP or L.CH_CHECK_ALL   -- ab 0.127
-    elseif tab == "pkg" then text = (R.running and R.forceMode == "pkgcheck") and L.RADAR_STOP or L.CH_CHECK_ALL   -- ab 0.129
     elseif R.running then text = L.RADAR_STOP
     else text = C.Mode() == "mgr" and L.CH_CHECK_ALL or L.RADAR_START end
     C.checkButton:SetText(text)
@@ -745,7 +732,7 @@ function C.UpdateView()
     if hidden > 0 then C.unhideButton:SetText(L.QC_UNHIDE_N:format(hidden)) end
     -- Statuszeile endet vor dem ersten sichtbaren Knopf
     C.settingsButton:ClearAllPoints()
-    C.settingsButton:SetPoint("RIGHT", (tab == "spec" or tab == "trade" or tab == "pkg") and C.checkButton or C.modeDrop, "LEFT", -6, 0)
+    C.settingsButton:SetPoint("RIGHT", (tab == "spec" or tab == "trade") and C.checkButton or C.modeDrop, "LEFT", -6, 0)
     C.status:ClearAllPoints()
     C.status:SetPoint("TOPLEFT", 8, -8)
     C.status:SetPoint("RIGHT", hidden > 0 and C.unhideButton or C.settingsButton, "LEFT", -12, 0)
@@ -760,8 +747,6 @@ function C.Refresh()
             local resort = C.qStamp ~= QC.sortStamp
             C.qStamp = QC.sortStamp
             W.FillTable(C.qlist, QC.Rows(), resort)
-        elseif tab == "pkg" then   -- ab 0.129
-            if ns.Packages then ns.Packages.Refresh() end
         elseif tab == "trade" then   -- ab 0.127
             if ns.Trade then ns.Trade.Refresh(C.tStamp ~= ns.Trade.stamp) end
             C.tStamp = ns.Trade and ns.Trade.stamp

@@ -271,11 +271,9 @@ ItemLocation = savedLoc
 -- ab 0.138 (U6): Vorgabe nur Schnellkauf. Die aelteren Tests der Chancen brauchen die weiteren Unterreiter.
 -- ab 0.140: alle Unterreiter von Anfang an, Schnellkauf zuerst
 check(ns.Chances.Tab() == "quick" and ns.Chances.TabOn("spec") and ns.Chances.TabOn("buyout") and ns.Chances.TabOn("trade")
-  and ns.Chances.TabOn("pkg") and ns.Chances.More(), "0.140: Vorgabe alle Unterreiter in Chancen, Schnellkauf offen")
-check(table.concat(ns.Chances.TABS, ",") == "quick,buyout,spec,trade,pkg", "0.140: Reihenfolge Schnellkauf, Aufkauf, Spekulation, Markttausch, Pakete")
-mod.db.chancesTabPkg = false
-check(not ns.Chances.TabOn("pkg") and ns.Chances.TabOn("trade"), "0.140: Pakete einzeln abschaltbar")
-mod.db.chancesTabPkg = nil
+  and ns.Chances.More(), "0.140: Vorgabe alle Unterreiter in Chancen, Schnellkauf offen")
+check(table.concat(ns.Chances.TABS, ",") == "quick,buyout,spec,trade" and not ns.Chances.TabOn("pkg") and ns.Packages == nil,
+  "0.140/0.182: Reihenfolge Schnellkauf, Aufkauf, Spekulation, Markttausch, ohne Pakete")
 mod.db.chancesMore = true
 mod.db.chancesTab = "spec"   -- die aelteren Tests der Chancen beginnen bei Spekulation (bis 0.139 die Vorgabe)
 
@@ -3812,7 +3810,7 @@ end)()
   end
   local more, pkg
   for _, c in ipairs(f.controls) do if c.row[2] == "chancesMore" then more = c end; if c.row[2] == "chancesTabPkg" then pkg = c end end
-  check(reserve and notify and more == nil and pkg and f.h == 960, "0.105/0.140: ein Fenster fuer Chancen und Radar, Unterreiter einzeln statt Weitere Chancen")
+  check(reserve and notify and more == nil and pkg == nil and f.h == 960, "0.105/0.140/0.182: ein Fenster fuer Chancen und Radar, Unterreiter einzeln statt Weitere Chancen, ohne Pakete (Hoehe " .. tostring(f.h) .. ")")
   local vendor, spec
   for _, c in ipairs(f.controls) do
     if c.row[2] == "radarVendorOn" then vendor = c end
@@ -5822,8 +5820,8 @@ end)()
   if C.qlist then
     local t = {}
     for _, c in ipairs(C.qlist.o.columns) do t[#t + 1] = plain(c.title) end
-    check(table.concat(t, ",") == "Gegenstand,Günstigster,Menge,Zu / Ab je Min.,Markt,Einbr./Std.,Lockangebote,Zustand" and C.tabs and #C.tabs == 5,
-      "0.119: fuenf Unterreiter (ab 0.127 Markttausch, ab 0.129 Pakete), Liste Schnellkauf mit eigenen Spalten: " .. table.concat(t, ","))
+    check(table.concat(t, ",") == "Gegenstand,Günstigster,Menge,Zu / Ab je Min.,Markt,Einbr./Std.,Lockangebote,Zustand" and C.tabs and #C.tabs == 4,
+      "0.119: vier Unterreiter (ab 0.127 Markttausch, ab 0.182 ohne Pakete), Liste Schnellkauf mit eigenen Spalten: " .. table.concat(t, ","))
   end
   -- Menue
   local made = {}
@@ -6499,126 +6497,6 @@ end)()
   ns.Scan.ahOpen, UnitExists, UnitFactionGroup = oldOpen, oldExists, oldUFG
 end)()
 
--- ===== 0.129: Pakete (Packages.lua, Peon_Broker_Pakete.md) =====
-;(function()
-  local K, C, T = ns.Packages, ns.Chances, ns.Trade
-  local HK, NK = ns.HomeMarketKey(), ns.NeutralMarketKey()
-  local oldGet, oldOpen, oldExists, oldUFG, oldCounts = Peon.GetModule, ns.Scan.ahOpen, rawget(_G, "UnitExists"), UnitFactionGroup, ns.Stock.Counts
-  local oldBuy, oldAH, oldFind = ns.Radar.BuyStep, C_AuctionHouse, ns.Quick.FindBag
-  local lots = {}
-  local fakeB = { Packages = function(_, market)
-      if market ~= HK then return nil end
-      return clock - 600, { safe = 50, n = { stake = 1000, gain = 800, gainSafe = 100, list = { "2770:3:80:120:200", "kaputt" } },
-        h = { stake = 500, gain = 300, gainSafe = 50, list = { "7001:1:100:150:250" } } }
-    end }
-  local fakeL = { HouseLots = function() return lots end }
-  Peon.GetModule = function(self, k) if k == "bridge" then return fakeB end if k == "ledger" then return fakeL end return oldGet(self, k) end
-  mod.db.chancesTabPkg = false
-  check(not C.TabOn("pkg") and K.Count() == 0, "0.140: Pakete mit eigenem Schalter aus")
-  mod.db.chancesTabPkg = nil
-  mod.db.tradeOn = false
-  check(C.TabOn("pkg"), "0.140: Pakete auch ohne Markttausch")
-  mod.db.tradeOn = true
-  check(C.TabOn("pkg"), "0.129: Unterreiter Pakete")
-  local x = K.Parse("2770:3:80:120:200")
-  check(x.key == 2770 and x.qty == 3 and x.minSell == 120 and K.Parse("x") == nil, "0.129: Angebot lesen")
-  check(select(1, K.SellPrice(x, 150)) == 149 and select(2, K.SellPrice(x, 100)) == false and K.SellPrice(x, 100) == 120, "0.129: knapp unterbieten, nie unter Verkaufen ab")
-  -- unterwegs
-  ns.Scan.ahOpen = false
-  local rows, sum = K.Rows()
-  check(#rows == 2 and sum.n.n == 1 and sum.h.n == 1, "0.129: beide Pakete, kaputte Zeile uebersprungen")
-  -- am eigenen Haus: Quelle von Richtung n
-  ns.Scan.ahOpen = true
-  UnitExists = function(u) return u == "npc" end
-  UnitFactionGroup = function() return "Horde", "Horde" end
-  local e = D.Market(HK, true).items[2770]
-  local oldM, oldLt, oldGone = e.m, e.lt, e.gone
-  e.m, e.lt, e.gone = 80, clock, nil
-  ns.Stock.Counts = function() return 0, 0, 0, 0 end
-  local r1
-  for _, r in ipairs((K.Rows())) do if r.key == 2770 then r1 = r end end
-  check(r1 and r1.where == "src" and r1.act == "buy" and r1.need == 3, "0.129: am Haus der Quelle: Kaufen")
-  e.m = 90
-  for _, r in ipairs((K.Rows())) do if r.key == 2770 then r1 = r end end
-  check(r1.act == "dear", "0.129: zu teuer: Aktion grau")
-  e.m = 80
-  local got
-  ns.Radar.BuyStep = function(d, mode) got = { d = d, mode = mode } end
-  ns.Buy.live[2770] = { rows = { { price = 70, qty = 2 }, { price = 80, qty = 5 }, { price = 95, qty = 9 } }, t = clock, commodity = true }
-  for _, r in ipairs((K.Rows())) do if r.key == 2770 then r1 = r end end
-  K.Act(r1)
-  check(got and got.mode == "pkg" and got.d.qty == 3 and #got.d.rows == 2, "0.129: Kaufen: fehlende Menge, nur Stufen bis Kaufen bis")
-  lots = { [2770] = { f = 3, n = 0 } }
-  for _, r in ipairs((K.Rows())) do if r.key == 2770 then r1 = r end end
-  check(r1.need == 0 and r1.act == nil and plain(r1.state):find("gekauft 3", 1, true), "0.129: aus Ledger: gekauft")
-  check(#K.Keys() >= 1, "0.129: laufende Abfrage fuer das Haus hier")
-  -- am neutralen Haus: Ziel von Richtung n
-  UnitFactionGroup = function(u) if u == "npc" then return nil end return "Horde", "Horde" end
-  local nm = D.Market(NK, true)
-  nm.items[2770] = { m = 150, md = 150, q = 5, n = 1, t = clock, lt = clock }
-  ns.Stock.Counts = function() return 3, 0, 3, 0 end
-  for _, r in ipairs((K.Rows())) do if r.key == 2770 then r1 = r end end
-  check(r1.where == "dst" and r1.act == "sell" and r1.sellAt == 149 and r1.sellQty == 3, "0.129: am Ziel: Verkaufen knapp unter dem guenstigsten")
-  local posted
-  ns.Quick.FindBag = function() return 0, 1 end
-  ItemLocation = { CreateFromBagAndSlot = function(_, b, sl) return { bag = b, slot = sl } end }
-  C_AuctionHouse = setmetatable({ PostCommodity = function(loc, dur, q, price) posted = { q = q, price = price }; return false end }, { __index = oldAH })
-  K.Act(r1)
-  check(posted and posted.q == 3 and posted.price == 149 and K.post and K.post.state == "posting", "0.129: Massenware selbst eingestellt")
-  K.OnCreated()
-  check(K.post == nil, "0.129: Auktion erstellt")
-  nm.items[2770].m = 100
-  posted = nil
-  for _, r in ipairs((K.Rows())) do if r.key == 2770 then r1 = r end end
-  check(r1.act == "sellwarn", "0.129: Konkurrenz unter dem Mindestpreis: Warnung")
-  K.Act(r1)
-  check(posted == nil, "0.129: erster Klick warnt nur")
-  K.Act(r1)
-  check(posted and posted.price == 120, "0.129: zweiter Klick verkauft zum Mindestpreis")
-  check(plain(K.StatusText()):find("1/1 gekauft", 1, true), "0.129: Status je Richtung")
-  -- ab 0.138 (U6): eine Zeile je Paket, aufklappbar
-  do
-    local all, sm = K.Rows()
-    K.open = {}
-    local v = K.ViewRows(all, sm)
-    check(#v == 2 and v[1].pkg and v[1].dir == "n" and v[1].qty == 1 and v[1].buy == nil and v[1].minSell == nil and v[1].stake == 1000
-      and plain(v[1].state) == "alles gekauft" and plain(v[1].name):find("Gewinn", 1, true) and v[2].dir == "h",
-      "0.140: je Paket eine Zeile mit Gewinn im Namen und Zustand: " .. plain(v[1].state) .. " / " .. plain(v[1].name))
-    -- ab 0.140: Gewinn jetzt mit Live-Preisen, lohnt sich oder nicht
-    local fx = { { dir = "h", where = "src", need = 2, act = "dear", live = 300, buy = 100 }, { dir = "h", where = "src", need = 1, act = "wait" } }
-    local now, chk, open = K.GainNow(fx, "h", { gain = 300 })
-    check(now == -100 and chk == 1 and open == 2, "0.140: Gewinn jetzt rechnet mit dem Preis jetzt")
-    check(plain(K.WorthText({ bought = 0, n = 2 }, now, chk, open)) == "lohnt nicht"
-      and plain(K.WorthText({ bought = 0, n = 2 }, 50, 1, 2)) == "lohnt sich"
-      and plain(K.WorthText({ bought = 0, n = 2 }, 50, 0, 2)) == "wird geprüft", "0.140: lohnt sich, lohnt nicht, wird geprueft")
-    K.open.n = true
-    v = K.ViewRows(all, sm)
-    check(#v == 3 and v[1].pkg and v[1].open and v[2].sub and v[2].key == 2770 and v[3].pkg and v[3].dir == "h"
-      and v[1].order < v[2].order and v[2].order < v[3].order, "0.138: aufgeklappt stehen die Angebote unter ihrem Paket")
-    if K.list then
-      K.Refresh(true)
-      local head
-      for _, r in ipairs(K.list.items or {}) do if r.pkg and r.dir == "h" then head = r end end
-      K.list.o.onClick(head, "LeftButton")
-      check(K.open.h == true, "0.138: Klick auf ein Paket klappt es auf")
-      K.list.o.onClick(head, "LeftButton")
-      check(K.open.h == nil, "0.138: zweiter Klick klappt es zu")
-    end
-    K.open = {}
-  end
-  -- aufraeumen
-  K.post, K.warned = nil, nil
-  ItemLocation = nil
-  C_AuctionHouse, ns.Quick.FindBag, ns.Radar.BuyStep = oldAH, oldFind, oldBuy
-  ns.Buy.live[2770] = nil
-  e.m, e.lt, e.gone = oldM, oldLt, oldGone
-  D.DeleteMarket(NK)
-  ns.Stock.Counts = oldCounts
-  Peon.GetModule = oldGet
-  mod.db.tradeOn = false
-  ns.Scan.ahOpen, UnitExists, UnitFactionGroup = oldOpen, oldExists, oldUFG
-end)()
-
 -- ===== 0.129: leerer Realm-Name, Maerkte unter "?" wandern zum echten =====
 ;(function()
   local acc = mod.acc
@@ -7070,11 +6948,11 @@ end)()
   local keepTab, keepTrade = mod.db.chancesTab, mod.db.tradeOn
   local function Only(on)
     mod.db.tradeOn = on
-    mod.db.chancesTabBuyout, mod.db.chancesTabSpec, mod.db.chancesTabPkg = on, on, on
+    mod.db.chancesTabBuyout, mod.db.chancesTabSpec = on, on
   end
   Only(false)
   mod.db.chancesTab = "spec"
-  check(C.Tab() == "quick" and not C.TabOn("spec") and not C.TabOn("buyout") and not C.TabOn("trade") and not C.TabOn("pkg") and C.TabOn("quick")
+  check(C.Tab() == "quick" and not C.TabOn("spec") and not C.TabOn("buyout") and not C.TabOn("trade") and C.TabOn("quick")
     and not C.More(), "0.140: alle anderen Unterreiter aus, nur Schnellkauf")
   if C.tabs then
     C.LayoutTabs()
@@ -7092,7 +6970,7 @@ end)()
     C.LayoutTabs()
     local names = {}
     for _, t in ipairs(C.tabs) do if t:IsShown() then names[#names + 1] = t.key end end
-    check(table.concat(names, ",") == "quick,buyout,spec,trade,pkg", "0.140: Unterreiterleiste in der neuen Reihenfolge: " .. table.concat(names, ","))
+    check(table.concat(names, ",") == "quick,buyout,spec,trade", "0.140/0.182: Unterreiterleiste in der neuen Reihenfolge: " .. table.concat(names, ","))
   end
   C.Rows, ns.QuickChances.LivelyCount = keepRows, keepLively
   -- Hinweis beim Oeffnen des Auktionshauses nur mit weiteren Unterreitern

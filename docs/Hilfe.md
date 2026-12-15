@@ -21,7 +21,7 @@ Helfer fürs Auktionshaus mit eigenem Fenster und Reitern direkt im Auktionshaus
 
 - `/broker` öffnet und schließt das Broker-Fenster, `/broker optionen` die Einstellungen.
 - **Komplettscan:** Knopf oben im Auktionshaus oder `/broker scan`. Danach kennt Broker die Preise des ganzen Markts.
-- **Reiter:** Markt (Preise und Suche), Verkaufen (Rat zum Preis, erkennt Lockangebote), Auktionen, Einkaufen (Einkaufslisten), Fokus (ein Gegenstand genau beobachtet, Modi Aufkauf und Schnellkauf), Beobachten (Preisalarm), Chancen (vom Peon Manager und aus dem Radar-Scan, Unterreiter Markttausch mit der Auswahl des Managers für eigenes und neutrales Haus, einschalten in den Einstellungen der Chancen, dazu Pakete mit Knöpfen zum Kaufen und Verkaufen), Mehr (Gegenstand, Vergleich mit dem neutralen Haus mit Suche und anderes).
+- **Reiter:** Markt (Preise und Suche), Verkaufen (Rat zum Preis, erkennt Lockangebote), Auktionen, Einkaufen (Einkaufslisten), Fokus (ein Gegenstand genau beobachtet, Modi Aufkauf und Schnellkauf), Beobachten (Preisalarm), Chancen (vom Peon Manager und aus dem Radar-Scan, Unterreiter Markttausch mit der Auswahl des Managers für eigenes und neutrales Haus, einschalten in den Einstellungen der Chancen), Mehr (Gegenstand, Vergleich mit dem neutralen Haus mit Suche und anderes).
 - **Tooltip:** zeigt Preise, Trend und Bestand. Die Teile stellst du unter Peon > Broker ein.
 - **Tasten:** „Fokus: kaufen“ und „Fokus: nächster Treffer des Radars“.
 - Mit dem Peon Manager und seinem Modul Peon Broker Client bekommt Broker zusätzlich Preise aus der Blizzard-API und Chancen.
@@ -130,7 +130,7 @@ Die Verbindung zwischen Spiel und Peon Manager. Sie wird mit dem Manager install
 Das Programm für Windows installiert und aktualisiert die Addons. Die Seitenleiste hat sechs Einträge, ihre Unterreiter stehen oben auf der Seite. Der zuletzt gewählte Unterreiter bleibt gemerkt.
 
 - **Heute:** die Startseite. Sie zeigt nur, was gerade zu tun ist: bereite Updates, wie frisch die Daten sind, nicht gesendete Rückmeldungen, was sich jetzt lohnt und den Stand deiner Listen.
-- **Chancen:** Spekulation, Marktvergleich, Pakete und Erfolg (wie oft Chancen aufgegangen sind).
+- **Chancen:** Spekulation, Marktvergleich und Erfolg (wie oft Chancen aufgegangen sind).
 - **Listen:** Einkaufslisten und Beobachten, mit denselben Namen wie in Broker. Änderungen gleicht der Manager mit Broker ab.
 - **Markt:** Übersicht (Kennzahlen, Verlauf, Stabilität, Prognosen und mehr), Gegenstände (alle Gegenstände mit Suche) und Händler (was Broker bei Händlern gesehen hat, mit dem Preis im Auktionshaus).
 - **Addons:** zeigt neue Versionen. Installiert wird nur, wenn du auf Aktualisieren klickst. Läuft WoW dabei, reicht danach `/reload`.
@@ -140,7 +140,6 @@ Das Programm für Windows installiert und aktualisiert die Addons. Die Seitenlei
 - **Größe:** Strg und Plus oder Minus, Strg und Mausrad, Strg und 0 für 100 %.
 - **Modul Peon Broker Client** (unter Addons einschaltbar): sammelt die Auktionsdaten von Broker und wertet sie aus. Ohne ihn zeigt die Seitenleiste nur Heute, Addons und Mehr.
 - **Marktvergleich:** vergleicht dein Auktionshaus mit dem neutralen über die letzten Tage. Chancen sind Gegenstände, die sich im einen Haus günstig kaufen und im anderen mit Gewinn verkaufen lassen, bewertet nach Preisunterschied, Absatz im Zielhaus und wie beständig der Unterschied ist. Die besten 10 gehen nach jedem neuen Stand an Broker (Chancen, Markttausch), die Anzahl stellst du im Reiter Einstellen ein.
-- **Pakete:** Der Manager stellt je Richtung ein Paket aus kleinen, gestreuten Angeboten zusammen, das auch bei halbem Verkauf Gewinn bringt. Broker zeigt es mit Knöpfen zum Kaufen und Verkaufen.
 
 ## Peon unterstützen
 

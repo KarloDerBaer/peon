@@ -23,12 +23,9 @@ const DEFAULTS = {
   minCons: 0.5,     // Bestaendigkeit mindestens 50 %
   cutN: 0.15,       // Anteil des neutralen Hauses, solange Broker ihn nicht gemessen hat (KarloDerBaer 20.11.2026)
   top: 10,          // ab 0.51.0: so viele Chancen gehen an Broker (KarloDerBaer 20.11.2026, einstellbar)
-  pkgSize: 8,       // ab 0.53.0: Pakete (packages.js), so viele Angebote je Paket (KarloDerBaer 20.11.2026)
-  pkgGold: 0.1,     // hoechstens dieser Anteil des Golds laut Ledger als Einsatz
-  pkgSafe: 0.5,     // Paket muss Gewinn machen, wenn nur dieser Anteil der Angebote verkauft wird
 };
 const CHOICES = { days: [3, 7, 14] };
-const LIMITS = { share: [0.01, 1], hold: [0.25, 14], minPct: [0, 5], minNet: [0, 1e9], minSales: [0, 1e6], minCons: [0, 1], cutN: [0, 0.5], top: [1, 100], pkgSize: [4, 24], pkgGold: [0.01, 1], pkgSafe: [0.1, 1] };
+const LIMITS = { share: [0.01, 1], hold: [0.25, 14], minPct: [0, 5], minNet: [0, 1e9], minSales: [0, 1e6], minCons: [0, 1], cutN: [0, 0.5], top: [1, 100] };   // ab 0.63.0 ohne Pakete
 const CUT_HOME = 0.05;
 const SUPPLY_OK = 3;       // bis 3 Tage Vorrat im Ziel kein Abschlag
 const SUPPLY_MAX = 10;     // ab 10 Tagen Vorrat keine Chance

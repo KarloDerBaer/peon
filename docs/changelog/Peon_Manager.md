@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.63.0
+
+Kurz: Pakete sind entfernt: kein Unterreiter Pakete unter Chancen mehr, keine Karte unter Heute und keine Tabelle unter Erfolg.
+
+- 0.63.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Entfernt, Pakete** (`src/core/packages.js`, `comparePackages`, `packagesForBroker`, `excludePkg`, `pkgLogDay`, `pkgResult`, `pkgSuccess`, Regeln `pkgSize`, `pkgGold`, `pkgSafe`, Unterreiter Pakete, Paket in der Karte „Lohnt sich jetzt“, Tabelle Pakete unter Erfolg): Die Pakete wurden nicht genutzt. `Data.lua` enthält kein `markets[Heimat].pkg` mehr. `meta.pkgLog` und `meta.pkgExclude` bleiben ungenutzt in der Datenbank. Alte Sprünge auf Pakete führen zum Marktvergleich.
+  - Tests: Regeln und Methoden ohne Pakete, Seitenleiste ohne Pakete (`test/marktvergleich.test.js`, `test/schlank.test.js`).
+
 ## 0.62.0
 
 Kurz: Fehlen Preise der anderen Fraktion, rechnet der Markttausch den Verkauf im neutralen Haus wieder mit dem neutralen Preis.

@@ -151,7 +151,6 @@ S.SPECS.chances = {
     { "check", "chancesTabBuyout", "SET_CH_TAB_B", "SET_CH_TAB_B_TIP" },
     { "check", "chancesTabSpec", "SET_CH_TAB_S", "SET_CH_TAB_S_TIP" },
     { "check", "tradeOn", "SET_CH_T", "SET_CH_T_TIP" },
-    { "check", "chancesTabPkg", "SET_CH_TAB_P", "SET_CH_TAB_P_TIP" },
     { "head", "SET_CH_KINDS" },
     { "check", "chancesShowS", "SET_CH_S", "SET_CH_S_TIP" },
     { "check", "chancesShowL", "SET_CH_L", "SET_CH_L_TIP" },
