@@ -37,7 +37,8 @@ Wt.SKIP = { u = true, t = true, lim = true, pct = true, up = true, hit = true, u
             qref = true, qmargin = true, qmin = true,   -- ab 0.167: Richtpreis, Gewinnspanne, Min. Menge
             qtab = true, qtrig = true, qtrigPct = true, qtrigFix = true,   -- ab 0.168: Tab und Ausloeser, nur im Spiel
             qbait = true, qbaitPct = true, qbaitFix = true,   -- ab 0.174: Lockpreis, nur im Spiel
-            lon = true, don = true }   -- ab 0.177: Listen Limitkauf und Direktkauf, nur im Spiel
+            lon = true, don = true,   -- ab 0.177: Listen Limitkauf und Direktkauf, nur im Spiel
+            qcap = true }   -- ab 0.181: Hoechstens fuer das gleitende Limit, nur im Spiel
 -- ab 0.91 (Fehlerberichte 20 und 21): Warnton je Richtung, einstellbar fuer alle (watchSoundDown, watchSoundUp, dazu
 -- Chatnachricht watchChatDown, watchChatUp) und je Gegenstand (sDown, sUp: Ton oder "off", nil = wie eingestellt).
 -- Die Werte je Gegenstand bleiben im Spiel, der Manager kennt sie nicht.
@@ -383,6 +384,14 @@ function Wt.SetQuickBand(key, tab, trig, pct, fix)
 end
 
 -- ab 0.174: Lockpreis (Quelle, Abstand, fester Preis) je Gegenstand, nur gesetzte Werte. fix 0 = Feld geleert.
+-- ab 0.181: Hoechstens fuer das gleitende Limit. nil laesst den Wert stehen, 0 leert ihn.
+function Wt.SetQuickCap(key, cap)
+    local w = Wt.Store()[key]
+    if not w or not Num(cap) then return false end
+    w.qcap = cap > 0 and math.floor(cap) or nil
+    return true
+end
+
 function Wt.SetQuickBait(key, src, pct, fix)
     local w = Wt.Store()[key]
     if not w then return false end

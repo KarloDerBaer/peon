@@ -348,6 +348,7 @@ function F.LoadWatch(key)
         local Q = ns.Quick   -- ab 0.168: Tab und Ausloeser aus Beobachten
         Q.tab[key], Q.trig[key], Q.trigPct[key], Q.trigFix[key] = nil, nil, nil, nil
         Q.baitSrc[key], Q.baitPct[key], Q.baitFix[key] = nil, nil, nil   -- ab 0.174: Lockpreis aus Beobachten
+        Q.cap[key] = nil   -- ab 0.181: Hoechstens aus Beobachten
         F.loaded = { key = key, mode = "quick" }
         return true
     end
@@ -405,6 +406,7 @@ function F.Save(quiet)
         Wt.SetQuickKind(key, ns.Quick.LimitOn(key), ns.Quick.GlideOn(key), ref, margin, minQ)   -- ab 0.143
         if Wt.SetQuickBand then Wt.SetQuickBand(key, ns.Quick.BandValues(key)) end   -- ab 0.168 Tab und Ausloeser
         if Wt.SetQuickBait then Wt.SetQuickBait(key, ns.Quick.BaitValues(key)) end   -- ab 0.174 Lockpreis
+        if Wt.SetQuickCap then Wt.SetQuickCap(key, ns.Quick.CapValue(key)) end   -- ab 0.181 Hoechstens
         if ql then F.manualSrc = "watch" end
         if not quiet then ns.Say("watch", L.FOCUS_SAVED_QUICK:format(name, Num(ql) and Money(ql) or "-")) end
         if ns.WatchPage then ns.WatchPage.Refresh() end
@@ -1447,6 +1449,9 @@ F.QUICK_LIMIT_DY = -6   -- Feld des Standards auf Hoehe des Hakens Limit
 F.QUICK_BUY_TOP = -290  -- Oberkante des Kaufknopfs
 F.QUICK_BAIT_NOTE_Y = -270   -- ab 0.173: Meldung Lockangebot ueber dem Ausloeser
 F.QUICK_FOLD_Y = -338   -- erster aufklappbarer Bereich (Statistik)
+-- ab 0.181 (Obsidian KarloDerBaer 03.12.2026): Zeile Hoechstens unter dem Limit, nur wenn es gleitet. Dann rueckt
+-- alles darunter um F.QUICK_CAP_DY tiefer.
+F.QUICK_CAP_Y, F.QUICK_CAP_DY = F.QUICK_GLIDE_Y, -26
 -- ab 0.168 (KarloDerBaer 28.11.2026): Zeilen je Tab. Limitkauf wie oben, Direktkauf ohne Limit, Ausloeser, Min. Menge
 -- und Band, alles rueckt nach oben.
 F.QUICK_TAB_ROWS = {
@@ -1565,6 +1570,18 @@ function F.BuildQuick(left, Label)
     UI.SetTooltip(q.margin, function() return F.MarginTip() end)
     q.glideValue = UI.Text(left, "small", "")
     q.glideValue:SetPoint("LEFT", q.margin, "RIGHT", 6, 0)
+    -- ab 0.181: Hoechstens (Deckel des gleitenden Limits)
+    q.capLabel = LeftLabel(L.QUICK_CAP_L, F.QUICK_CAP_Y)
+    q.capHover = CreateFrame("Frame", nil, left)
+    q.capHover:SetPoint("TOPLEFT", q.capLabel, "TOPLEFT", 0, 2)
+    q.capHover:SetSize(F.QUICK_FIELD_X - 4, 18)
+    UI.SetTooltip(q.capHover, function() return F.CapTip() end)
+    q.capInput = UI.MoneyInput(left, function(amount) mod:Call("Schnellkauf", Q2.SetCap, amount) end)
+    if q.capInput.SetScale then q.capInput:SetScale(0.8) end
+    q.capInput:SetPoint("LEFT", q.capLabel, "LEFT", (F.QUICK_FIELD_X - 2) / 0.8, 0)
+    UI.SetTooltip(q.capInput, function() return F.CapTip() end)
+    q.capValue = UI.Text(left, "small", "")
+    q.capValue:SetPoint("LEFT", q.capInput, "RIGHT", 6, 0)
     -- Ausloeser
     q.trigLabel = LeftLabel(L.QUICK_TRIG_L, F.QUICK_TRIG_Y)
     q.trigHover = CreateFrame("Frame", nil, left)
@@ -1789,7 +1806,7 @@ function F.BuildQuick(left, Label)
     q.all = { q.unitLabel, q.unitValue, q.unitHover,
               q.maxLabel, q.maxValue, q.maxHover, q.lastBuy, q.line1,
               q.foldStats, q.foldBait, q.foldMore, q.scroll }
-    q.choiceParts = { q.limitStd, q.margin, q.glideValue, q.trigInput, q.trigPct, q.trigValue }
+    q.choiceParts = { q.limitStd, q.margin, q.glideValue, q.trigInput, q.trigPct, q.trigValue, q.capLabel, q.capHover, q.capInput, q.capValue }
     q.info = {}   -- bis 0.139 Markt, Einbruch, Gekauft heute links (ab 0.140 rechts, F.marketRows)
 end
 
@@ -2068,7 +2085,9 @@ function F.UnitText(live)
         return GREY .. L.QUICK_MAX_NONE .. "|r"
     end
     local lever
-    if kind == "glide" then lever = L.QUICK_LEVER_GLIDE   -- ab 0.168 ohne Deckel durch den Standard
+    if kind == "glide" then   -- ab 0.168 ohne Deckel durch den Standard, ab 0.181 mit Hoechstens
+        local _, capped = Q.GlideLimit(key, rows)
+        lever = capped and L.QUICK_LEVER_CAP or L.QUICK_LEVER_GLIDE
     elseif kind == "limit" then lever = L.QUICK_LEVER_LIMIT
     elseif Num(Q.pick[key]) then lever = L.QUICK_LEVER_PICK
     else
@@ -2498,6 +2517,7 @@ function F.ApplyTab(force)
     q.limitStd:SetShown(lim and not glide)
     q.margin:SetShown(glide)
     q.glideValue:SetShown(glide)
+    for _, f in ipairs({ q.capLabel, q.capHover, q.capInput, q.capValue }) do f:SetShown(glide) end   -- ab 0.181
     local t = lim and Q.Trig(key) or nil
     q.trigInput:SetShown(t == "fix")
     q.trigPct:SetShown(t == "limit")
@@ -2505,19 +2525,30 @@ function F.ApplyTab(force)
     q.trigValue:ClearAllPoints()
     if t == "limit" then q.trigValue:SetPoint("LEFT", q.trigPct, "RIGHT", 6, 0)
     else q.trigValue:SetPoint("LEFT", q.trigSrc, "RIGHT", 8, 0) end
-    if q.layoutTab == tab and not force then return end
-    q.layoutTab = tab
+    -- ab 0.181: gleitet das Limit, steht Hoechstens darunter und alles Weitere rueckt tiefer
+    local dy = glide and F.QUICK_CAP_DY or 0
+    local sig = tab .. ":" .. dy
+    if q.layoutTab == sig and not force then return end
+    q.layoutTab = sig
     local rows = F.QUICK_TAB_ROWS[tab]
-    MoveLabel(F.qtyLabel, rows.qty, F.QUICK_X)
-    MoveLabel(q.unitLabel, rows.unit, F.QUICK_X)
-    MoveLabel(q.maxLabel, rows.max, F.QUICK_X)
-    if rows.band then MoveLabel(q.bandLabel, rows.band, F.QUICK_X) end
+    MoveLabel(F.qtyLabel, rows.qty + dy, F.QUICK_X)
+    MoveLabel(q.unitLabel, rows.unit + dy, F.QUICK_X)
+    MoveLabel(q.maxLabel, rows.max + dy, F.QUICK_X)
+    if rows.band then MoveLabel(q.bandLabel, rows.band + dy, F.QUICK_X) end
+    if lim then
+        MoveLabel(q.trigLabel, F.QUICK_TRIG_Y + dy, F.QUICK_X)
+        q.trigSrc:ClearAllPoints()
+        q.trigSrc:SetPoint("TOPLEFT", F.QUICK_X + F.QUICK_FIELD_X - 2, F.QUICK_TRIG_Y + 4 + dy)
+        MoveLabel(q.minLabel, F.QUICK_MIN_Y + dy, F.QUICK_X)
+        q.baitNote:ClearAllPoints()
+        q.baitNote:SetPoint("TOPLEFT", 10, F.QUICK_BAIT_NOTE_Y + dy)
+    end
     F.buyButton:ClearAllPoints()
-    F.buyButton:SetPoint("TOPLEFT", 10, rows.buy)
+    F.buyButton:SetPoint("TOPLEFT", 10, rows.buy + dy)
     q.line1:ClearAllPoints()
-    q.line1:SetPoint("TOPLEFT", 12, rows.fold + 8)
+    q.line1:SetPoint("TOPLEFT", 12, rows.fold + dy + 8)
     q.scroll:ClearAllPoints()
-    q.scroll:SetPoint("TOPLEFT", F.left, "TOPLEFT", 4, rows.fold + 4)
+    q.scroll:SetPoint("TOPLEFT", F.left, "TOPLEFT", 4, rows.fold + dy + 4)
     q.scroll:SetPoint("BOTTOMRIGHT", F.left, "BOTTOMRIGHT", -24, 6)
     F.LayoutQuick()
 end
@@ -2538,6 +2569,31 @@ function F.RefTip()
     local g = F.key ~= nil and Q.GlideValue(F.key, nil, rows) or nil
     lines[#lines + 1] = " "
     lines[#lines + 1] = Num(g) and L.QUICK_M_VALUE:format(Money(g)) or (GREY .. L.QUICK_GLIDE_NONE .. "|r")
+    return lines
+end
+
+-- ab 0.181: Text hinter Hoechstens: greift der Deckel, der Wert ohne ihn, sonst grau "ohne Deckel"
+function F.CapValueText(key, live)
+    local Q = ns.Quick
+    if key == nil then return "" end
+    if not Q.Cap(key) then return GREY .. L.QUICK_CAP_NONE .. "|r" end
+    local _, capped, raw = Q.GlideLimit(key, live and F.LiveRows() or nil)
+    if capped and Num(raw) then return ORANGE .. L.QUICK_CAP_ON:format(Money(raw)) .. "|r" end
+    return ""
+end
+
+function F.CapTip()
+    local Q = ns.Quick
+    local lines = { L.QUICK_CAP_L, L.QUICK_CAP_TIP }
+    local key = F.key
+    if key ~= nil then
+        local v, capped, raw = Q.GlideLimit(key, F.LiveRows())
+        if Num(raw) then
+            lines[#lines + 1] = " "
+            lines[#lines + 1] = L.QUICK_CAP_NOW:format(Money(raw), Num(v) and Money(v) or "-")
+            if capped then lines[#lines + 1] = ORANGE .. L.QUICK_CAP_ON:format(Money(raw)) .. "|r" end
+        end
+    end
     return lines
 end
 
@@ -2628,6 +2684,12 @@ function F.UpdateQuick(d, live)
         if tf then q.trigInput:SetAmount(tf) else ClearMoney(q.trigInput) end
     end
     q.trigValue:SetText(lim and F.TrigValueText(key) or "")
+    -- ab 0.181: Hoechstens
+    if not Typing(q.capInput) then
+        local cv = key ~= nil and Q.Cap(key) or nil
+        if cv then q.capInput:SetAmount(cv) else ClearMoney(q.capInput) end
+    end
+    q.capValue:SetText(glideOn and F.CapValueText(key, live) or "")
     -- ab 0.177: im Aufkauf heisst die Zeile Aufkauf. Nach dem Sprung aus Chancen gilt erst die Chance des Managers,
     -- mit den ersten Live-Stufen rechnet Broker das Limit neu.
     local auf = lim and Q.IsAufkauf(key)

@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.181.0
+
+Kurz: Neu im Limitkauf: Gleitet das Limit, gibt es darunter die Zeile „Höchstens“. Dort trägst du einen Preis ein, über dem Broker nie kauft, auch wenn der Richtpreis steigt.
+
+- 0.181.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Neu, Höchstens** (`Quick.Cap`, `Quick.SetCap`, `Quick.GlideLimit`, Zeile `capInput` im Einkaufen): Deckel für das gleitende Limit je Gegenstand. Leer heißt ohne Deckel. Greift er, steht dahinter „greift, gleitend wären es …“ und der Stückpreis zeigt „(Höchstens)“. Gilt auch für Band, Glocke und Treffer (`Quick.BandFor`). Gespeichert in Beobachten als `qcap` (nur im Spiel, `Watch.SetQuickCap`).
+  - **Geändert, Zeilen im Limitkauf** (`Focus.ApplyTab`, `F.QUICK_CAP_DY`): Gleitet das Limit, rücken Auslöser und alles darunter eine Zeile tiefer.
+  - Tests: Deckel greift und greift nicht, Feld leeren, Speichern in Beobachten, Zeile nur beim Gleiten (`test_broker.lua`).
+
 ## 0.180.0
 
 Kurz: Markttausch zeigt zwei Listen übereinander: oben „Nach Fraktion“, unten „Zur Gegenseite“. Die Spalten Richtung, Menge, Ampel und Zustand sind weg.

@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Höchstens beim gleitenden Limit (Broker 0.181.0)
+
+- **Eigene Zeile „Höchstens“ unter dem Limit** (KarloDerBaer, Vorschlag A von vier): nur sichtbar, wenn das Limit gleitet. Die Namen Limit und Kaufen bis bleiben, wie sie sind. Verworfen: Umbenennen in Kaufen bis und Limit (B), Haken „nie über Fest“ (C), Deckel in Prozent (D, später als Ergänzung möglich).
+- **Eigener Wert statt des festen Standards** (Claude): Der Deckel ist unabhängig vom Wert unter „Fest“, leer heißt ohne Deckel.
+
 ## 16.12.2026: Markttausch in zwei Listen (Broker 0.180.0, Manager 0.62.0)
 
 - **Zwei Listen übereinander statt Spalte Richtung** (KarloDerBaer): oben „Nach Fraktion“, unten „Zur Gegenseite“. Die Gegenseite gehört nur zur unteren Liste, oben verwirrte sie beim Gewinn.

@@ -5923,9 +5923,26 @@ end)()
   -- ab 0.168: kein Deckel mehr durch den Standard, Fest und gleitend schliessen sich aus
   F.SetLimit(70)
   check(Q.EffectiveLimit(7992, ns.Buy.live[7992].rows) == 89 and Q.LimSrc(7992) == "calm", "0.168: gleitendes Limit ohne Deckel durch den Standard")
+  -- ab 0.181: Hoechstens deckelt das gleitende Limit
+  check(F.quick.capInput.shown ~= false and plain(F.quick.capValue.text) == "leer = ohne Deckel", "0.181: Zeile Hoechstens beim Gleiten, leer ohne Deckel: " .. plain(F.quick.capValue.text))
+  Q.SetCap(80)
+  check(Q.EffectiveLimit(7992, ns.Buy.live[7992].rows) == 80 and select(1, Q.BandFor(7992)) == 80 and plain(F.UnitText(true)) == "80c (Höchstens)",
+    "0.181: Hoechstens 80c deckelt 89c: " .. plain(F.UnitText(true)))
+  check(plain(F.quick.capValue.text) == "greift, gleitend wären es 89c", "0.181: Hinweis hinter Hoechstens: " .. plain(F.quick.capValue.text))
+  Q.SetCap(95)
+  check(Q.EffectiveLimit(7992, ns.Buy.live[7992].rows) == 89 and plain(F.quick.capValue.text) == "", "0.181: Deckel ueber dem Gleitenden greift nicht")
+  local wq = ns.Watch.Store()[7992]
+  ns.Watch.Store()[7992] = { u = 1 }
+  check(ns.Watch.SetQuickCap(7992, 95) and ns.Watch.Store()[7992].qcap == 95 and ns.Watch.SetQuickCap(7992, 0) and ns.Watch.Store()[7992].qcap == nil
+    and ns.Watch.SKIP.qcap, "0.181: Hoechstens in Beobachten speichern und leeren, nur im Spiel")
+  ns.Watch.Store()[7992] = wq
+  Q.SetCap(0)
+  check(Q.Cap(7992) == nil and Q.EffectiveLimit(7992, ns.Buy.live[7992].rows) == 89, "0.181: Feld geleert, ohne Deckel")
+  Q.cap[7992] = nil
   Q.SetLimSrc("fix")
   check(Q.EffectiveLimit(7992, ns.Buy.live[7992].rows) == 70 and Q.BuyKind(7992) == "limit" and plain(F.UnitText(true)) == "70c (Limit)",
     "0.168: Limit Fest nimmt den Standard, Stueckpreis (Limit)")
+  check(F.quick.capInput.shown == false, "0.181: Hoechstens nur beim Gleiten")
   Q.SetLimSrc("week")
   check(Q.GlideOn(7992) and Q.Ref(7992) == "week", "0.168: Richtpreis aus der Auswahlliste Limit macht das Limit gleitend")
   Q.ref[7992] = nil

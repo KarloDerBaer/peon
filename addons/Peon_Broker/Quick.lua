@@ -479,7 +479,7 @@ function Q.BandFor(key)
         kind = "glide"
         local live = ns.Buy and ns.Buy.live and ns.Buy.live[key]
         local rows = type(live) == "table" and type(live.rows) == "table" and live.rows or nil
-        limit = Q.GlideValue(key, nil, rows)
+        limit = Q.GlideLimit(key, rows)   -- ab 0.181 mit Hoechstens
         if Num(limit) then Q.lastGlide[key] = limit else limit = Q.lastGlide[key] end
     else
         kind = "limit"
@@ -658,6 +658,34 @@ function Q.GlideValue(key, ref, rows)
     return v >= 1 and v or nil
 end
 
+-- ab 0.181 (Obsidian KarloDerBaer 03.12.2026): Hoechstens, ein Deckel fuer das gleitende Limit je Gegenstand. Leer
+-- = ohne Deckel. Gespeichert in Beobachten als qcap (nur im Spiel), in der Sitzung Q.cap (0 = selbst geleert).
+Q.cap = {}
+
+function Q.Cap(key)
+    if key == nil then return nil end
+    local v = Q.cap[key]
+    if v == nil then v = SavedField(key, "qcap") end
+    if Num(v) and v > 0 then return math.floor(v) end
+    return nil
+end
+
+function Q.SetCap(amount)
+    local key = ns.Focus.key
+    if key == nil then return end
+    Q.cap[key] = (Num(amount) and amount > 0) and math.floor(amount) or 0
+    Q.armed[key] = nil
+    Changed()
+end
+
+-- Gleitendes Limit mit Deckel: Wert, gedeckelt?, Wert ohne Deckel
+function Q.GlideLimit(key, rows)
+    local g = Q.GlideValue(key, nil, rows)
+    local cap = Q.Cap(key)
+    if Num(g) and cap and g > cap then return cap, true, g end
+    return g, false, g
+end
+
 -- Preis der Stufe, bis zu der gekauft wird. Rueckgabe Preis (nil = nichts zu kaufen), Kaufart
 function Q.EffectiveLimit(key, rows)
     local F = ns.Focus
@@ -665,8 +693,9 @@ function Q.EffectiveLimit(key, rows)
     local kind = Q.BuyKind(key)
     local std = F.ManualLimit(key)
     if kind == "glide" then
-        -- ab 0.168 ohne Deckel durch den Standard: das Band (Ausloeser) begrenzt nach unten, das Limit ist das Limit
-        return Q.GlideValue(key, nil, rows), kind
+        -- ab 0.168 ohne Deckel durch den Standard: das Band (Ausloeser) begrenzt nach unten, das Limit ist das Limit.
+        -- ab 0.181 mit Hoechstens (Q.GlideLimit)
+        return (Q.GlideLimit(key, rows)), kind
     end
     if kind == "limit" then return std, kind end
     -- normal: gewaehlte Stufe, sonst so weit, wie die feste Menge reicht, sonst die guenstigste Stufe
@@ -1175,6 +1204,11 @@ end
 -- gespeichert, wenn man ihn selbst gewechselt hat.
 function Q.BandValues(key)
     return Q.tab[key], Q.trig[key], Q.trigPct[key], Q.trigFix[key]
+end
+
+-- ab 0.181: Hoechstens fuer Beobachten (nil = nicht angefasst, 0 = geleert)
+function Q.CapValue(key)
+    return Q.cap[key]
 end
 
 -- n = Menge, nil oder < 1 = Alle
