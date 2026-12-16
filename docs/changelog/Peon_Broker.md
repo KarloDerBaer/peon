@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.185.0
+
+Kurz: In „Nach Rezept“ kaufst du jede Zutat mit einem Klick in die Spalte Kaufen. Unten kauft „Nächstes kaufen“ die Zutaten der Reihe nach, ohne Reiterwechsel.
+
+- 0.185.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Bauabschnitt 3, KarloDerBaer):
+  - **Neu, Spalte Kaufen** (in „Nach Rezept“ statt Günstigstes, `Buy.BuyCell`): je Zutat zum Kaufen Menge und Preis in Gold, „zu teuer“ in Rot, „wird abgefragt“, „keine Preisgrenze“, „erledigt“ oder der Händler. Ein Klick in die Spalte kauft (`Buy.BuyRow`). Gekauft wird, was allen Aufträgen zusammen fehlt, Massenware mit der Rückfrage des Spiels, Einzelstücke eine Auktion je Klick mit Rückfrage.
+  - **Neu, Nächstes kaufen** (goldener Knopf unter der Ansicht, `Buy.NextOrderRow`): kauft die nächste Zeile, die gerade unter der Preisgrenze zu haben ist, ein Klick je Kauf.
+  - **Preisgrenze** (`Buy.OrderLimit`): Höchstpreis der Liste oder Kaufen bis aus dem Einkaufen, sonst Richtpreis plus Gewinnspanne wie beim gleitenden Limit, mit Höchstens.
+  - Am Auktionshaus fragt die Ansicht die Zutaten zum Kaufen reihum ab (`Buy.OrderSearchRows`), jede einmal, ohne Händlerware.
+  - Tests: Preisgrenze, Abfrage, Plan, Zelle, Kauf, Einzelstück, zu teuer, Rückweg zu den Listen (`test_broker.lua`).
+
 ## 0.184.0
 
 Kurz: In „Nach Rezept“ erkennt Broker Zutaten, die einer deiner Charaktere selbst herstellen kann. Er nimmt den günstigeren Weg und listet bei Herstellen deren Zutaten darunter. Anklicken und „Selbst herstellen“ ändert die Wahl.

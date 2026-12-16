@@ -8433,4 +8433,75 @@ end)()
   B.Refresh()
 end)()
 
+-- ===== 0.185: Nach Rezept, Kaufen mit einem Klick und Naechstes kaufen =====
+;(function()
+  local B, O = ns.Buy, ns.Orders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders
+  local keepRec, keepSel, keepLimitOf, keepGlide = O.RecipeFor, B.selected, B.LimitOf, ns.Quick.GlideLimit
+  local keepAH, keepOpen, keepBuying, keepMerchant = rawget(_G, "C_AuctionHouse"), ns.Scan.ahOpen, B.buying, ns.Merchant
+  local keepLive = { [5101] = B.live[5101], [5102] = B.live[5102] }
+  ns.Stock.Counts = function() return 0, 0, 0, 0 end
+  O.RecipeFor = function() return nil end
+  ns.Merchant = nil
+  local LIM = { [5101] = 100 }
+  B.LimitOf = function(key) return LIM[key] end
+  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod:AddOrder({ r = 8001, out = 8101, name = "Erster", mats = { { id = 5101, q = 4 } }, count = 2 })
+  mod:AddOrder({ r = 8002, out = 8102, name = "Zweiter", mats = { { id = 5101, q = 2 }, { id = 5102, q = 1 } }, count = 1 })
+  O.List()[2].t = O.List()[1].t + 1
+  B.live[5101], B.live[5102] = nil, nil
+  -- Preisgrenze: Liste oder Kaufen bis, sonst gleitend (Richtpreis plus Spanne)
+  ns.Quick.GlideLimit = function() return 77.6 end
+  check(B.OrderLimit(5101, {}) == 100 and B.OrderLimit(5102, {}) == 77 and B.OrderLimit(5102, nil) == nil, "0.185: Preisgrenze Liste, sonst gleitend")
+  ns.Quick.GlideLimit = function() return nil end
+  mod.char.listOrders = true
+  B.Refresh()
+  local rows = B.itemList:GetItems()
+  check(rows[2].cell:find(ns.L.ORD_CELL_ASK, 1, true) and B.NextOrderRow() == nil, "0.185: ohne Abfrage: wird abgefragt, nichts zum Kaufen")
+  local sr = B.OrderSearchRows()
+  check(#sr == 2 and sr[1].key == 5101 and sr[2].key == 5102, "0.185: jede Zutat einmal abfragen")
+  check(B.itemList.heads[B.BUY_COL].text == ns.L.ORD_COL_BUY and B.nextBar.shown, "0.185: Spalte heisst Kaufen, Naechstes kaufen sichtbar")
+  -- Abfrage da: Massenware, 10 fehlen (8 + 2), Grenze 100
+  B.live[5101] = { commodity = true, t = time(), rows = { { price = 50, qty = 4, own = 0 }, { price = 80, qty = 10, own = 0 }, { price = 200, qty = 5, own = 0 } } }
+  B.live[5102] = { commodity = false, t = time(), rows = { { price = 300, qty = 1, own = 0, ids = { 77 } } } }
+  B.Refresh()
+  rows = B.itemList:GetItems()
+  local r = rows[2]
+  check(r.plan and r.plan.qty == 10 and r.plan.cost == 4 * 50 + 6 * 80, "0.185: Plan bis zur Grenze fuer alle Auftraege")
+  check(r.missing == 10 and B.OrderPlan(r).qty == 10, "0.185: ein Klick kauft, was allen Auftraegen fehlt")
+  check(r.cell:find("10", 1, true) and r.cell:find("|cffffd100", 1, true), "0.185: Zelle Kaufen mit Menge und Preis")
+  check(rows[5].key == 5102 and rows[5].cell:find(ns.L.ORD_CELL_NOLIMIT, 1, true), "0.185: ohne Preisgrenze kein Kauf")
+  check(B.NextOrderRow() == r, "0.185: Naechstes kaufen nimmt die erste Zeile")
+  check(B.nextButton:IsEnabled() ~= false and B.nextButton.text:find("10", 1, true), "0.185: Knopf mit Menge")
+  -- Kauf am Auktionshaus
+  local started
+  C_AuctionHouse = { StartCommoditiesPurchase = function(id, q) started = { id, q } end, PlaceBid = function() end }
+  ns.Scan.ahOpen = false
+  check(B.BuyRow(r) == false and started == nil, "0.185: nur am Auktionshaus")
+  ns.Scan.ahOpen = true
+  B.buying = nil
+  check(B.BuyRow(r) and started and started[1] == 5101 and started[2] == 10 and B.buying.name and not B.buying.name:find("^ "), "0.185: Klick startet den Kauf der fehlenden Menge")
+  B.buying = nil
+  -- Einzelstueck mit Preisgrenze
+  LIM[5102] = 400
+  B.Refresh()
+  rows = B.itemList:GetItems()
+  check(rows[5].plan and rows[5].plan.qty == 1 and rows[5].plan.auctionID == 77, "0.185: Einzelstueck, eine Auktion je Klick")
+  -- zu teuer
+  LIM[5101], LIM[5102] = 40, 100
+  B.Refresh()
+  rows = B.itemList:GetItems()
+  check(rows[2].cell:find(ns.L.ORD_CELL_EXPENSIVE, 1, true) and B.NextOrderRow() == nil, "0.185: zu teuer bleibt rot stehen")
+  check(B.nextButton.text == ns.L.ORD_NEXT_NONE, "0.185: Knopf ohne Kauf")
+  -- zurueck zu einer Liste: Spalte und Leiste wie bisher
+  mod.char.listOrders = nil
+  B.Refresh()
+  check(B.itemList.heads[B.BUY_COL].text == ns.L.BUY_COL_BEST and not B.nextBar.shown, "0.185: Listen ohne Kaufen-Leiste")
+  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  O.RecipeFor, B.selected, B.LimitOf, ns.Quick.GlideLimit = keepRec, keepSel, keepLimitOf, keepGlide
+  C_AuctionHouse, ns.Scan.ahOpen, B.buying, ns.Merchant = keepAH, keepOpen, keepBuying, keepMerchant
+  B.live[5101], B.live[5102] = keepLive[5101], keepLive[5102]
+  B.Refresh()
+end)()
+
 print("ALLE TESTS OK")

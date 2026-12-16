@@ -484,6 +484,7 @@ function B.OrderRows()
         else
             local nm = ns.Data.ItemName(r.key, e) or ns.GetItemInfo(r.key) or ("#" .. tostring(r.key))
             r.lname = W.Lower(nm)
+            r.plain = nm
             r.stock = B.Stock(r.key)
             local w = O.Ways()[r.key]
             r.way = w and B.Way(w, r.key, r.stock) or 0
@@ -492,14 +493,120 @@ function B.OrderRows()
                 r.best, r.bestVendor, r.live = r.cost, false, true
             else
                 r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. nm
-                r.limit = B.LimitOf(r.key, nil)
                 r.best, r.bestVendor, r.live = O.Price(r.key)
                 r.total = plan.total[r.key]
                 if r.bestVendor then r.vendorP = r.best end
+                -- ab 0.185: Kaufen mit einem Klick, Text der Spalte Kaufen
+                local lv = B.live[r.key]
+                r.limit = B.OrderLimit(r.key, lv and lv.rows)
+                r.missing = plan.buy[r.key] or 0
+                r.plan = B.OrderPlan(r, r.missing)
+                r.cell = B.BuyCell(r)
             end
         end
     end
     return plan.rows
+end
+
+-- ab 0.185 (Bauabschnitt 3): Kaufen mit einem Klick in Nach Rezept.
+-- Preisgrenze: Hoechstpreis aus der Liste oder Kaufen bis aus dem Einkaufen (B.LimitOf), sonst Richtpreis plus
+-- Gewinnspanne wie beim gleitenden Limit, mit Hoechstens (Quick.GlideLimit).
+function B.OrderLimit(key, rows)
+    local v = B.LimitOf(key, nil)
+    if v then return v end
+    local Q = ns.Quick
+    if Q and Q.GlideLimit and rows then
+        local ok, g = pcall(Q.GlideLimit, key, rows)
+        if ok and Num(g) and g > 0 then return math.floor(g) end
+    end
+    return nil
+end
+
+-- Was ein Klick kaufen wuerde: { qty, cost, limit, commodity, auctionID, price }, nil ohne Abfrage oder Grenze.
+-- need = was den Auftraegen fehlt (sonst aus Orders.Missing)
+function B.OrderPlan(row, need)
+    if not (row and row.key) then return nil end
+    local live = B.live[row.key]
+    if not live then return nil end
+    local limit = B.OrderLimit(row.key, live.rows)
+    if not limit then return nil end
+    need = need or (ns.Orders and ns.Orders.Missing(row.key)) or 0
+    local plan = { qty = 0, cost = 0, limit = limit, commodity = live.commodity }
+    if need <= 0 then return plan end
+    if live.commodity then
+        local left = need
+        for _, r in ipairs(live.rows) do
+            local q = math.min(left, r.qty - math.min(r.own or 0, r.qty))
+            if r.price <= limit and q > 0 then plan.qty, plan.cost, left = plan.qty + q, plan.cost + q * r.price, left - q end
+        end
+    else
+        for _, r in ipairs(live.rows) do
+            if r.price <= limit and r.ids and r.ids[1] and (r.qty - math.min(r.own or 0, r.qty)) > 0 then
+                plan.auctionID, plan.price, plan.qty, plan.cost = r.ids[1], r.price, 1, r.price
+                break
+            end
+        end
+    end
+    return plan
+end
+
+-- Text der Spalte Kaufen fuer eine Zutat zum Kaufen
+function B.BuyCell(r)
+    if r.need == 0 or (r.missing or 0) == 0 then return GREY .. L.ORD_CELL_DONE .. "|r" end
+    if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(r.best) end
+    if not B.live[r.key] then return GREY .. L.ORD_CELL_ASK .. "|r" end
+    local p = r.plan
+    if not p then return GREY .. L.ORD_CELL_NOLIMIT .. "|r" end
+    if p.qty > 0 then return "|cffffd100" .. L.ORD_CELL_BUY:format(p.qty, Money(p.cost)) .. "|r" end
+    return RED .. L.ORD_CELL_EXPENSIVE .. "|r"
+end
+
+-- Zutaten, die Nach Rezept abfragen soll: zum Kaufen, mit Fehlt, jede einmal, nicht vom Haendler
+function B.OrderSearchRows()
+    local out, seen = {}, {}
+    for _, r in ipairs(B.OrderRows()) do
+        if r.kind == "mat" and r.how ~= "craft" and (r.missing or 0) > 0 and not r.bestVendor and not seen[r.key] then
+            seen[r.key] = true
+            out[#out + 1] = r
+        end
+    end
+    return out
+end
+
+-- Erste Zeile, die ein Klick jetzt kaufen kann (Reihenfolge der Ansicht)
+function B.NextOrderRow()
+    if not (B.itemList and B.OrdersOn()) then return nil end
+    for _, r in ipairs(B.itemList:GetItems()) do
+        if r.kind == "mat" and r.how ~= "craft" and not r.bestVendor and r.plan and r.plan.qty > 0 then return r end
+    end
+    return nil
+end
+
+-- Eine Zeile kaufen (Klick in die Spalte Kaufen oder Naechstes kaufen)
+function B.BuyRow(r)
+    if not (r and r.kind == "mat") or r.how == "craft" then return false end
+    if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
+    B.selected = r
+    if B.itemList then B.itemList:Select(r) end
+    if not B.live[r.key] then B.Select(r); mod:Print(L.ORD_ASKING); return false end
+    B.Buy()
+    return B.buying ~= nil
+end
+
+function B.UpdateNext()
+    if not B.nextBar then return end
+    local on = B.OrdersOn()
+    B.nextBar:SetShown(on)
+    if B.panel then B.panel:SetPoint("BOTTOMRIGHT", 0, on and B.NEXT_H or 0) end
+    if not on then return end
+    local r = B.NextOrderRow()
+    if r then
+        B.nextButton:SetText(L.ORD_NEXT:format(r.plan.qty, r.plain or "", Money(r.plan.cost)))
+        B.nextButton:Enable()
+    else
+        B.nextButton:SetText(L.ORD_NEXT_NONE)
+        B.nextButton:Disable()
+    end
 end
 
 function B.ListRows(list)
@@ -844,7 +951,7 @@ end
 
 -- Liste nacheinander live abfragen
 function B.SearchList()
-    local rows = B.ListRows()
+    local rows = B.OrdersOn() and B.OrderSearchRows() or B.ListRows()   -- ab 0.185: in Nach Rezept die Zutaten zum Kaufen
     if #rows == 0 or not AHOpen() or B.run then return end
     B.run = { rows = rows, i = 0 }
     B.NextSearch()
@@ -976,6 +1083,7 @@ end
 -- Was wuerde "Kaufen" tun? { qty, cost, limit, commodity, auctionID, price }
 function B.Plan(row)
     if not row then return nil end
+    if row.kind == "mat" then return B.OrderPlan(row) end   -- ab 0.185: Zutat eines Auftrags
     local live = B.live[row.key]
     if not live then return nil end
     local limit = row.limit
@@ -1026,13 +1134,14 @@ function B.Buy()
     if not plan or plan.qty < 1 then mod:Print(L.BUY_NOTHING); return end
     local ah = AHApi()
     local id = ns.Data.ItemID(row.key)
+    local name = row.plain or row.name   -- ab 0.185: Zutaten in Nach Rezept sind eingerueckt
     if plan.commodity then
         local ok = pcall(ah.StartCommoditiesPurchase, id, plan.qty)
         if not ok then mod:Print(L.BUY_FAILED); return end
-        B.buying = { kind = "commodity", id = id, qty = plan.qty, limit = plan.limit, name = row.name, key = row.key, t = time() }
+        B.buying = { kind = "commodity", id = id, qty = plan.qty, limit = plan.limit, name = name, key = row.key, t = time() }
     else
-        B.buying = { kind = "item", auctionID = plan.auctionID, price = plan.price, name = row.name, key = row.key, t = time() }
-        Ask(L.BUY_ASK_ITEM:format(row.name, Money(plan.price)), function()
+        B.buying = { kind = "item", auctionID = plan.auctionID, price = plan.price, name = name, key = row.key, t = time() }
+        Ask(L.BUY_ASK_ITEM:format(name, Money(plan.price)), function()
             local ok = pcall(ah.PlaceBid, plan.auctionID, plan.price)
             if not ok then B.buying = nil; mod:Print(L.BUY_FAILED) end
         end, function() B.buying = nil; B.UpdateView() end)
@@ -1110,6 +1219,9 @@ function B.Refresh()
         if B.itemList.sortKey == "pos" then B.itemList.sortKey = "name" end
         B.itemList:SetData(B.ListRows())
     end
+    -- ab 0.185: in Nach Rezept heisst die Spalte Kaufen, unten Naechstes kaufen
+    local bh = B.itemList.heads and B.itemList.heads[B.BUY_COL]
+    if bh and bh.SetText then bh:SetText(B.OrdersOn() and L.ORD_COL_BUY or L.BUY_COL_BEST) end
     B.UpdateBadge()
     if B.allChars then
         local has = ns.Stock.Ledger() ~= nil
@@ -1185,6 +1297,7 @@ function B.UpdateView()
     else
         B.itemBar:Hide()
     end
+    B.UpdateNext()   -- ab 0.185
     B.StartTick()   -- ab 0.140: laufende Abfrage statt Knopf
     if B.run then B.listStatus:SetText(GREY .. L.BUY_SEARCHING:format(B.run.i, #B.run.rows) .. "|r")
     else B.listStatus:SetText("") end
@@ -1338,9 +1451,11 @@ end
 
 -- Ueber der Spalte x? Die Tabelle meldet nur die Zeile, darum ueber den Spaltenkopf (wie Beobachten)
 B.DEL_COL = 6
-function B.OverDelete()
+B.BUY_COL = 5   -- ab 0.185: Spalte Guenstigstes, in Nach Rezept Kaufen
+function B.OverDelete() return B.OverColumn(B.DEL_COL) end
+function B.OverColumn(col)
     if not GetCursorPosition then return false end
-    local h = B.itemList and B.itemList.heads and B.itemList.heads[B.DEL_COL]
+    local h = B.itemList and B.itemList.heads and B.itemList.heads[col]
     local left, right = h and h.GetLeft and h:GetLeft(), h and h.GetRight and h:GetRight()
     local scale = h and h.GetEffectiveScale and h:GetEffectiveScale() or 1
     local x = GetCursorPosition()
@@ -1391,6 +1506,7 @@ end
 --   unten   Kaufzeile: was der Klick kauft, "Im Markt zeigen", Gold-Knopf "Kaufen"
 -- Linksklick waehlt, Doppelklick zeigt im Markt, Rechtsklick oeffnet das Gegenstandsmenue (Go.Click).
 B.LEFT_W = 240
+B.NEXT_H = 40   -- ab 0.185: Hoehe der Leiste Naechstes kaufen
 B.FORM_X = 30   -- ab 0.74: Formularzeilen etwas eingerueckt, damit die grauen Zusaetze nicht ueber den Rand ragen
 
 -- Peon.UI-Tabelle mit den Aufrufen, die B.Refresh nutzt
@@ -1533,6 +1649,17 @@ function B.Build(c)
     right:SetPoint("TOPLEFT", lp, "TOPRIGHT", 2, 0)
     right:SetPoint("BOTTOMRIGHT", 0, 0)   -- ab 0.136 ohne Kaufzeile
     B.panel = right
+    -- ab 0.185: Nach Rezept, unten Naechstes kaufen (ein Klick je Kauf)
+    B.nextBar = CreateFrame("Frame", nil, c)
+    B.nextBar:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, -B.NEXT_H)
+    B.nextBar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    B.nextBar:SetHeight(B.NEXT_H)
+    B.nextButton = UI.Button(B.nextBar, L.ORD_NEXT_NONE, 360, function()
+        mod:Call("Einkaufen", function() B.BuyRow(B.NextOrderRow()) end)
+    end, "gold")
+    B.nextButton:SetPoint("RIGHT", -4, 0)
+    UI.SetTooltip(B.nextButton, { L.ORD_NEXT_TITLE, L.ORD_NEXT_TIP })
+    B.nextBar:Hide()
     B.itemList = Adapt(UI.Table(right, {
         columns = {
             -- ab 0.136: erledigte Zeilen grau (bleiben stehen, bis man sie mit x loescht)
@@ -1557,6 +1684,7 @@ function B.Build(c)
               format = function(v, r) return B.Dim(v and Money(v) or "–", r) end },
             { key = "best", title = L.BUY_COL_BEST, width = 130, align = "RIGHT",
               format = function(v, r)
+                  if r and r.cell then return r.cell end   -- ab 0.185: Nach Rezept, Spalte Kaufen
                   if not v then return "–" end
                   if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(v) end
                   return B.Dim(Money(v), r, not r.live)
@@ -1570,6 +1698,7 @@ function B.Build(c)
         onClick = function(r, button)
             if button == "RightButton" then ns.Go.Menu(r, B.panel); return end
             if B.OverDelete() then B.clickKey = nil; mod:Call("Einkaufsliste", B.DeleteRow, r); return end
+            if r.cell and B.OverColumn(B.BUY_COL) then B.clickKey = nil; mod:Call("Einkaufen", B.BuyRow, r); return end   -- ab 0.185
             local now = GetTime and GetTime() or 0
             if B.clickKey == r.key and B.clickOrder == r.order and now - (B.clickT or 0) <= (ns.Go.DOUBLE or 0.4) then
                 B.clickKey = nil

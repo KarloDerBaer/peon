@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Kaufen mit einem Klick in Nach Rezept (Broker 0.185.0)
+
+- **Ein Klick kauft, was allen Aufträgen zusammen fehlt**, nicht nur dem Auftrag der Zeile (Claude, Konzept: gleiche Zutaten nur einmal kaufen).
+- **Kein Knopf je Zeile, sondern die Spalte Kaufen** (in „Nach Rezept“ an der Stelle von Günstigstes), weil die Tabelle keine Knöpfe in Zeilen kennt. Der Klick in die Spalte wirkt wie ein Knopf (Claude).
+- **Ohne Preisgrenze kein Kauf** („keine Preisgrenze“), damit nie ohne Grenze gekauft wird (Claude).
+
 ## 16.12.2026: Selbst herstellen in Nach Rezept (Broker 0.184.0, Profession 0.10.0)
 
 - **Günstigerer Weg** (Claude, im Rahmen der Freigabe): Herstellen, wenn die Zutaten zu Kaufpreisen je Stück weniger kosten als der Kauf oder es den Gegenstand nicht zu kaufen gibt. Fehlt der Preis einer Zutat, wird gekauft. Verglichen wird nur eine Stufe, die Zutaten zählen mit ihrem Kaufpreis.
