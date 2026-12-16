@@ -47,6 +47,7 @@ Alle Teile hängen an einem gemeinsamen Kern und haben ihre Einstellungen unter 
 | **Peon_Bags** | Taschen, Bank und Gildenbank in je einem Fenster mit Suche und Sortierung. | `/peon bags` |
 | **Peon_Profession** | Guide zum Leveln der Berufe mit Preisen und Einkaufsliste von Broker, Codex für Rezepte und Sammelgebiete, Rezepte deiner Freunde. | `/prof` |
 | **Peon_Warhorn** | Gruppen, Dungeons und Raids: Gruppensuche mit Filtern nach Rolle, Klasse und Stufe, Eintragen, Wer-Liste und Flüstervorlagen. | `/warhorn` |
+| **Peon_Tribute** | Viele Abgaben derselben wiederholbaren Quest an einem NPC hintereinander, für Ruf oder Währung. Zeigt am NPC-Fenster mögliche Abgaben, Ruf und Belohnung, mit Rufgrenze und fester Belohnung. | `/tribute` |
 | **Peon_Fishing** | Angelmodus mit Ausrüstungswechsel, Angeln per Doppelklick oder Taste, Köder, Warnton. | `/fp` |
 | **Peon_ClassBuddy** | Kleine Helfer je Klasse. Schurke: runde Combo-Punkte über dem Namensschild des Gegners. Hexenmeister: überzählige Seelensplitter vernichten. Hat Peon_ComboPoints abgelöst, der Manager entfernt es von selbst. | `/peon classbuddy` |
 | **Peon_Panel** | Leiste oben am Bildschirm und verschiebbares Panel für die Symbole der Peon-Addons, mit kurzen Texten wie Gold oder freien Taschenplätzen. Dazu Einträge wie XP, Zone, Koordinaten, Uhr und Haltbarkeit. Beide lassen sich aufklappbar machen. | `/peon panel` |

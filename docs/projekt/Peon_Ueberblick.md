@@ -46,7 +46,7 @@ Versionen stehen in den TOC-Dateien und in `Peon_Stand.md` (hier nicht, damit ni
 | Peon_Panel (Leiste und Panel) | `PeonPanelDB` | /peon panel |
 | Peon_Mover (Fenster verschieben) | `PeonMoverDB` | /peon mover |
 | Peon_Feedback (Rückmeldungen im Spiel) | `PeonFeedbackDB` | /feedback |
-| Peon_Tribute (Abgaben an NPC, nur Entwicklung) | `PeonTributeDB` | /tribute |
+| Peon_Tribute (Abgaben an NPC) | `PeonTributeDB` | /tribute |
 
 **Peon_Bridge und Peon Manager (ab 31.10.2026):** Die Bridge ist die Verbindung zwischen Spiel und Manager. Inhalte melden sich in der Bridge als Kanal an (`ns.RegisterChannel`, intern im Addon, nicht Teil der Kern-API), der erste ist `broker`. Der Manager schaltet Kanäle über `Data.lua` frei (`PeonBridgeData.fmt = 2`, `channels = { broker = true }`). Ohne Freischaltung zeichnet die Bridge nichts auf und liefert Broker keine Werte, Broker rechnet dann selbst. Format und Plan: `docs\konzepte\manager\Peon_GitHub_Design.md`.
 
@@ -300,8 +300,7 @@ UI.BottomTabs(win, { { "a", "Übersicht" } }, fn):Select("a"); UI.StatusBar(win)
 - Fehler, die ein Modul mit `mod:Call` abfängt, landen nur im Chat und nicht im BugGrabber. Broker merkt Scan-Fehler in `PeonBrokerDB.lastScanError`, Peon_Bridge in `PeonBridgeDB.errors` (bis 0.3.0 Peon_Client in `PeonClientDB.errors`).
 - Debug-Logs landen in den SavedVariables und können direkt aus WTF gelesen werden (z. B. `Peon_Fishing.lua` → `PeonFishingDB.debugLog`).
 - Vor größeren Änderungen die Entscheidungen mit KarloDerBaer abstimmen; Texte deutsch und ohne Fachjargon.
-- **Release-Pakete bauen:** `node scripts/build_release.js` (Zips, Manifest, Text), Einstellungen in `scripts
-elease.json`. Ein neues Addon muss dort eingetragen werden, sonst bricht der Bau ab. Jede Version in einer TOC braucht einen Abschnitt `## <Version>` im Changelog.
+- **Release-Pakete bauen:** `node scripts/build_release.js` (Zips, Manifest, Text), Einstellungen in `scripts/release.json`. Ein neues Addon muss dort eingetragen werden, sonst bricht der Bau ab. Jede Version in einer TOC braucht einen Abschnitt `## <Version>` im Changelog.
 - **Manager oder Entwicklung (auch bei laufendem WoW, danach `/reload`):** `scripts\junctions.cmd` zeigt den Zustand. `junctions.cmd manager [Module]` macht aus Junctions echte Ordner, der Peon Manager aktualisiert sie dann wie bei allen anderen. `junctions.cmd entwicklung [Module]` macht aus echten Ordnern Junctions, Änderungen im Repo sind dann nach `/reload` im Spiel, der Manager lässt diese Addons in Ruhe. Der echte Ordner wandert dabei ins Archiv.
 - **Release in zwei Schritten:** Erst ein Tag `vJJJJ.MM.TT-test` (Vorabversion, nur Kanal Test). KarloDerBaer aktualisiert im Manager und prüft. Danach derselbe Stand als `vJJJJ.MM.TT`. Vorabversionen sind öffentlich sichtbar, das Repo ist öffentlich. Veröffentlicht wird nur nach Rücksprache.
 - **Nach jeder Arbeit:** Version in der TOC erhöhen, `docs\changelog\<Modul>.md`, `Peon_Stand.md` und bei Bedarf `Peon_Entscheidungen.md` aktualisieren, Tests, Commit.

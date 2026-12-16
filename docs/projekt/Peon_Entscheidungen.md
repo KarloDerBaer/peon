@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Peon_Tribute ins Release (0.4.0)
+
+- **Tribute kommt mit der nächsten Vorabversion in den Kanal Test** (KarloDerBaer). `local` in `scripts/release.json` entfällt, T1 bis T4 sind umgesetzt.
+- **Rufgrenze je Fraktion statt je Quest** (Claude): Mehrere Quests derselben Fraktion teilen sich die Grenze. Sie bleibt bei „Standardwerte“ wie die gemerkten Quests.
+- **Feste Belohnung erst nach dem ersten Halt wählbar** (Claude): Die Namen der Belohnungen kennt Tribute erst aus dem Belohnungsfenster.
+
 ## 16.12.2026: Umbau Nach Rezept (Konzept `Peon_Broker_Einkaufsliste_Rezept.md`, Abschnitt 7)
 
 - **Kein Höchstpreis in Nach Rezept, nur eine Bewertung** Günstig, Normal, Teuer gegen den üblichen Bereich (KarloDerBaer). Kein Kauf wird blockiert.
@@ -123,8 +129,7 @@ Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, 
 - **Kein Code aus anderen Addons** (Claude): Turn In, ForeverAutoQuest und FastQuestTurnIn dienten nur als Vorbild für die Idee.
 - **Serie über erneutes Ansprechen** (Claude, nach dem Test bei Marcy Baker): Das Spiel schließt das Fenster nach jeder Abgabe, und ein Addon darf einen NPC nicht selbst ansprechen. Deshalb wartet die Serie bis zu 60 Sekunden auf das nächste Ansprechen und gibt dann von selbst ab. Die Tribute-Taste wird solange auf Blizzards „Mit Ziel interagieren“ umgelegt, so reicht eine Taste je Abgabe.
 - **Schublade statt freiem Feld** (KarloDerBaer): am Rand des NPC-Fensters, eingefahren nur das Logo. Ab 0.3.0 startet sie eingefahren (KarloDerBaer).
-- **Erst nur Entwicklung** (Claude): `local` in `scripts
-elease.json`, bis KarloDerBaer das Modul am NPC getestet hat.
+- **Erst nur Entwicklung** (Claude): `local` in `scripts/release.json`, bis KarloDerBaer das Modul am NPC getestet hat.
 
 ## 02.12.2026: Bags, Fenster „Einstellen“ (Konzept `Peon_Bags_Einstellen.md`)
 
