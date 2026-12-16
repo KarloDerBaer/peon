@@ -2,6 +2,13 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.186.1
+
+Kurz: Im Markttausch ragt die Überschrift „Nach Fraktion“ nicht mehr in die Unterreiter.
+
+- 0.186.1 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Behoben, Überschrift im Markttausch** (`Trade.BuildList`): Die Überschrift der oberen Liste saß genau an der Unterkante der Unterreiter, deren Grafik etwas tiefer reicht. Überschrift und Liste stehen jetzt 6 Punkte tiefer.
+
 ## 0.186.0
 
 Kurz: Stellst du ein Rezept aus „Nach Rezept“ her, zählt der Auftrag mit jedem Stück herunter. Bei 0 steht er grau als „fertig“ da, bis du ihn löschst.

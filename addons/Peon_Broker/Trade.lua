@@ -608,8 +608,10 @@ function T.BuildList(c, top)
         local title = UI.Text(holder, "label", "")
         local p = UI.Panel(holder, "list", true)
         if i == 1 then
-            title:SetPoint("TOPLEFT", 6, -2)
-            p:SetPoint("TOPLEFT", 0, -18)
+            -- ab 0.186.1 (Obsidian KarloDerBaer 16.12.2026): 8 Punkte Abstand nach oben, bei -2 ragte die Ueberschrift
+            -- in die Unterreiter (deren Grafik reicht unter die Oberkante des Bereichs)
+            title:SetPoint("TOPLEFT", 6, -8)
+            p:SetPoint("TOPLEFT", 0, -24)
             p:SetPoint("BOTTOMRIGHT", holder, "RIGHT", 0, 4)
         else
             title:SetPoint("TOPLEFT", holder, "LEFT", 6, -2)
