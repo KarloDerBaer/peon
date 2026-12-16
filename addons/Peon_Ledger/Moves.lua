@@ -181,7 +181,8 @@ function M.Prune(now)
             local wk = date("%Y-%W", e.t)
             local w = r.weeks[wk]
             if type(w) ~= "table" then w = {}; r.weeks[wk] = w end
-            local key = tostring(e.c) .. "|" .. tostring(e.k) .. "|" .. tostring(e.id or 0)
+            -- ab 0.20: ausgeglichene Kosten (Check.ZeroCost) eigene Art, die Kontrollrechnung zaehlt sie nicht
+            local key = tostring(e.c) .. "|" .. tostring(e.cz and "diffcz" or e.k) .. "|" .. tostring(e.id or 0)
             local s = w[key]
             if type(s) ~= "table" then s = {}; w[key] = s end
             if e.n then s.n = (s.n or 0) + e.n end

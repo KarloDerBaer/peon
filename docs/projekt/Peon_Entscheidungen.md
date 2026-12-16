@@ -3,6 +3,23 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Durchschnittskosten, Bauabschnitt 1 (Ledger 0.20.0)
+
+- **Kosten ohne Bestand gleicht eine eigene Abweichung aus** (Claude, Konzept B): Sie trägt `cz` und zählt in der Kontrollrechnung nicht zum Bestand, in den Wochensummen steht sie unter `diffcz`. Sonst würde die nächste Kontrollrechnung den Ausgleich als neue Abweichung zurückbuchen.
+- **Nimmt eine Abweichung den letzten Bestand, sind die restlichen Kosten Verlust** im Handelsgewinn (Claude, Konzept B). Eine Abweichung, die nur einen Teil nimmt, bleibt wie bisher ohne Wirkung auf den Gewinn.
+- **„Davon in laufenden Auktionen“ im Buch ohne Posten** (Claude): Gezählt wird ein Bestand, dessen letzter Kauf im Auktionshaus im gewählten Zeitraum lag. Vorher zählte jeder Posten nach seinem Datum.
+- **Abweichung mehr bleibt Startbestand** (Claude): Kosten 0 und Beute wie im Konzept, dazu wie bisher als Startbestand gezählt, damit Herstellen nur aus solchen Stücken Startbestand bleibt.
+
+## 16.12.2026: Zahlen in Broker und Ledger vereinfachen (Konzept `Peon_Ledger_Durchschnitt.md`)
+
+- **Durchschnittskosten je Charakter statt Posten** (KarloDerBaer, Vorschlag A): eine Kostenzahl an jeder Stelle. Die Reihenfolge neueste oder älteste zuerst entfällt. Ersetzt die Posten nach `Peon_Ledger_Zuordnen.md`.
+- **Bestand 0 heißt Kosten 0** (KarloDerBaer, B): Rest wird Verlust.
+- **Gewinn heißt Erlös minus Kosten, überall gleich** (KarloDerBaer, C): Beute zählt voll als Gewinn, Handel und Beute getrennt nur im Buch. Ändert die Regel aus `Peon_Ledger_Buch_AH.md`, nach der Beute nicht zum Gewinn zählt.
+- **Einstellgebühren erst bei Verlust als Kosten** (KarloDerBaer, D).
+- **Verlorene Einstellgebühren in die Kosten des Gegenstands** (KarloDerBaer): Bei Ablauf oder Abbruch steigt der Durchschnitt, ohne Bestand sind sie sofort Verlust. Die Zeile „Offene Gebühren“ entfällt. Verworfen: eigene Zeile, abgezogen beim nächsten Verkauf.
+- **Buch rückwirkend neu gerechnet** (Claude, KarloDerBaer ohne Einwand): Sonst passen alte und neue Tage nicht zusammen.
+- **Keine Rechnung im Tooltip** (KarloDerBaer, Vorschlag E nicht gewählt).
+
 ## 16.12.2026: Einkaufsliste je Charakter (Broker 0.187.0)
 
 - **Eigene Liste je Charakter** (KarloDerBaer): Jeder Charakter sieht und füllt nur seine eigenen Aufträge. Verworfen: gemeinsame Übersicht mit Zuordnung je Charakter. Das ersetzt die accountweite Speicherung aus dem Konzept.

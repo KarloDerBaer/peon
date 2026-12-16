@@ -113,32 +113,27 @@ function mod:StockOthers(id)
     return n
 end
 
--- Kosten eines Gegenstands (ab 0.7, Zuordnen): naechstes Stueck, Durchschnitt, Stueck mit Posten, Lagerwert
--- (Kupfer, je Stueck mit Nachkommastellen); nil ohne Posten
+-- Kosten eines Gegenstands (ab 0.7): Kosten je Stueck, Durchschnitt, Stueck, Lagerwert (Kupfer, je Stueck mit
+-- Nachkommastellen); nil ohne Bestand. Ab 0.20 sind die ersten beiden Werte gleich (Durchschnitt je Charakter).
 function mod:Cost(id, char)
     if not ns.Cost then return nil end
     local info = ns.Cost.Info(id, char)
     if not info then return nil end
-    return info.next, info.avg, info.n, info.value
+    return info.avg, info.avg, info.n, info.value
 end
 
--- Markttausch (ab 0.17): Posten eines Charakters nach dem Haus, in dem sie gekauft wurden.
+-- Markttausch (ab 0.17): Bestand eines Charakters aus Kaeufen nach dem Haus, in dem sie gekauft wurden.
 -- Rueckgabe { [itemID] = { f = Stueck aus dem eigenen Haus, n = Stueck aus dem neutralen } }, nur Gegenstaende mit
--- solchen Posten. Ohne char der eingeloggte Charakter.
+-- solchen Stueck. Ohne char der eingeloggte Charakter. Ab 0.20 aus den Feldern hf und hn des Bestands.
 function mod:HouseLots(char)
     if not ns.Cost then return {} end
     local st = ns.Cost.State()
     local x = st and st.chars and st.chars[char or ns.CharName()]
     local out = {}
-    if type(x) ~= "table" or type(x.lots) ~= "table" then return out end
-    for id, q in pairs(x.lots) do
-        for _, lot in ipairs(q) do
-            if lot.h == "f" or lot.h == "n" then
-                local o = out[id]
-                if not o then o = { f = 0, n = 0 }; out[id] = o end
-                o[lot.h] = o[lot.h] + (lot.n or 0)
-            end
-        end
+    if type(x) ~= "table" or type(x.stock) ~= "table" then return out end
+    for id, rec in pairs(x.stock) do
+        local f, n = rec.hf or 0, rec.hn or 0
+        if f >= 0.5 or n >= 0.5 then out[id] = { f = math.floor(f + 0.5), n = math.floor(n + 0.5) } end
     end
     return out
 end

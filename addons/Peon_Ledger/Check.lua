@@ -21,7 +21,8 @@ ns.Check = K
 
 K.PLACES = { "bags", "bank", "auctions", "equip" }   -- Anfangsbestand (alle Orte)
 K.OUTSIDE = { "bags", "bank", "equip" }              -- ab 0.18.1: gelesener Stand ohne Auktionen
-K.SKIP = { posted = true, ahback = true, ahreturn = true, aucfix = true }   -- nur Umbuchung zwischen Taschen und Auktionen
+K.SKIP = { posted = true, ahback = true, ahreturn = true, aucfix = true,   -- nur Umbuchung zwischen Taschen und Auktionen
+           diffcz = true }   -- ab 0.20: Kosten ausgeglichen (K.ZeroCost), in den Wochensummen unter dieser Art
 -- ab 0.18.1: Wirkung einer Bewegung auf die Ware im Auktionshaus (Faktor fuer n). Eingestellt (n minus) kommt
 -- hinein, zurueck (n plus) und verkauft (n minus) gehen hinaus.
 K.LISTED = { posted = -1, ahreturn = -1, ahback = -1, ahsold = 1 }
@@ -70,7 +71,7 @@ function K.Expected(name)
         end
     end
     for _, e in ipairs(ns.Moves.List()) do
-        if e.c == name then Use(e.k, e.id, e.n, e.m) end
+        if e.c == name and not e.cz then Use(e.k, e.id, e.n, e.m) end
     end
     -- Ware im Auktionshaus abziehen, zwischen null und dem ganzen Bestand. Unter null: Verkaeufe von Ware, deren
     -- Einstellen Ledger nicht kannte. Ueber dem Bestand: Ledger hat mehr eingestellt als gezaehlt (alte
@@ -141,6 +142,39 @@ function K.Book(name)
     mod:Dbg(("Kontrollrechnung %s: %d Abweichungen verbucht"):format(name, n))
     K.last = K.Run(name)
     return n
+end
+
+-- Bestand 0 heisst Kosten 0 (ab 0.20, Konzept Peon_Ledger_Durchschnitt.md B): Hat der Charakter einen Gegenstand
+-- nirgends mehr (Taschen, Bank, Ausruestung, Auktionen, Post, unterwegs, auch nicht laut Bewegungen im Auktionshaus),
+-- die Kostenrechnung fuehrt aber noch Stueck, gleicht eine Abweichung das aus. Sie traegt cz = true: Der Bestand nach
+-- den Bewegungen (K.Expected) stimmt ja schon, nur die Kostenrechnung nicht. Ihre Kosten sind Verlust (Cost.lua, gone).
+K.ZERO_PLACES = { "bags", "bank", "equip", "auctions", "mail", "transit" }
+function K.ZeroCost(name)
+    name = name or ns.CharName()
+    local M = ns.Moves
+    if not ns.Cost or M.pending or next(M.draft or {}) then return 0 end
+    local c = ns.Inventory.RealmData().chars[name]
+    local x = ns.Cost.State().chars[name]
+    if type(c) ~= "table" or type(x) ~= "table" or type(x.stock) ~= "table" then return 0 end
+    local have = {}
+    for _, place in ipairs(K.ZERO_PLACES) do
+        local p = type(c.places) == "table" and c.places[place]
+        if type(p) == "table" and type(p.items) == "table" then
+            for id, n in pairs(p.items) do if Num(n) then have[id] = (have[id] or 0) + n end end
+        end
+    end
+    local _, _, listed = K.Expected(name)
+    local zero = {}
+    for id, rec in pairs(x.stock) do
+        local n = math.floor((rec.n or 0) + 0.5)
+        if n > 0 and (have[id] or 0) <= 0 and ((listed or {})[id] or 0) <= 0 then zero[#zero + 1] = { id = id, n = n } end
+    end
+    for _, z in ipairs(zero) do
+        local e = M.Add("diff", z.id, -z.n, nil, L.MV_X_DIFF, name)
+        if e then e.cz = true end
+    end
+    if #zero > 0 then mod:Dbg(("Kontrollrechnung %s: %d Kosten ohne Bestand ausgeglichen"):format(name, #zero)) end
+    return #zero
 end
 
 -- Bis zu n Stueck aus "Unterwegs" des Charakters nehmen (ab 0.15). Rueckgabe: genommene Stueck
@@ -252,7 +286,7 @@ function K.PairAuctionDiffs()
             local key = e.c .. "|" .. tostring(e.id)
             if e.k == "posted" then
                 lastPost[key] = e.t or 0
-            elseif e.k == "diff" and Num(e.n) and e.n < 0 and lastPost[key] and (e.t or 0) - lastPost[key] <= K.PAIR_DAYS * 86400 then
+            elseif e.k == "diff" and not e.cz and Num(e.n) and e.n < 0 and lastPost[key] and (e.t or 0) - lastPost[key] <= K.PAIR_DAYS * 86400 then
                 local q = neg[key]
                 if not q then q = {}; neg[key] = q end
                 q[#q + 1] = { e = e, rem = -e.n }
@@ -316,7 +350,7 @@ function K.RepairSoldDiffs()
                     local t = Num(e.t) and e.t or 0
                     if e.k == "posted" then
                         lastPost[key] = t
-                    elseif e.k == "diff" and e.n < 0 and lastPost[key] and t - lastPost[key] <= win then
+                    elseif e.k == "diff" and not e.cz and e.n < 0 and lastPost[key] and t - lastPost[key] <= win then
                         local q = neg[key]
                         if not q then q = {}; neg[key] = q end
                         q[#q + 1] = { e = e, rem = -e.n, t = t }
@@ -380,7 +414,7 @@ function K.ResolveListed(name, id, n)
     for i = #list, 1, -1 do
         if left <= 0 then break end
         local e = list[i]
-        if e.c == name and e.id == id and e.k == "diff" and Num(e.n) and e.n < 0 and (e.t or 0) >= lastPost - K.PAIR_DAYS * 86400 then
+        if e.c == name and e.id == id and e.k == "diff" and not e.cz and Num(e.n) and e.n < 0 and (e.t or 0) >= lastPost - K.PAIR_DAYS * 86400 then
             local k = math.min(left, -e.n)
             if k >= -e.n then
                 e.k, e.x, e.v = "aucfix", nil, nil
@@ -466,6 +500,7 @@ function K.OnLogin()
         mod:Call("Kontrollrechnung", K.RepairListed)
         mod:Call("Kontrollrechnung", K.RepairSoldDiffs)
         mod:Call("Kontrollrechnung", K.Book)
+        mod:Call("Kontrollrechnung", K.ZeroCost)   -- ab 0.20
         mod:Call("Kontrollrechnung", K.PairAuctionDiffs)
     end
     if CT and CT.After then CT.After(K.DELAY, Go) else Go() end

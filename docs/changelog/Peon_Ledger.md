@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.20.0
+
+Kurz: Ledger rechnet die Kosten eines Gegenstands jetzt als Durchschnitt je Charakter. Liegt nichts mehr da, sind auch die Kosten weg. Ältere Tage im Buch werden dabei einmal neu gerechnet.
+
+- 0.20.0 (16.12.2026, Konzept `Peon_Ledger_Durchschnitt.md` Bauabschnitt 1, KarloDerBaer):
+  - **Geändert, Bestand mit Kosten statt Posten** (`Cost.lua`, `Cost.Put`, `Cost.Split`, `Cost.Merge`): Je Charakter und Gegenstand führt Ledger Stück (`n`), Kosten zusammen (`k`), davon Beute in Stück (`b`), Kosten aus dem Auktionshaus (`a`), Stück aus Käufen im eigenen und im neutralen Haus (`hf`, `hn`) und Stück aus dem Startbestand (`s`). Kosten je Stück sind `k / n`. Ein Abgang von `q` Stück nimmt von jedem Feld den Anteil `q / n` mit, so auch Twink-Post (bis zum Abholen unter „Unterwegs“), Herstellen, Verkauf, Verbrauch und Abweichungen.
+  - **Entfernt, Reihenfolge neueste oder älteste zuerst** (`Cost.LIFO`): Die Rechnung kennt keine Reihenfolge mehr. Die Einstellung verschwindet mit dem nächsten Bauabschnitt aus dem Fenster.
+  - **Neu, Bestand 0 heißt Kosten 0:** Fällt der Bestand auf 0, gehen alle Kosten mit dem letzten Abgang. Nimmt eine Abweichung den letzten Bestand, sind die restlichen Kosten Verlust im Handelsgewinn (`gone`). Die Kontrollrechnung gleicht beim Einloggen Kosten ohne Bestand aus (`Check.ZeroCost`): eine Abweichung mit `cz`, die den Bestand nach den Bewegungen nicht ändert (in den Wochensummen als `diffcz`).
+  - **Geändert, gespeicherter Stand älterer Wochen** (`lotBase`, `Cost.ConvertBase`): wird einmal in die neue Form umgerechnet (Posten zusammengezählt, `v = 2`). Weil Ledger alle Bewegungen nachspielt, gilt der Durchschnitt auch rückwirkend. Die Zahlen vergangener Tage im Buch ändern sich dadurch einmal.
+  - **Geändert, Schnittstellen:** `mod:Cost` liefert weiter vier Werte, die ersten beiden sind jetzt beide der Durchschnitt. `mod:HouseLots` liest `hf` und `hn`. „Davon in laufenden Auktionen“ im Buch zählt einen Bestand, dessen letzter Kauf im Auktionshaus im Zeitraum lag (`at`).
+  - Echte Daten (Kopie, nur gelesen): 20.588 Bewegungen, 267 Bestände in 4 Charakteren, Rechnung außerhalb des Spiels 80 ms.
+  - Tests: Leder wie im Konzept (33 Beute, 10 gekauft), Bestand 0, Abweichung mit Verlust, Ausgleich in der Kontrollrechnung und in den Wochensummen, Umrechnung von `lotBase` mit Haus, Twink-Post und Markttausch mit Anteilen (`tests/test_ledger.lua`).
+
 ## 0.19.5
 
 Kurz: Holst du Post vom Twink und einen Auktionskauf desselben Gegenstands auf einmal ab, ordnet Ledger beides jetzt richtig zu. Bisher blieb ein Teil beim Twink als „Unterwegs“ stehen. Solche alten Reste trägt Ledger einmal aus.

@@ -1,37 +1,25 @@
 -- Peon_Ledger - Cost.lua
--- Zuordnen (ab 0.7, Konzept Peon_Ledger_Zuordnen.md, abgestimmt mit KarloDerBaer 03.10.2026):
--- Kosten je Stueck nach "aelteste zuerst" (FIFO), ab 0.9 je Charakter (vorher accountweit je Realm; Konzept
--- Peon_Ledger_Gegenstand.md, KarloDerBaer 06.10.2026). Daraus Lagerwert, Wareneinsatz, Handelsgewinn und Verbrauch.
--- Post an eigene Twinks nimmt die Posten mit (aelteste zuerst beim Absender), sie liegen bis zum Abholen in
--- st.transit[Empfaenger] und kommen dann mit ihrem urspruenglichen Datum zu seinen Posten.
+-- Kostenrechnung. Ab 0.20 (Konzept Peon_Ledger_Durchschnitt.md, KarloDerBaer 16.12.2026): Durchschnittskosten je
+-- Charakter statt Posten. Je Charakter und Gegenstand ein Bestand mit Kosten (Felder n, k, b, a, hf, hn, s, siehe
+-- unten), Kosten je Stueck = k / n. Ein Abgang nimmt von jedem Feld seinen Anteil mit. Bestand 0 heisst Kosten 0.
+-- Die Einstellung Reihenfolge (neueste oder aelteste zuerst, ab 0.14.3) entfaellt.
+-- Post an eigene Twinks nimmt den Anteil mit, er liegt bis zum Abholen in st.transit[Empfaenger].
 --
--- Gerechnet wird durch Nachspielen: Anfangsbestand (Inventur je Charakter und Ort, zum Marktwert beim Start)
--- und alle Bewegungen (Moves.lua) in zeitlicher Reihenfolge. Das Ergebnis wird zwischengespeichert und bei
--- jeder neuen Bewegung verworfen (ns.Cost.dirty). Werden Bewegungen nach 90 Tagen zu Wochensummen, uebernimmt
--- Absorb ihren Stand vorher in realms[Realm].lotBase = { untilT, lots, fee } (sonst gingen die Posten verloren).
+-- Gerechnet wird durch Nachspielen: Anfangsbestand (Inventur je Charakter und Ort, Startbestand mit Kosten 0) und
+-- alle Bewegungen (Moves.lua) in zeitlicher Reihenfolge. Das Ergebnis wird zwischengespeichert und bei jeder neuen
+-- Bewegung verworfen (ns.Cost.dirty). Werden Bewegungen nach 90 Tagen zu Wochensummen, uebernimmt Absorb ihren Stand
+-- vorher in realms[Realm].lotBase (ab 0.20 in der Form C.BASE_V, aeltere Staende rechnet C.ConvertBase einmal um).
 --
--- Posten je Charakter und Gegenstand: st.chars[Name].lots[itemID] = { { t, n, c }, ... } aelteste zuerst (t = Zeit, n = Stueck, c = Kosten je Stueck in Kupfer).
---   Zugaenge derselben Art am selben Tag zum gleichen Preis werden zusammengefasst; hoechstens C.MAX_LOTS Posten,
---   darueber werden die aeltesten zu einem Posten mit ihren Durchschnittskosten zusammengelegt.
 -- fee[itemID] = offene Gebuehren (Einstellgebuehren, Abbruchkosten), mindern den Gewinn des naechsten Verkaufs.
--- res[Eintrag] = Ergebnis je Bewegung: { sale, cost, fee, profit, miss, special } | { use } | { unit } | { general } | { mat }
+-- res[Eintrag] = Ergebnis je Bewegung: { sale, cost, fee, profit, miss, special } | { use } | { unit } | { general } | { mat } | { gone }
 --
--- Ab 0.14.3 (KarloDerBaer): Reihenfolge einstellbar (costOrder): "lifo" = neueste zuerst (Standard), "fifo" =
--- aelteste zuerst. Posten des Startbestands (Anfangsbestand, Neustart des Buchs, Abweichungen, Korrekturen) tragen
--- s = true. Was aus ihnen verkauft wird, ist eine Sondereinnahme wie eine Bestandsaufnahme: kein Handelsgewinn,
--- nur der Rest des Verkaufs (gekaufte oder hergestellte Ware) zaehlt als Handelsgewinn.
--- Ab 0.14.5 (KarloDerBaer): Startbestand kostet 0 (er zaehlt ohnehin nicht zum Gewinn). Hergestelltes nur aus
--- Startbestand bleibt Startbestand.
--- Ab 0.15 (Konzept Peon_Ledger_Buch_AH.md): jeder Posten traegt b = Beuteanteil (0 gekauft bis 1 Beute, Kosten 0
--- ist immer Beute, auch Startbestand) und a = Kosten je Stueck aus Kaeufen im Auktionshaus. Hergestelltes bekommt
--- den Anteil nach Marktwert des erbeuteten Materials gegen die Kosten des gekauften. Ein Verkauf teilt sich nach
--- dem Beuteanteil der Stuecke: Handelsteil (Handelsgewinn) und Beuteteil (Verkauf Beute). Einzahlungen und
--- Gebuehren gehoeren ganz zum Handelsgewinn. Die Sondereinnahme entfaellt.
-
--- Ab 0.17 (Konzept Peon_Broker_Marktvergleich.md, KarloDerBaer 20.11.2026): Markttausch. Bewegungen im Auktionshaus tragen
--- das Haus (e.h = "f" eigene Fraktion, "n" neutral, Moves.lua). Posten aus Auktionskaeufen merken es (h). Wird ein Stueck
--- im anderen Haus verkauft, als es gekauft wurde, ist es ein Markttausch: Der Verkauf traegt dann swap = { n, profit }
--- (Stueck und ihr Anteil am Handelsgewinn), das Buch zeigt ihn als eigene graue Zeile unter dem Handelsgewinn.
+-- Ab 0.15 (Konzept Peon_Ledger_Buch_AH.md): b = Beute in Stueck, a = Kosten aus Kaeufen im Auktionshaus. Hergestelltes
+-- bekommt den Beuteanteil nach Marktwert des erbeuteten Materials gegen die Kosten des gekauften. Ein Verkauf teilt
+-- sich nach dem Beuteanteil der Stuecke: Handelsteil (Handelsgewinn) und Beuteteil (Verkauf Beute).
+-- Ab 0.17 (Konzept Peon_Broker_Marktvergleich.md, KarloDerBaer 20.11.2026): Markttausch. Bewegungen im Auktionshaus
+-- tragen das Haus (e.h = "f" eigene Fraktion, "n" neutral, Moves.lua), der Bestand zaehlt die gekauften Stueck je Haus
+-- (hf, hn). Wird ein Stueck im anderen Haus verkauft, als es gekauft wurde, ist es ein Markttausch: Der Verkauf traegt
+-- dann swap = { n, profit } (Stueck und ihr Anteil am Handelsgewinn), das Buch zeigt ihn als eigene graue Zeile.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -40,13 +28,11 @@ local mod = ns.mod
 local C = {}
 ns.Cost = C
 
-C.MAX_LOTS = 30
 C.CRAFT_CARRY = 30     -- Sekunden: Material und Ergebnis beim Herstellen gehoeren zusammen
 C.MATCH_DAYS = 7       -- Gold eines Auktionskaufs und Gegenstand aus der Post
 C.dirty = true
 
 local function Num(v) return type(v) == "number" and not Peon.IsSecret(v) end
-local function Day(t) return math.floor((t or 0) / 86400) end   -- Tag (schnell, ohne date())
 
 -- Marktwert je Stueck: Zeile 1 des Broker-Tooltips, sonst Haendlerpreis; nil wenn unbekannt
 -- ab 0.17.2: waehrend einer Rechnung (C.mv) je Gegenstand nur einmal fragen. Beim Nachspielen kamen dieselben
@@ -74,8 +60,14 @@ function C.WithValues(fn, ...)
 end
 
 ---------------------------------------------------------------------------
--- Posten
+-- Bestand mit Kosten (ab 0.20, Konzept Peon_Ledger_Durchschnitt.md)
 ---------------------------------------------------------------------------
+-- Je Charakter und Gegenstand ein Eintrag st.chars[Name].stock[itemID] = { n, k, b, a, hf, hn, s, at }:
+--   n = Stueck, k = Kosten aller Stuecke zusammen (Kupfer), b = davon Beute in Stueck, a = davon Kosten aus Kaeufen im
+--   Auktionshaus, hf / hn = Stueck aus Kaeufen im eigenen / neutralen Haus (Markttausch), s = Stueck aus dem
+--   Startbestand, at = Zeit des letzten Kaufs im Auktionshaus (fuer "davon in laufenden Auktionen" im Buch).
+-- Durchschnitt = k / n. Ein Abgang von q Stueck nimmt von jedem Feld den Anteil q / n mit. Faellt n auf 0, ist der
+-- Eintrag weg (alle Felder 0).
 local function NewState()
     return { chars = {}, transit = {}, craft = {}, trade = {}, res = {}, general = 0, seq = 0, touch = {}, touchAll = {}, at = {} }
 end
@@ -84,27 +76,101 @@ end
 local function Char(st, c)
     c = c or "?"
     local x = st.chars[c]
-    if not x then x = { lots = {}, fee = {}, buy = {}, soldQ = {}, pre = {}, listed = {} }; st.chars[c] = x end
+    if not x then x = { stock = {}, fee = {}, buy = {}, soldQ = {}, pre = {}, listed = {} }; st.chars[c] = x end
     x.listed = x.listed or {}
     return x
 end
 
--- Teilstand eines Charakters waehlen: st.lots, st.fee, st.buy, st.soldQ, st.pre zeigen auf seine Tabellen
+-- Teilstand eines Charakters waehlen: st.stock, st.fee, st.buy, st.soldQ, st.pre zeigen auf seine Tabellen
 local function Sub(st, c)
     c = c or "?"
     local x = Char(st, c)
-    st.lots, st.fee, st.buy, st.soldQ, st.pre, st.cur = x.lots, x.fee, x.buy, x.soldQ, x.pre, c
+    st.stock, st.fee, st.buy, st.soldQ, st.pre, st.cur = x.stock, x.fee, x.buy, x.soldQ, x.pre, c
     st.listed = x.listed
     return x
 end
 C.Sub = Sub
 
--- Stueck mit Posten des aktuellen Charakters (ab 0.16.3)
+C.FIELDS = { "n", "k", "b", "a", "hf", "hn", "s" }
+local FIELDS = C.FIELDS
+
+-- Stueck des aktuellen Charakters (ab 0.16.3)
 local function Stock(st, id)
-    local n = 0
-    for _, lot in ipairs(id and st.lots[id] or {}) do n = n + lot.n end
-    return n
+    local rec = id and st.stock[id]
+    return rec and rec.n or 0
 end
+
+-- Teil eines Eintrags dazulegen (Felder wie oben, fehlende = 0). into = Tabelle je itemID
+local function Merge(into, id, part)
+    if not id or type(part) ~= "table" or not Num(part.n) or part.n <= 0 then return nil end
+    local rec = into[id]
+    if not rec then rec = { n = 0, k = 0, b = 0, a = 0, hf = 0, hn = 0, s = 0 }; into[id] = rec end
+    for _, f in ipairs(FIELDS) do
+        local v = part[f]
+        if Num(v) and v ~= 0 then rec[f] = (rec[f] or 0) + v end
+    end
+    if Num(part.at) and part.at > (rec.at or 0) then rec.at = part.at end
+    if rec.b > rec.n then rec.b = rec.n end
+    return rec
+end
+C.Merge = Merge
+
+-- Anteil q / n eines Eintrags herausnehmen. Rueckgabe: Teil (gleiche Felder), Stueck ohne Bestand. Faellt n auf 0,
+-- wird der Eintrag geloescht (Bestand 0 heisst Kosten 0, der ganze Rest geht mit diesem Abgang).
+local function Split(into, id, q)
+    local rec = id and into[id]
+    q = (Num(q) and q > 0) and q or 0
+    local part = { n = 0, k = 0, b = 0, a = 0, hf = 0, hn = 0, s = 0 }
+    if not rec or (rec.n or 0) <= 0 then
+        if rec then into[id] = nil end
+        return part, q
+    end
+    local got = math.min(q, rec.n)
+    if got >= rec.n - 1e-9 then
+        for _, f in ipairs(FIELDS) do part[f] = rec[f] or 0 end
+        part.at = rec.at
+        into[id] = nil
+    else
+        local fr = got / rec.n
+        for _, f in ipairs(FIELDS) do
+            if f ~= "n" then
+                local v = (rec[f] or 0) * fr
+                part[f] = v
+                rec[f] = (rec[f] or 0) - v
+            end
+        end
+        part.n = got
+        rec.n = rec.n - got   -- Stueck ohne Rundungsrest
+        part.at = rec.at
+    end
+    return part, q - got
+end
+C.Split = Split
+
+-- n Stueck dazulegen: unit = Kosten je Stueck, start = aus dem Startbestand, bshare = Beuteanteil 0..1 (nil: Kosten 0
+-- ist Beute, sonst gekauft), aunit = AH-Kosten je Stueck, h = Haus des Kaufs ("f", "n")
+local function Put(st, id, n, unit, start, bshare, aunit, h)
+    if not id or not Num(n) or n <= 0 then return nil end
+    unit = (Num(unit) and unit > 0) and unit or 0
+    if not Num(bshare) then bshare = unit <= 0 and 1 or 0 end
+    aunit = (Num(aunit) and aunit > 0) and aunit or 0
+    local part = { n = n, k = unit * n, b = n * math.min(1, math.max(0, bshare)), a = aunit * n, s = start and n or 0 }
+    if h == "f" then part.hf = n elseif h == "n" then part.hn = n end
+    if aunit > 0 then part.at = st.now end
+    return Merge(st.stock, id, part)
+end
+C.Put = Put
+
+-- n Stueck entnehmen; Rueckgabe: Kosten zusammen, Stueck ohne Bestand, Beute in Stueck, AH-Kosten zusammen, Stueck
+-- aus dem Startbestand, ab 0.17 Stueck aus einem anderen Haus als C.saleHouse (Markttausch, nur waehrend eines
+-- Verkaufs gesetzt)
+local function Take(st, id, n)
+    local part, left = Split(st.stock, id, n)
+    local house, sw = C.saleHouse, 0
+    if house == "f" then sw = part.hn elseif house == "n" then sw = part.hf end
+    return part.k, left, part.b, part.a, part.s, sw
+end
+C.Take = Take
 
 -- Anteil der offenen Gebuehren fuer q Stueck, die nicht ueber das Auktionshaus gehen (ab 0.16.3): nach dem Bestand
 -- vor dem Abgang, beim letzten Bestand alles. Rueckgabe Betrag (aus st.fee entnommen), 0 ohne Gebuehren.
@@ -139,123 +205,11 @@ local function TakeFee(st, id, q)
     return part
 end
 
--- neueste zuerst? (Einstellung costOrder, Standard "lifo")
-function C.LIFO()
-    return not (mod.db and mod.db.costOrder == "fifo")
-end
-
--- Beuteanteil und AH-Kosten eines Postens (ab 0.15). Alte Posten ohne b: Kosten 0 ist Beute, sonst gekauft.
--- Alte Posten ohne a: Kosten gelten als Kauf im Auktionshaus.
+-- Beuteanteil und AH-Kosten eines Postens bis 0.19 (nur noch fuer den Uebergang von lotBase). Alte Posten ohne b:
+-- Kosten 0 ist Beute, sonst gekauft. Alte Posten ohne a: Kosten gelten als Kauf im Auktionshaus.
 local function LB(lot) if Num(lot.b) then return lot.b end return (lot.c or 0) <= 0 and 1 or 0 end
 local function LA(lot) if Num(lot.a) then return lot.a end return (lot.c or 0) * (1 - LB(lot)) end
 C.LB, C.LA = LB, LA
-
-local function Same(x, c, s, b, a, h)
-    return x.s == s and x.h == h and math.abs(x.c - c) < 0.5 and math.abs(LB(x) - b) < 0.001 and math.abs(LA(x) - a) < 0.5
-end
-
--- b = Beuteanteil (nil: Kosten 0 ist Beute, sonst 0), a = AH-Kosten je Stueck (nil: 0)
-local function AddLot(st, id, n, c, t, noMerge, s, b, a, h)
-    if not id or not Num(n) or n <= 0 then return nil end
-    c = (Num(c) and c > 0) and c or 0
-    s = s and true or nil
-    if not Num(b) then b = c <= 0 and 1 or 0 end
-    a = (Num(a) and a > 0) and a or 0
-    local q = st.lots[id]
-    if not q then q = {}; st.lots[id] = q end
-    local last = q[#q]
-    if not noMerge and last and not last.wait and Day(last.t) == Day(t) and Same(last, c, s, b, a, h) then
-        last.n = last.n + n
-        return last
-    end
-    local lot = { t = t or 0, n = n, c = c, s = s, b = b, a = a, h = h }
-    q[#q + 1] = lot
-    C.Cap(q)
-    return lot
-end
-C.AddLot = AddLot
-
--- hoechstens C.MAX_LOTS Posten: die aeltesten zu einem zusammenlegen
-function C.Cap(q)
-    if #q > C.MAX_LOTS then
-        local k = #q - C.MAX_LOTS + 1
-        local n2, v2, b2, a2 = 0, 0, 0, 0
-        local allS = true
-        local h = q[1].h   -- ab 0.17: Haus bleibt nur, wenn alle Posten es teilen
-        for i = 1, k do
-            n2 = n2 + q[i].n; v2 = v2 + q[i].n * q[i].c; b2 = b2 + q[i].n * LB(q[i]); a2 = a2 + q[i].n * LA(q[i])
-            if not q[i].s then allS = false end
-            if q[i].h ~= h then h = nil end
-        end
-        local merged = { t = q[k].t, n = n2, c = n2 > 0 and v2 / n2 or 0, s = allS or nil,
-                         b = n2 > 0 and b2 / n2 or 1, a = n2 > 0 and a2 / n2 or 0, h = h }
-        for _ = 1, k do table.remove(q, 1) end
-        table.insert(q, 1, merged)
-    end
-end
-
--- Posten nach Datum einsortieren (Post vom Twink behaelt das urspruengliche Datum)
-local function InsertLot(st, id, lot)
-    if not id or not Num(lot.n) or lot.n <= 0 then return end
-    local q = st.lots[id]
-    if not q then q = {}; st.lots[id] = q end
-    local pos = #q + 1
-    for i, x in ipairs(q) do if (x.t or 0) > (lot.t or 0) then pos = i; break end end
-    local prev = q[pos - 1]
-    local c, b, a = lot.c or 0, LB(lot), LA(lot)
-    if prev and not prev.wait and Day(prev.t) == Day(lot.t) and Same(prev, c, lot.s or nil, b, a, lot.h) then
-        prev.n = prev.n + lot.n
-        return
-    end
-    table.insert(q, pos, { t = lot.t or 0, n = lot.n, c = c, s = lot.s or nil, b = b, a = a, h = lot.h })
-    C.Cap(q)
-end
-C.InsertLot = InsertLot
-
--- n Stueck mit ihren Posten entnehmen (fuer Post an Twinks); Rueckgabe: Liste { t, n, c, s, b, a }, Stueck ohne Posten
-local function TakeLots(st, id, n)
-    local q = id and st.lots[id]
-    local out, left = {}, n or 0
-    local lifo = C.LIFO()
-    while q and left > 0 and #q > 0 do
-        local i = lifo and #q or 1
-        local lot = q[i]
-        local k = math.min(left, lot.n)
-        out[#out + 1] = { t = lot.t, n = k, c = lot.c, s = lot.s, b = LB(lot), a = LA(lot), h = lot.h }
-        lot.n = lot.n - k
-        left = left - k
-        if lot.n <= 0 then table.remove(q, i) end
-    end
-    if q and #q == 0 then st.lots[id] = nil end
-    return out, left
-end
-C.TakeLots = TakeLots
-
--- n Stueck entnehmen (neueste oder aelteste zuerst, C.LIFO); Rueckgabe: Kosten zusammen, Stueck ohne Posten,
--- Beute in Stueck (Summe der Beuteanteile, ab 0.15), AH-Kosten zusammen (ab 0.15), Stueck aus dem Startbestand,
--- ab 0.17 Stueck aus einem anderen Haus als C.saleHouse (Markttausch, nur waehrend eines Verkaufs gesetzt)
-local function Take(st, id, n)
-    local q = id and st.lots[id]
-    local cost, left, loot, acost, sn, sw = 0, n or 0, 0, 0, 0, 0
-    local house = C.saleHouse
-    local lifo = C.LIFO()
-    while q and left > 0 and #q > 0 do
-        local i = lifo and #q or 1
-        local lot = q[i]
-        local k = math.min(left, lot.n)
-        cost = cost + k * lot.c
-        loot = loot + k * LB(lot)
-        acost = acost + k * LA(lot)
-        if lot.s then sn = sn + k end
-        if house and lot.h and lot.h ~= house then sw = sw + k end
-        lot.n = lot.n - k
-        left = left - k
-        if lot.n <= 0 then table.remove(q, i) end
-    end
-    if q and #q == 0 then st.lots[id] = nil end
-    return cost, left, loot, acost, sn, sw
-end
-C.Take = Take
 
 -- Einzahlung, die mit einem Verkauf zurueckkam (ab 0.15): Rechnung mit Brutto und Anteil, sonst 0
 function C.Deposit(e)
@@ -298,7 +252,8 @@ function C.TradeProfit(r)
     if type(r) ~= "table" then return 0 end
     if r.general then return -r.general end
     if r.lootShare then return r.profit or 0 end
-    if r.lost then return -r.lost end   -- ab 0.16.3: offene Gebuehren ohne Bestand
+    -- ab 0.16.3: offene Gebuehren ohne Bestand (lost), ab 0.20 Kosten, deren Bestand ohne Abgang weg ist (gone)
+    if r.lost or r.gone then return -(r.lost or 0) - (r.gone or 0) end
     return 0
 end
 
@@ -451,10 +406,14 @@ local function Craft(st, e, id, n)
             for _, w in ipairs(pool.wait) do
                 local part = w.n / pieces
                 w.cost, w.lv = w.cost + cost * part, w.lv + lv * part
-                if w.lot.n > 0 then
-                    w.lot.c = w.lot.c + cost * part / w.n
-                    w.lot.a = (w.lot.a or 0) + acost * part / w.n
-                    w.lot.b = Share(w.lv, w.cost)
+                -- ab 0.20: Kosten in den Bestand des Ergebnisses (dort, wo es jetzt liegt), Beute nach dem neuen Anteil
+                local rec = Char(st, w.c).stock[w.id]
+                if rec and rec.n > 0 then
+                    rec.k = rec.k + cost * part
+                    rec.a = (rec.a or 0) + acost * part
+                    local nb = w.n * Share(w.lv, w.cost)
+                    rec.b = math.min(rec.n, math.max(0, (rec.b or 0) - w.b + nb))
+                    w.b = nb
                 end
                 if st.res[w.e] then st.res[w.e].unit = (st.res[w.e].unit or 0) + cost * part / w.n end
             end
@@ -464,17 +423,17 @@ local function Craft(st, e, id, n)
     elseif n > 0 then
         if pool.cost > 0 then
             local unit = pool.cost / n
-            AddLot(st, id, n, unit, e.t, true, nil, Share(pool.lv, pool.cost), pool.acost / n)
+            Put(st, id, n, unit, nil, Share(pool.lv, pool.cost), pool.acost / n)
             st.res[e] = { unit = unit }
             pool.cost, pool.lv, pool.acost, pool.wait, pool.start, pool.used = 0, 0, 0, {}, true, nil
         elseif pool.start and pool.used then
-            AddLot(st, id, n, 0, e.t, true, true)   -- nur aus Startbestand hergestellt: bleibt Startbestand
+            Put(st, id, n, 0, true)   -- nur aus Startbestand hergestellt: bleibt Startbestand
             st.res[e] = { unit = 0, start = true }
             pool.lv, pool.acost, pool.wait, pool.used = 0, 0, {}, nil
         else
-            local lot = AddLot(st, id, n, 0, e.t, true)
+            local rec = Put(st, id, n, 0)
             st.res[e] = { unit = 0 }
-            if lot then pool.wait[#pool.wait + 1] = { lot = lot, n = n, e = e, cost = 0, lv = pool.lv } end
+            if rec then pool.wait[#pool.wait + 1] = { c = st.cur, id = id, n = n, e = e, cost = 0, lv = pool.lv, b = n } end
             pool.lv, pool.acost = 0, 0
         end
     end
@@ -505,18 +464,19 @@ local function Trade(st, e, id, n, m, groups)
         local value = math.max(0, g.give - g.got)
         local share = 0
         if recv and recv.mv > 0 then share = value * (C.MarketValue(id) or 0) * n / recv.mv end
-        AddLot(st, id, n, share / n, e.t, nil, nil, nil, 0)
+        Put(st, id, n, share / n, nil, nil, 0)
         st.res[e] = { unit = share / n }
     end
 end
 
--- Post an/von eigenen Twinks (ab 0.9): Posten wandern mit
+-- Post an/von eigenen Twinks (ab 0.9): Der Anteil wandert mit allen Feldern zum Empfaenger (ab 0.20 statt Posten).
+-- Bis zum Abholen liegt er bei ihm unter st.transit[Empfaenger][itemID] (gleiche Felder wie der Bestand).
 local function Twink(st, e, id, n)
     if not id or n == 0 then return end
     if n < 0 then
         local stock = Stock(st, id)
-        local lots, left = TakeLots(st, id, -n)
-        if left > 0 then lots[#lots + 1] = { t = e.t or 0, n = left, c = 0 } end   -- ohne Posten: Kosten 0 (wie beim Verkauf)
+        local part, left = Split(st.stock, id, -n)
+        if left > 0 then part.n, part.b = part.n + left, part.b + left end   -- ohne Bestand: Kosten 0 (wie beim Verkauf)
         local to = e.x
         if type(to) ~= "string" or to == "" then return end
         -- ab 0.16.3: offene Gebuehren wandern anteilig mit zum Empfaenger
@@ -527,50 +487,43 @@ local function Twink(st, e, id, n)
         end
         local tr = st.transit[to]
         if not tr then tr = {}; st.transit[to] = tr end
-        local q = tr[id]
-        if not q then q = {}; tr[id] = q end
-        for _, lot in ipairs(lots) do q[#q + 1] = lot end
+        Merge(tr, id, part)
     else
         local tr = st.transit[st.cur]
-        local q = tr and tr[id]
-        local left = n
-        while q and left > 0 and q[1] do
-            local lot = q[1]
-            local k = math.min(left, lot.n)
-            InsertLot(st, id, { t = lot.t, n = k, c = lot.c, s = lot.s, b = lot.b, a = lot.a })
-            lot.n = lot.n - k
-            left = left - k
-            if lot.n <= 0 then table.remove(q, 1) end
-        end
-        if q and #q == 0 then tr[id] = nil end
+        local part, left = Split(tr or {}, id, n)
+        Merge(st.stock, id, part)
+        if tr and not next(tr) then st.transit[st.cur] = nil end
         if left > 0 then
-            -- Versand vor Beginn der Aufzeichnung: zum Marktwert (beim ersten Rechnen gemerkt, wie der Anfangsbestand)
-            InsertLot(st, id, { t = e.t or 0, n = left, c = 0, s = true })   -- ab 0.14.5 Startbestand, Kosten 0
+            -- Versand vor Beginn der Aufzeichnung: Startbestand, Kosten 0 (ab 0.14.5)
+            Put(st, id, left, 0, true)
         end
     end
 end
 
 function C.Apply(st, e, groups)
     Sub(st, e.c)
+    st.now = e.t or 0
     if e.start then
-        AddLot(st, e.id, e.n, 0, e.t, nil, true)   -- ab 0.14.5 Kosten 0 (vorher Marktwert beim Start)
+        Put(st, e.id, e.n, 0, true)   -- ab 0.14.5 Kosten 0 (vorher Marktwert beim Start)
         return
     end
     local k, id, n, m = e.k, e.id, e.n or 0, e.m or 0
     if k == "twink" then Twink(st, e, id, n); return end
-    if k == "aucfix" then return end   -- ab 0.15: gepaarte Abweichung durch Einstellen, aendert keine Posten
+    if k == "aucfix" then return end   -- ab 0.15: gepaarte Abweichung durch Einstellen, aendert keinen Bestand
     if k == "posted" or k == "ahback" or k == "ahreturn" then   -- Umbuchung
         -- ab 0.15: Stueck im Auktionshaus zaehlen (Gebuehren anteilig je Stueck)
         if id and k == "posted" and n < 0 then st.listed[id] = (st.listed[id] or 0) - n
         elseif id and n > 0 then st.listed[id] = math.max(0, (st.listed[id] or 0) - n) end
         return
     end
-    if k == "diff" then   -- ab 0.14: Abweichung der Kontrollrechnung, Kosten wie eine Korrektur (Startbestand, Kosten 0)
-        if id and n > 0 then AddLot(st, id, n, 0, e.t, nil, true) elseif id and n < 0 then Take(st, id, -n) end
-        return
-    end
-    if k == "fix" then
-        if id and n > 0 then AddLot(st, id, n, 0, e.t, nil, true) elseif id and n < 0 then Take(st, id, -n) end
+    if k == "diff" or k == "fix" then
+        -- ab 0.14: Abweichung der Kontrollrechnung und Korrektur. Mehr: Startbestand, Kosten 0 (wie Beute). Weniger:
+        -- der Anteil geht ab. Ab 0.20: Ist danach kein Stueck mehr da, sind die restlichen Kosten Verlust (r.gone).
+        if id and n > 0 then Put(st, id, n, 0, true)
+        elseif id and n < 0 then
+            local cost = Take(st, id, -n)
+            if not st.stock[id] and cost >= 0.5 then st.res[e] = { gone = cost } end
+        end
         return
     end
     if k == "ahfee" then
@@ -590,7 +543,7 @@ function C.Apply(st, e, groups)
             if m < 0 then h = e.h or h end
             st.popH = nil
             local unit = paid and paid / n or 0
-            AddLot(st, id, n, unit, e.t, nil, nil, nil, unit, h or e.h)   -- ab 0.15: Kosten aus dem Auktionshaus, ab 0.17 mit Haus
+            Put(st, id, n, unit, nil, nil, unit, h or e.h)   -- ab 0.15: Kosten aus dem Auktionshaus, ab 0.17 mit Haus
             st.res[e] = { unit = paid and paid / n or 0 }
         elseif n == 0 and m < 0 then
             st.buy[#st.buy + 1] = { m = -m, id = id, t = e.t or 0, q = Num(e.q) and e.q or nil, h = e.h }
@@ -603,7 +556,7 @@ function C.Apply(st, e, groups)
     if k == "vendor" or k == "buyback" then
         if id and n > 0 then
             local unit = m < 0 and -m / n or 0
-            AddLot(st, id, n, unit, e.t, nil, nil, nil, 0)
+            Put(st, id, n, unit, nil, nil, 0)
             st.res[e] = { unit = unit }
         elseif id and n < 0 then
             -- ab 0.15: Handelsteil zaehlt als "Ware an Haendler" zum Handelsgewinn, Beuteteil zum Haendler
@@ -628,7 +581,7 @@ function C.Apply(st, e, groups)
     if k == "mail" then
         if id and n > 0 then
             local unit = Num(e.paid) and e.paid / n or 0   -- Nachnahme
-            AddLot(st, id, n, unit, e.t, nil, nil, nil, 0)
+            Put(st, id, n, unit, nil, nil, 0)
             st.res[e] = { unit = unit }
         elseif id and n < 0 then
             Use(st, e, id, -n)                             -- Post an andere: wie Verbrauch
@@ -637,7 +590,7 @@ function C.Apply(st, e, groups)
     end
     -- Beute, Quest, Sonstiges, Benutzt, Zerstoert
     if id and n > 0 then
-        AddLot(st, id, n, 0, e.t)
+        Put(st, id, n, 0)
         st.res[e] = { unit = 0 }
     elseif id and n < 0 then
         Use(st, e, id, -n)
@@ -761,35 +714,82 @@ local function TradeGroups(list)
     return g
 end
 
-local function CopyLots(src)
-    local lots = {}
-    for id, q in pairs(type(src) == "table" and src or {}) do
-        local c = {}
-        -- ab 0.14.5: Startbestand kostet 0, auch in frueher gespeicherten Posten (Neustart mit 0.14.3/0.14.4)
-        for i, lot in ipairs(q) do c[i] = { t = lot.t, n = lot.n, c = lot.s and 0 or lot.c, s = lot.s } end
-        lots[id] = c
+-- Uebergang (ab 0.20): Posten bis 0.19 ({ { t, n, c, s, b, a, h }, ... } je Gegenstand) zu einem Bestand mit Kosten
+-- zusammenzaehlen. Startbestand kostet 0 (ab 0.14.5) und ist Beute.
+local function FromLots(q)
+    local rec = { n = 0, k = 0, b = 0, a = 0, hf = 0, hn = 0, s = 0 }
+    for _, lot in ipairs(type(q) == "table" and q or {}) do
+        local n = Num(lot.n) and lot.n or 0
+        if n > 0 then
+            local c = (lot.s or not Num(lot.c)) and 0 or lot.c
+            rec.n, rec.k = rec.n + n, rec.k + n * c
+            rec.b = rec.b + n * ((lot.s or c <= 0) and 1 or math.min(1, math.max(0, LB(lot))))
+            if not lot.s then rec.a = rec.a + n * math.max(0, LA(lot)) end
+            if lot.h == "f" then rec.hf = rec.hf + n elseif lot.h == "n" then rec.hn = rec.hn + n end
+            if lot.s then rec.s = rec.s + n end
+        end
     end
-    return lots
+    return rec.n > 0 and rec or nil
+end
+C.FromLots = FromLots
+
+local function StockFromLots(src)
+    local out = {}
+    for id, q in pairs(type(src) == "table" and src or {}) do out[id] = FromLots(q) end
+    return out
 end
 
--- Stand aus lotBase uebernehmen: ab 0.9 { untilT, chars = { [Name] = { lots, fee } }, transit };
--- altes Format (accountweit: lots, fee) geht an den eingeloggten Charakter
-local function LoadBase(st, base)
-    if not base then return 0 end
+-- lotBase einmal in die neue Form umrechnen (ab 0.20): { v = 2, untilT, chars = { [Name] = { stock, fee, listed } },
+-- transit = { [Empfaenger] = { [itemID] = Bestand } } }. Altes Format bis 0.8 (accountweit: lots, fee) geht an den
+-- eingeloggten Charakter.
+C.BASE_V = 2
+function C.ConvertBase(base)
+    if type(base) ~= "table" or base.v == C.BASE_V then return base end
+    local out = { v = C.BASE_V, untilT = base.untilT, chars = {}, transit = {} }
     if type(base.chars) == "table" then
         for c, x in pairs(base.chars) do
-            local sub = Sub(st, c)
-            for id, q in pairs(CopyLots(x.lots)) do sub.lots[id] = q end
-            for id, f in pairs(type(x.fee) == "table" and x.fee or {}) do sub.fee[id] = f end
-            for id, f in pairs(type(x.listed) == "table" and x.listed or {}) do sub.listed[id] = f end   -- ab 0.15
+            if type(x) == "table" then
+                out.chars[c] = { stock = StockFromLots(x.lots), fee = type(x.fee) == "table" and x.fee or {},
+                                 listed = type(x.listed) == "table" and x.listed or {} }
+            end
         end
-        for to, tr in pairs(type(base.transit) == "table" and base.transit or {}) do st.transit[to] = CopyLots(tr) end
+        for to, tr in pairs(type(base.transit) == "table" and base.transit or {}) do out.transit[to] = StockFromLots(tr) end
     elseif type(base.lots) == "table" then
-        local sub = Sub(st, ns.CharName())
-        for id, q in pairs(CopyLots(base.lots)) do sub.lots[id] = q end
-        for id, f in pairs(type(base.fee) == "table" and base.fee or {}) do sub.fee[id] = f end
+        out.chars[ns.CharName()] = { stock = StockFromLots(base.lots), fee = type(base.fee) == "table" and base.fee or {}, listed = {} }
+    end
+    return out
+end
+
+local function CopyStock(src, into)
+    for id, rec in pairs(type(src) == "table" and src or {}) do
+        if type(rec) == "table" then into[id] = nil; Merge(into, id, rec) end
+    end
+end
+
+-- Stand aus lotBase uebernehmen (ab 0.20 nur noch die neue Form, C.ConvertBase)
+local function LoadBase(st, base)
+    if not base then return 0 end
+    for c, x in pairs(type(base.chars) == "table" and base.chars or {}) do
+        local sub = Sub(st, c)
+        CopyStock(x.stock, sub.stock)
+        for id, f in pairs(type(x.fee) == "table" and x.fee or {}) do sub.fee[id] = f end
+        for id, f in pairs(type(x.listed) == "table" and x.listed or {}) do sub.listed[id] = f end   -- ab 0.15
+    end
+    for to, tr in pairs(type(base.transit) == "table" and base.transit or {}) do
+        st.transit[to] = {}
+        CopyStock(tr, st.transit[to])
     end
     return base.untilT or 0
+end
+
+-- gespeicherten Stand lesen, beim ersten Mal in die neue Form umrechnen (ab 0.20)
+local function Base(r)
+    local base = type(r.lotBase) == "table" and r.lotBase or nil
+    if base and base.v ~= C.BASE_V then
+        base = C.ConvertBase(base)
+        r.lotBase = base
+    end
+    return base
 end
 
 -- ab 0.17.2: was eine Bewegung beruehrt, fuer das Nachtragen (C.Add). touch["Charakter|itemID"] und touchAll[Charakter]
@@ -816,7 +816,7 @@ end
 -- pause (ab 0.19.3): wird nach dem Sortieren und alle C.STEP Ereignisse aufgerufen (Nachspielen in Haeppchen, C.Job)
 function C.ReplayNow(observer, pause)
     local r = ns.Inventory.RealmData()
-    local base = type(r.lotBase) == "table" and r.lotBase or nil
+    local base = Base(r)
     local st = NewState()
     local fromT = LoadBase(st, base)
     local ev = C.StartEvents(fromT)
@@ -882,12 +882,6 @@ local function Grow(st, e, dn, dm, oldT)
         local old = st.res[e]
         if not old then st.res[e] = new
         else for k, v in pairs(new) do if Num(v) then old[k] = (Num(old[k]) and old[k] or 0) + v end end end
-    end
-    -- eigener Posten der Beute: beim vollen Nachspielen traegt er die Zeit des gewachsenen Eintrags
-    if e.id and (dn or 0) > 0 and oldT then
-        local q = st.chars[e.c or "?"] and st.chars[e.c or "?"].lots[e.id]
-        local last = q and q[#q]
-        if last and last.t == oldT then last.t = e.t end
     end
     return true
 end
@@ -992,7 +986,7 @@ end
 
 function C.AbsorbNow(old, limit)
     local r = ns.Inventory.RealmData()
-    local base = type(r.lotBase) == "table" and r.lotBase or nil
+    local base = Base(r)
     local st = NewState()
     local fromT = LoadBase(st, base)
     local ev = {}
@@ -1004,34 +998,18 @@ function C.AbsorbNow(old, limit)
         if x.start then C.Apply(st, x, groups) else C.Apply(st, x.e, groups) end
     end
     local chars = {}
-    for c, x in pairs(st.chars) do chars[c] = { lots = x.lots, fee = x.fee, listed = x.listed } end
-    r.lotBase = { untilT = limit, chars = chars, transit = st.transit }
+    for c, x in pairs(st.chars) do chars[c] = { stock = x.stock, fee = x.fee, listed = x.listed } end
+    r.lotBase = { v = C.BASE_V, untilT = limit, chars = chars, transit = st.transit }
     C.dirty = true
     C.Changed()
 end
 
--- Buch zuruecksetzen mit Kosten (ab 0.14.1): Posten aus dem bisherigen Stand (st) passend zum neuen Anfangsbestand.
--- Je Charakter und Gegenstand so viele Stueck wie er jetzt hat (Taschen, Bank, Auktionen, Ausruestung): die
--- neuesten Posten bleiben, fehlt etwas, kommt es zum Marktwert dazu (als aeltester Posten). "Unterwegs" (Post an
--- Twinks) bleibt passend zum Ort transit. Rueckgabe lotBase mit untilT nach dem Anfangsbestand (zaehlt dann nicht
--- noch einmal zum Marktwert).
+-- Buch zuruecksetzen mit Kosten (ab 0.14.1): Bestand passend zum neuen Anfangsbestand. Je Charakter und Gegenstand so
+-- viele Stueck, wie er jetzt hat (Taschen, Bank, Auktionen, Ausruestung), alles Startbestand mit Kosten 0 (ab 0.14.5).
+-- "Unterwegs" (Post an Twinks) bleibt passend zum Ort transit. Rueckgabe lotBase mit untilT nach dem Anfangsbestand.
 C.CARRY_PLACES = { "bags", "bank", "auctions", "equip" }
-local function Fit(q, want, t, id)
-    local have = 0
-    for _, lot in ipairs(q or {}) do have = have + lot.n end
-    local out = {}
-    -- neueste behalten: von hinten auffuellen
-    local left = want
-    for i = #(q or {}), 1, -1 do
-        if left <= 0 then break end
-        local lot = q[i]
-        local k = math.min(lot.n, left)
-        table.insert(out, 1, { t = lot.t, n = k, c = lot.c, s = true })   -- ab 0.14.3: Startbestand
-        left = left - k
-    end
-    if left > 0 then table.insert(out, 1, { t = t, n = left, c = 0, s = true }) end
-    for _, lot in ipairs(out) do lot.c = 0 end   -- ab 0.14.5: Startbestand kostet 0
-    return out
+local function Fit(want)
+    return { n = want, k = 0, b = want, a = 0, hf = 0, hn = 0, s = want }
 end
 
 function C.CarryOver(st, t)
@@ -1046,80 +1024,63 @@ function C.CarryOver(st, t)
             end
         end
         local old = st.chars and st.chars[name]
-        local lots = {}
-        for id, n in pairs(hold) do lots[id] = Fit(old and old.lots and old.lots[id], n, t, id) end
+        local stock = {}
+        for id, n in pairs(hold) do stock[id] = Fit(n) end
         local fee = {}
         for id, f in pairs(old and old.fee or {}) do if hold[id] then fee[id] = f end end
-        chars[name] = { lots = lots, fee = fee }
+        chars[name] = { stock = stock, fee = fee }
         local tr = c.places and c.places.transit
         if type(tr) == "table" and type(tr.items) == "table" and st.transit and st.transit[name] then
             local q = {}
-            for id, n in pairs(tr.items) do if Num(n) and n > 0 then q[id] = Fit(st.transit[name][id], n, t, id) end end
+            for id, n in pairs(tr.items) do if Num(n) and n > 0 then q[id] = Fit(n) end end
             transit[name] = q
         end
     end
-    return { untilT = t + 1, chars = chars, transit = transit }
+    return { v = C.BASE_V, untilT = t + 1, chars = chars, transit = transit }
 end
 
 ---------------------------------------------------------------------------
 -- Abfragen
 ---------------------------------------------------------------------------
 -- Was kostete der Verkauf von n Stueck jetzt? (ohne etwas zu entnehmen, ab 0.14.3 fuer das Postfenster)
--- Rueckgabe wie Take: Kosten, Stueck ohne Posten, Beute in Stueck, AH-Kosten (ab 0.15)
+-- Rueckgabe wie Take: Kosten, Stueck ohne Bestand, Beute in Stueck, AH-Kosten (ab 0.20 Anteil n / Bestand)
 function C.Peek(id, n, char)
     local st = C.State()
     local x = st.chars[char or ns.CharName()]
-    local q = x and x.lots[id]
-    local cost, left, loot, acost = 0, n or 0, 0, 0
-    if not q then return cost, left, loot, acost end
-    local lifo = C.LIFO()
-    local i, step = lifo and #q or 1, lifo and -1 or 1
-    while left > 0 and q[i] do
-        local lot = q[i]
-        local k = math.min(left, lot.n)
-        cost = cost + k * lot.c
-        loot, acost = loot + k * LB(lot), acost + k * LA(lot)
-        left = left - k
-        i = i + step
-    end
-    return cost, left, loot, acost
-end
--- Kosten eines Gegenstands (ab 0.9 je Charakter): naechstes Stueck, Durchschnitt, Stueck mit Posten, Lagerwert.
--- char: nil = eingeloggter Charakter, "*" = alle Charaktere. Posten "unterwegs" (Post an diesen Twink) zaehlen mit,
--- das naechste Stueck kommt aber aus dem, was der Charakter schon hat.
-local function Lots(st, id, char)
-    local own, all = {}, {}
-    local function add(q, mine) for _, lot in ipairs(q or {}) do all[#all + 1] = lot; if mine then own[#own + 1] = lot end end end
-    if char == "*" then
-        for _, x in pairs(st.chars) do add(x.lots[id], true) end
-        for _, tr in pairs(st.transit) do add(tr[id], false) end
-    else
-        local x = st.chars[char]
-        add(x and x.lots[id], true)
-        add(st.transit[char] and st.transit[char][id], false)
-    end
-    return own, all
+    local rec = x and x.stock[id]
+    n = n or 0
+    if not rec or rec.n <= 0 then return 0, n, 0, 0 end
+    local got = math.min(n, rec.n)
+    local f = got / rec.n
+    return rec.k * f, n - got, (rec.b or 0) * f, (rec.a or 0) * f
 end
 
+-- Bestand mit Kosten eines Gegenstands (ab 0.20): eigener Bestand und "unterwegs" (Post an diesen Twink) zusammen.
+-- char: nil = eingeloggter Charakter, "*" = alle Charaktere. Rueckgabe Summe der Felder oder nil ohne Stueck
+local function Sum(st, id, char)
+    local out = { n = 0, k = 0, b = 0, a = 0, hf = 0, hn = 0, s = 0 }
+    local function add(rec)
+        if type(rec) ~= "table" then return end
+        for _, f in ipairs(FIELDS) do out[f] = out[f] + (rec[f] or 0) end
+    end
+    for c, x in pairs(st.chars) do if char == "*" or c == char then add(x.stock[id]) end end
+    for c, tr in pairs(st.transit) do if char == "*" or c == char then add(tr[id]) end end
+    if out.n <= 0 then return nil end
+    return out
+end
+C.Sum = Sum
+
+-- Kosten eines Gegenstands (ab 0.9 je Charakter): { avg, n, value, sn, loot, acost, next }. Ab 0.20 gibt es nur
+-- noch den Durchschnitt (Kosten / Stueck), next ist derselbe Wert (fuer aeltere Aufrufer).
 function C.Info(id, char)
     char = char or ns.CharName()
-    local own, all = Lots(C.State(), id, char)
-    if not all[1] then return nil end
-    local n, v, sn = 0, 0, 0
-    for _, lot in ipairs(all) do n = n + lot.n; v = v + lot.n * lot.c; if lot.s then sn = sn + lot.n end end
-    if n <= 0 then return nil end
-    -- naechstes Stueck nach der Reihenfolge (ab 0.14.5 auch neueste zuerst)
-    local lifo = C.LIFO()
-    local pool = own[1] and own or all
-    local first = lifo and pool[#pool] or pool[1]
-    for _, lot in ipairs(pool) do
-        if lifo and (lot.t or 0) > (first.t or 0) then first = lot end
-        if not lifo and (lot.t or 0) < (first.t or 0) then first = lot end
-    end
-    return { next = first.c, avg = v / n, n = n, value = v, lots = #all, sn = sn, nextStart = first.s or nil }
+    local x = Sum(C.State(), id, char)
+    if not x then return nil end
+    local avg = x.k / x.n
+    return { next = avg, avg = avg, n = x.n, value = x.k, sn = x.s, loot = x.b, acost = x.a }
 end
 
--- Kosten je Charakter: { { name, info }, ... } (nur Charaktere mit Posten)
+-- Kosten je Charakter: { { name, info }, ... } (nur Charaktere mit Bestand)
 function C.ByChar(id)
     local st, list, seen = C.State(), {}, {}
     for c in pairs(st.chars) do seen[c] = true end
@@ -1154,24 +1115,18 @@ end
 function C.Result(e) return C.State().res[e] end
 
 -- AH-Kosten der Stueck in laufenden Auktionen (ab 0.15, fuer "davon in laufenden Auktionen" im Buch): je Charakter
--- so viele Stueck wie unter Auktionen stehen, in der Reihenfolge, in der sie verkauft werden; nur Posten ab from.
+-- so viele Stueck wie unter Auktionen stehen, zu ihrem Anteil der AH-Kosten. Ab 0.20 ohne Posten: nur Bestaende, deren
+-- letzter Kauf im Auktionshaus ab from war (at).
 function C.ListedValue(from, char)
     local st, v = C.State(), 0
-    local lifo = C.LIFO()
     for name, c in pairs(ns.Inventory.RealmData().chars) do
         local x = st.chars[name]
         local p = type(c) == "table" and type(c.places) == "table" and c.places.auctions
         if x and type(p) == "table" and type(p.items) == "table" and (char == nil or char == "*" or char == name) then
             for id, n in pairs(p.items) do
-                local q = x.lots[id]
-                local left = Num(n) and n or 0
-                local i, step = lifo and #(q or {}) or 1, lifo and -1 or 1
-                while q and left > 0 and q[i] do
-                    local lot = q[i]
-                    local k = math.min(left, lot.n)
-                    if (lot.t or 0) >= (from or 0) then v = v + k * LA(lot) end
-                    left = left - k
-                    i = i + step
+                local rec = x.stock[id]
+                if rec and rec.n > 0 and Num(n) and n > 0 and (rec.at or 0) >= (from or 0) then
+                    v = v + math.min(n, rec.n) * (rec.a or 0) / rec.n
                 end
             end
         end
@@ -1182,19 +1137,17 @@ end
 -- Lagerwert aller Gegenstaende (char: nil/"*" = alle Charaktere, sonst nur dieser)
 function C.TotalValue(char)
     local st, v = C.State(), 0
-    local function sum(lots) for _, q in pairs(lots or {}) do for _, lot in ipairs(q) do v = v + lot.n * lot.c end end end
-    for c, x in pairs(st.chars) do if char == nil or char == "*" or c == char then sum(x.lots) end end
+    local function sum(t) for _, rec in pairs(t or {}) do v = v + (rec.k or 0) end end
+    for c, x in pairs(st.chars) do if char == nil or char == "*" or c == char then sum(x.stock) end end
     for c, tr in pairs(st.transit) do if char == nil or char == "*" or c == char then sum(tr) end end
     return v
 end
 
--- Tooltip-Text: "Kosten 2s (Ø 1s 50c)" bzw. "Kosten 2s", nil ohne Posten (char wie bei C.Info)
+-- Tooltip-Text: "Kosten 2s" (ab 0.20 der Durchschnitt), nil ohne Bestand (char wie bei C.Info)
 function C.Text(id, char)
     local info = C.Info(id, char)
     if not info then return nil end
-    local nxt = ns.Money(math.floor(info.next + 0.5))
-    if math.abs(info.avg - info.next) < 0.5 then return L.COST_TT:format(nxt) end
-    return L.COST_TT_AVG:format(nxt, ns.Money(math.floor(info.avg + 0.5)))
+    return L.COST_TT:format(ns.Money(math.floor(info.avg + 0.5)))
 end
 
 ---------------------------------------------------------------------------
@@ -1214,11 +1167,9 @@ function C.ItemDays(id, char)
     local days, first, last = {}, nil, nil
     local function Mine(c) return char == "*" or c == char end
     local function Stand(st)
-        local n, v = 0, 0
-        local function add(q) for _, lot in ipairs(q or {}) do n = n + lot.n; v = v + lot.n * lot.c end end
-        for c, x in pairs(st.chars) do if Mine(c) then add(x.lots[id]) end end
-        for c, tr in pairs(st.transit) do if Mine(c) then add(tr[id]) end end
-        return n, n > 0 and v / n or nil
+        local x = Sum(st, id, char)
+        if not x then return 0, nil end
+        return x.n, x.k / x.n
     end
     local function D(day)
         local r = days[day]

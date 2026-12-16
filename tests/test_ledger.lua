@@ -969,8 +969,7 @@ realm.account.places.warband = nil
 I.Changed()
 end)()
 
--- ===== 0.7: Zuordnen (Kosten nach "aelteste zuerst", Beispiel aus Peon_Ledger_Zuordnen.md) =====
-mod.db.costOrder = "fifo"   -- ab 0.14.3 einstellbar, diese Beispiele rechnen aelteste zuerst
+-- ===== 0.7: Zuordnen (Beispiel aus Peon_Ledger_Zuordnen.md), ab 0.20 mit Durchschnittskosten je Charakter =====
 ;(function()
 local Co = ns.Cost
 local me = realm.chars["Mirel Dorna"]
@@ -1001,26 +1000,29 @@ realm.moves = {
 sold1, use1, sold2 = realm.moves[10], realm.moves[14], realm.moves[18]
 Co.Invalidate()
 local h = Co.Result(realm.moves[4])
-check(h and math.abs(h.unit - 20) < 0.01, "Heiltrank: Kosten 20c je Stueck (gesammelte Blumen zuerst = 0, Phiole 20c)")
+-- ab 0.20: 10 von 20 Blumen (Ø 1s) = 10s + 5 Phiolen 1s = 11s fuer 5 Traenke
+check(h and math.abs(h.unit - 220) < 0.01, "0.20: Heiltrank 2s 20c je Stueck (Anteil der Blumen zum Durchschnitt 1s, Phiole 20c)")
 local r1 = Co.Result(sold1)
-check(r1.sale and math.abs(r1.cost - 60) < 0.01 and r1.fee == 30 and math.abs(r1.profit - 1650) < 0.01, "Verkauf 3 Traenke: Wareneinsatz 60c, Gebuehr 30c, Gewinn 16s 50c")
-check(math.abs(Co.Result(use1).use - 20) < 0.01, "getrunken: Verbrauch 20c")
+check(r1.sale and math.abs(r1.cost - 660) < 0.01 and r1.fee == 30 and math.abs(r1.profit - 1050) < 0.01, "Verkauf 3 Traenke: Wareneinsatz 6s 60c, Gebuehr 30c, Gewinn 10s 50c")
+check(math.abs(Co.Result(use1).use - 220) < 0.01, "getrunken: Verbrauch 2s 20c")
 local r2 = Co.Result(sold2)
-check(r2.fee == 20 and math.abs(r2.profit - 540) < 0.01, "letzter Trank: offene Gebuehr des abgelaufenen (10c) + neue 10c, Gewinn 5s 40c")
+check(r2.fee == 20 and math.abs(r2.profit - 340) < 0.01, "letzter Trank: offene Gebuehr des abgelaufenen (10c) + neue 10c, Gewinn 3s 40c")
 local fb = Co.Info(2447)
-check(fb and fb.n == 10 and math.abs(fb.next - 200) < 0.01 and math.abs(fb.value - 2000) < 0.01, "im Lager: 10 gekaufte Blumen zu 2s (Lagerwert 20s)")
+check(fb and fb.n == 10 and math.abs(fb.avg - 100) < 0.01 and math.abs(fb.value - 1000) < 0.01 and math.abs(fb.loot - 5) < 0.01,
+    "0.20: im Lager 10 Blumen zum Durchschnitt 1s (Lagerwert 10s, davon 5 Beute)")
 check(Co.Info(929) == nil and Co.Info(3371) == nil, "Traenke und Phiolen aufgebraucht")
-check(Co.Text(2447):find("Kosten 2", 1, true) and not Co.Text(2447):find("Ø", 1, true), "Tooltip-Text: Kosten 2s (ohne Ø, alle gleich)")
+check(Co.Text(2447):find("Kosten 1", 1, true) and not Co.Text(2447):find("Ø", 1, true), "Tooltip-Text: Kosten 1s (nur der Durchschnitt)")
 local b = ns.Book.Collect("all", false)
-check(math.abs(b.trade - 2190) < 0.01 and math.abs(b.cogs - 80) < 0.01 and b.tfee == 50 and b.sales == 2320 and math.abs(b.use - 20) < 0.01,
-    "Buch: Handelsgewinn 21s 90c (Erloes 23s 20c - Wareneinsatz 80c - Gebuehren 50c), Verbrauch 20c")
+check(math.abs(b.trade - 1390) < 0.01 and math.abs(b.cogs - 880) < 0.01 and b.tfee == 50 and b.sales == 2320 and math.abs(b.use - 220) < 0.01,
+    "Buch: Handelsgewinn 13s 90c (Erloes 23s 20c - Wareneinsatz 8s 80c - Gebuehren 50c), Verbrauch 2s 20c")
 ns.Window.Select("book"); mod.db.bookPeriod = "d7"; ns.Window.Refresh()
 local row for _, x in ipairs(ns.Book.book.items.items) do if x.id == 929 then row = x end end
-check(row and math.abs(row.profit - 2190) < 0.01, "Buch Nach Gegenstand: Gewinn je Gegenstand")
--- Durchschnitt im Tooltip, wenn die Posten verschieden sind
+check(row and math.abs(row.profit - 1390) < 0.01, "Buch Nach Gegenstand: Gewinn je Gegenstand")
+-- ab 0.20: ein Kauf zu anderem Preis aendert den Durchschnitt, der Tooltip zeigt nur ihn
 table.insert(realm.moves, E(130, "ahbuy", 2447, 10, -3000))
 Co.Invalidate()
-check(Co.Text(2447):find("Ø", 1, true) and math.abs(Co.Info(2447).avg - 250) < 0.01, "Kosten 2s (Ø 2s 50c) bei zwei Posten")
+check(not Co.Text(2447):find("Ø", 1, true) and math.abs(Co.Info(2447).avg - 200) < 0.01 and Co.Info(2447).next == Co.Info(2447).avg,
+    "0.20: 10 zu 1s und 10 zu 3s: Kosten 2s, naechstes Stueck = Durchschnitt")
 -- Auktionskauf: Gold und Gegenstand getrennt (Post spaeter) -> Kosten aus dem Gold
 table.insert(realm.moves, E(140, "ahbuy", nil, nil, -500))
 table.insert(realm.moves, E(150, "ahbuy", 2448, 5))
@@ -1031,7 +1033,7 @@ Peon.modules.broker = { ItemValue = function(_, id, n) return 100 * (n or 1) end
 table.insert(realm.moves, E(160, "trade", 2447, -2))
 table.insert(realm.moves, E(160, "trade", 5001, 4))
 Co.Invalidate()
-check(math.abs(Co.Info(5001).next - 100) < 0.01, "Handel: Gegenwert der gegebenen Blumen (4s) auf 4 Stueck verteilt")
+check(math.abs(Co.Info(5001).avg - 100) < 0.01, "Handel: Gegenwert der gegebenen Blumen (4s) auf 4 Stueck verteilt")
 -- ab 0.16: offene Gebuehren einer abgelaufenen Auktion (18 Blumen, 5 eingestellt, 90c Gebuehr, zurueck)
 check(Co.OpenFee(2447) == nil, "0.16: ohne abgelaufene Auktion keine offenen Gebuehren")
 local avgBefore = Co.Info(2447).avg
@@ -1062,16 +1064,12 @@ Peon.modules.broker = { ItemValue = function(_, id, n) return 999 * (n or 1) end
 Co.Invalidate()
 check(Co.Info(5004).next == 0, "Startbestand bleibt bei 0, auch wenn der Markt sich aendert")
 Peon.modules.broker = nil
--- Hoechstens 30 Posten
-local lots = { lots = {} }
-for i = 1, 40 do Co.AddLot(lots, 7, 1, i, i * 86400) end
-check(#lots.lots[7] == 30 and lots.lots[7][1].n == 11 and math.abs(lots.lots[7][1].c - 6) < 0.01, "hoechstens 30 Posten, aelteste zusammengelegt (Ø)")
 -- Zusammenfassen nach 90 Tagen: Stand bleibt
 local before = Co.Info(2447).value
 Co.Absorb(realm.moves, t0 + 1000)
 realm.moves = {}
 Co.Invalidate()
-check(math.abs(Co.Info(2447).value - before) < 0.01, "nach dem Zusammenfassen bleiben die Posten (lotBase)")
+check(math.abs(Co.Info(2447).value - before) < 0.01 and realm.lotBase.v == 2 and realm.lotBase.chars[C].stock[2447], "nach dem Zusammenfassen bleibt der Bestand (lotBase in neuer Form)")
 -- Tooltip zeigt die Kosten ohne Umschalt
 tt.lines = {}; tt.link = "|cffffffff|Hitem:2447::::|h[Friedensblume]|h|r"; ttPost(tt, {})
 shift = true; tt.lines = {}; ttPost(tt, {}); shift = false
@@ -1172,20 +1170,21 @@ realm.moves = {
 local sale = realm.moves[5]
 Co.Invalidate()
 check(math.abs(Co.Info(2589, T).avg - (10 * 80 + 5 * 0) / 15) < 0.01, "Mirel: 10 eigene zu 80c + 5 unterwegs zu 0 (Ø " .. math.floor(Co.Info(2589, T).avg) .. "c)")
-check(math.abs(Co.Info(2589, T).next - 80) < 0.01, "naechstes Stueck kommt aus dem, was Mirel schon hat")
+check(Co.Info(2589, T).next == Co.Info(2589, T).avg, "0.20: naechstes Stueck = Durchschnitt mit dem, was unterwegs ist")
 check(Co.Info(2589, G).n == 15 and Co.Info(2589, G).next == 0, "Borin: 15 gesammelte, Kosten 0")
 local r = Co.Result(sale)
 check(r and math.abs(r.cost - 800) < 0.01 and math.abs(r.profit - 150) < 0.01, "Talias Verkauf mit ihren eigenen Kosten (80c je Stueck, nicht Grimms 0)")
 local all = Co.Info(2589, "*")
 check(all.n == 30 and math.abs(all.value - 800) < 0.01, "alle Charaktere: 30 Stueck, Lagerwert 8s (Summe)")
 check(math.abs(Co.TotalValue() - (Co.TotalValue(T) + Co.TotalValue(G))) < 0.01, "Lagerwert gesamt = Summe je Charakter")
--- Abholen: Posten mit urspruenglichem Datum (aelter als Talias Kauf) -> gehen zuerst weg
+-- ab 0.20: Abholen legt den Anteil mit allen Feldern zum Bestand, ein Abgang nimmt dann den Durchschnitt
 table.insert(realm.moves, E(40, T, "twink", 2589, 5, nil, { x = G }))
 table.insert(realm.moves, E(50, T, "use", 2589, -5))
 local use = realm.moves[#realm.moves]
 Co.Invalidate()
-check(Co.Result(use).use == 0, "abgeholte Stueck behalten ihr Datum (Grimms Beute vor Talias Kauf) und gehen zuerst weg")
-check(Co.Info(2589, T).n == 10 and math.abs(Co.Info(2589, T).next - 80) < 0.01, "danach Talias Kaufposten")
+check(math.abs(Co.Result(use).use - 800 / 3) < 0.01, "0.20: 10 zu 80c und 5 abgeholte Beute (0): 5 verbraucht nehmen ein Drittel der Kosten")
+check(Co.Info(2589, T).n == 10 and math.abs(Co.Info(2589, T).avg - 160 / 3) < 0.01 and math.abs(Co.Info(2589, T).loot - 10 / 3) < 0.01,
+    "0.20: danach 10 Stueck zum Durchschnitt, Beuteanteil bleibt")
 -- Abholen ohne bekannten Versand: Marktwert (gemerkt)
 Peon.modules.broker = { ItemValue = function(_, id, n) return 50 * (n or 1) end }
 table.insert(realm.moves, E(60, T, "twink", 4306, 2, nil, { x = G }))
@@ -1230,7 +1229,6 @@ me.start, realm.moves = savedStart, savedMoves
 Co.Invalidate()
 end)()
 
-mod.db.costOrder = "lifo"
 ns.Cost.Invalidate()
 -- ===== ab 0.8: Herstellen im Verlauf zusammengefasst =====
 ;(function()
@@ -1817,7 +1815,7 @@ inbox = {}
 end)()
 
 ;(function()
--- ----- 0.14.3: Startbestand ist Sondereinnahme, Reihenfolge einstellbar -----
+-- ----- 0.14.3: Startbestand ist Beute, ab 0.20 ohne Reihenfolge (Durchschnitt, Beuteanteil je Verkauf) -----
 do
   local me = realm.chars["Mirel Dorna"]
   local keepS, keepM, keepB = me.start, realm.moves, realm.lotBase
@@ -1825,24 +1823,19 @@ do
   realm.lotBase = nil
   me.start = { t = t0, places = { bags = { t = t0, items = { [7001] = 10 } } } }
   Peon.modules.broker = { ItemValue = function(_, id, n) return 100 * (n or 1) end }
-  local function run(order)
-    mod.db.costOrder = order
-    realm.moves = {
-      { t = t0 + 10, c = "Mirel Dorna", k = "ahbuy", id = 7001, n = 5, m = -1500 },             -- 5 gekauft zu 3s
-      { t = t0 + 20, c = "Mirel Dorna", k = "ahsold", id = 7001, n = -5, m = 2000, q = 5 },     -- 5 verkauft fuer 20s
-      { t = t0 + 30, c = "Mirel Dorna", k = "ahsold", id = 7001, n = -7, m = 2800, q = 7 },     -- 7 verkauft fuer 28s
-    }
-    ns.Cost.Invalidate()
-    return ns.Cost.Result(realm.moves[2]), ns.Cost.Result(realm.moves[3]), ns.Book.Collect("all", false)
-  end
-  local a, b, bk = run("lifo")
-  check(a.sale and math.abs(a.profit - 500) < 0.01 and not a.special, "neueste zuerst: gekaufte Ware geht zuerst, Gewinn 5s")
-  check(b.special and not b.sale and math.abs(b.special - 2800) < 0.01, "danach Startbestand: Sondereinnahme, kein Handelsgewinn")
-  check(math.abs(bk.trade - 500) < 0.01 and bk.kinds.ahloot.inc == 2800 and bk.kinds.ahsold.inc == 2000 and not bk.kinds.special, "Buch: Handelsgewinn nur aus gekaufter Ware, Startbestand als Verkauf Beute")
-  a, b, bk = run("fifo")
-  check(a.special and not a.sale and math.abs(a.special - 2000) < 0.01, "aelteste zuerst: erst der Startbestand (Sondereinnahme)")
-  check(b.sale and math.abs(b.special - 2800 * 5 / 7) < 0.01 and math.abs(b.profit - (2800 * 2 / 7 - 600)) < 0.01, "gemischter Verkauf: anteilig Sondereinnahme und Handelsgewinn")
-  mod.db.costOrder = "lifo"
+  realm.moves = {
+    { t = t0 + 10, c = "Mirel Dorna", k = "ahbuy", id = 7001, n = 5, m = -1500 },             -- 5 gekauft zu 3s
+    { t = t0 + 20, c = "Mirel Dorna", k = "ahsold", id = 7001, n = -5, m = 2000, q = 5 },     -- 5 verkauft fuer 20s
+    { t = t0 + 30, c = "Mirel Dorna", k = "ahsold", id = 7001, n = -7, m = 2800, q = 7 },     -- 7 verkauft fuer 28s
+  }
+  ns.Cost.Invalidate()
+  local a, b, bk = ns.Cost.Result(realm.moves[2]), ns.Cost.Result(realm.moves[3]), ns.Book.Collect("all", false)
+  -- 15 Stueck, davon 10 Startbestand (Beute), Kosten 15s: jeder Verkauf ist zu zwei Dritteln Beute, Ø 1s
+  check(a.sale and math.abs(a.lootShare - 2 / 3) < 0.001 and math.abs(a.cost - 500) < 0.01 and math.abs(a.profit - (2000 / 3 - 500)) < 0.01,
+    "0.20: 5 von 15 verkauft: Kosten 5s, Beuteanteil zwei Drittel")
+  check(b.sale and math.abs(b.cost - 700) < 0.01 and math.abs(b.special - 2800 * 2 / 3) < 0.01, "0.20: 7 von 10 verkauft: Kosten 7s, gleicher Beuteanteil")
+  check(math.abs(bk.trade - 400) < 0.01 and math.abs(bk.kinds.ahloot.inc - 3200) < 0.01 and math.abs(bk.kinds.ahsold.inc - 1600) < 0.01 and not bk.kinds.special,
+    "Buch: Handelsteil 4s, Startbestand als Verkauf Beute")
   check(select(2, ns.Cost.Peek(7001, 3)) == 0, "Vorschau ohne Entnahme")
   Peon.modules.broker = nil
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
@@ -1859,12 +1852,12 @@ do
     { t = t0 + 10, c = "Mirel Dorna", k = "craft", id = 7101, n = -4, x = "Rezept" },   -- nur Startbestand verbraucht
     { t = t0 + 10, c = "Mirel Dorna", k = "craft", id = 7103, n = 1, x = "Rezept" },
     { t = t0 + 20, c = "Mirel Dorna", k = "ahbuy", id = 7102, n = 3, m = -300 },         -- 3 gekauft zu 1s
-    { t = t0 + 30, c = "Mirel Dorna", k = "ahsold", id = 7102, n = -1, m = 250, q = 1 }, -- neueste zuerst: gekauft
+    { t = t0 + 30, c = "Mirel Dorna", k = "ahsold", id = 7102, n = -1, m = 250, q = 1 }, -- ab 0.20: Ø 60c, 2 von 5 Beute
   }
   ns.Cost.Invalidate()
   local p = ns.Cost.Info(7103)
   check(p and p.n == 1 and p.sn == 1 and p.value == 0, "Hergestelltes nur aus Startbestand bleibt Startbestand (Kosten 0)")
-  check(ns.Cost.Result(realm.moves[4]).sale and math.abs(ns.Cost.Result(realm.moves[4]).profit - 150) < 0.01, "Verkauf gekaufter Ware: Gewinn 1s 50c")
+  check(ns.Cost.Result(realm.moves[4]).sale and math.abs(ns.Cost.Result(realm.moves[4]).profit - 90) < 0.01, "0.20: Verkauf zum Durchschnitt: Handelsteil 1s 50c - 60c = 90c")
   -- ab 0.18 ohne offenen Gewinn (Reiter Bestand faellt weg)
   local keepP = me.places
   Peon.modules.broker = { ItemValue = function(_, id, n) return 200 * (n or 1) end }
@@ -1899,7 +1892,7 @@ do
   realm.trend = keepTr
   realm.moves = keepMv
   local d7 = ns.Trend.Series("d7", T0)
-  check(d7.last and d7.last < d7.n and d7.trade[d7.last] and math.abs(d7.trade[d7.last] - 150) < 0.01, "Handelsgewinn im Zeitraum aufsummiert (Zeitraum noch nicht voll)")
+  check(d7.last and d7.last < d7.n and d7.trade[d7.last] and math.abs(d7.trade[d7.last] - 90) < 0.01, "Handelsgewinn im Zeitraum aufsummiert (Zeitraum noch nicht voll)")
   check(d7.ah[d7.last] == 250 and d7.chars["Mirel Dorna"], "0.18: AH-Erloes aus den Rechnungen aufsummiert, Reihe je Charakter")
   -- Paare am Anfang ihres Tages bzw. ihrer Stunde, sonst trennt eine Tages- oder Stundengrenze sie je nach Uhrzeit des Laufs
   local tDay = math.floor((T0 - 10 * 86400) / 86400) * 86400 + 100
@@ -2356,26 +2349,26 @@ end)()
     { t = t0 + 20, c = "Mirel Dorna", k = "ahsold", id = 7101, n = -4, m = 1000, q = 4, h = "n" }, -- 4 im neutralen verkauft
     { t = t0 + 30, c = "Mirel Dorna", k = "ahsold", id = 7101, n = -2, m = 400, q = 2, h = "n" },  -- 2 im neutralen verkauft
   }
-  mod.db.costOrder = "fifo"
   ns.Cost.Invalidate()
   local a = ns.Cost.Result(realm.moves[3])
   local b = ns.Cost.Result(realm.moves[4])
-  check(a.swap and a.swap.n == 4 and math.abs(a.swap.profit - 600) < 0.01, "0.17: im eigenen Haus gekauft, im neutralen verkauft: Markttausch")
-  check(b.swap == nil, "0.17: im selben Haus gekauft und verkauft: kein Markttausch")
+  -- ab 0.20 ohne Posten: jeder Verkauf nimmt seinen Anteil der Stueck je Haus (4 von 6 aus dem eigenen Haus)
+  check(a.swap and math.abs(a.swap.n - 8 / 3) < 0.01 and math.abs(a.profit - (1000 - 1400 / 3)) < 0.01
+    and math.abs(a.swap.profit - a.profit * 2 / 3) < 0.01, "0.20: im neutralen verkauft: Anteil aus dem eigenen Haus ist Markttausch")
+  check(b.swap and math.abs(b.swap.n - 4 / 3) < 0.01, "0.20: auch der zweite Verkauf hat seinen Anteil Markttausch")
   local bk = ns.Book.Collect("all", false)
-  check(bk.swapN == 4 and math.abs(bk.swap - 600) < 0.01, "0.17: Buch zaehlt den Markttausch")
+  check(math.abs(bk.swapN - 4) < 0.01 and math.abs(bk.swap - (a.swap.profit + b.swap.profit)) < 0.01, "0.17: Buch zaehlt den Markttausch")
   local found
   for _, r in ipairs(ns.Book.BookRows(bk)) do if r.k == "swap" then found = r end end
-  check(found and found.label:find("4", 1, true) and math.abs(found.sum - 600) < 0.01, "0.17: graue Zeile davon Markttausch")
+  check(found and found.label:find("4", 1, true) and math.abs(found.sum - bk.swap) < 0.01, "0.17: graue Zeile davon Markttausch")
   -- Ware je Haus fuer Broker: 2 im neutralen gekauft, noch nicht verkauft
   realm.moves = { realm.moves[1], realm.moves[2] }
   ns.Cost.Invalidate()
   local hl = mod:HouseLots("Mirel Dorna")
-  check(hl[7101] and hl[7101].f == 4 and hl[7101].n == 2, "0.17: Posten nach Haus (mod:HouseLots)")
+  check(hl[7101] and hl[7101].f == 4 and hl[7101].n == 2, "0.20: Bestand nach Haus aus hf und hn (mod:HouseLots)")
   -- Absender und offenes Haus
   check(ns.Moves.HouseOfSender("Auktionshaus") == "n" and ns.Moves.HouseOfSender("Auktionshaus der Allianz") == "f"
     and ns.Moves.HouseOfSender("Horde Auction House") == "f" and ns.Moves.HouseOfSender("Mirel") == nil, "0.17: Haus aus dem Absender")
-  mod.db.costOrder = "lifo"
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
   ns.Cost.Invalidate()
 end)()
@@ -2474,18 +2467,14 @@ end)()
     local function lots(x, y)
       for id, q in pairs(x) do
         local r = y[id]
-        if not r or #r ~= #q then return false end
-        for i, l in ipairs(q) do
-          local m = r[i]
-          if m.t ~= l.t or m.n ~= l.n or math.abs(m.c - l.c) > 1e-6 or m.s ~= l.s or m.h ~= l.h
-            or math.abs(C.LB(m) - C.LB(l)) > 1e-6 or math.abs(C.LA(m) - C.LA(l)) > 1e-6 then return false end
-        end
+        if not r then return false end
+        for _, f in ipairs(C.FIELDS) do if math.abs((r[f] or 0) - (q[f] or 0)) > 1e-6 then return false end end
       end
       return true
     end
     for c, x in pairs(a.chars) do
       local y = b.chars[c]
-      if not y or not lots(x.lots, y.lots) or not lots(y.lots, x.lots) then return false end
+      if not y or not lots(x.stock, y.stock) or not lots(y.stock, x.stock) then return false end
       for id, f in pairs(x.fee) do if math.abs((y.fee[id] or 0) - f) > 1e-6 then return false end end
     end
     for _, e in ipairs(realm.moves) do
@@ -2502,12 +2491,12 @@ end)()
   add(110, "loot", 7401, 2)
   local e = add(120, "loot", 7400, 1)
   check(#realm.moves == 3 and e.n == 4 and not C.dirty and C.state == st and Same(), "0.17.2: Beute waechst am Tageseintrag, nur der Zuwachs kommt dazu")
-  check(st.chars[who].lots[7400][#st.chars[who].lots[7400]].t == t0 + 120, "0.17.2: Posten der Beute traegt die neue Zeit")
   add(130, "use", 7400, -2)
   add(140, "use", 7400, -1)
   add(150, "loot", 7401, 4)
   check(not C.dirty and C.state == st and Same(), "0.17.2: Verbrauch nachgetragen und gewachsen, gleich wie volles Nachspielen")
-  check(math.abs(C.Result(realm.moves[4]).use or -1) < 1e-6 and C.Result(realm.moves[4]) == st.res[realm.moves[4]], "0.17.2: Ergebnis des gewachsenen Verbrauchs zusammengezaehlt")
+  -- ab 0.20: 11 Stueck mit 2s Kosten, 2 und 1 verbraucht = drei Elftel der Kosten
+  check(math.abs((C.Result(realm.moves[4]).use or -1) - 200 * 3 / 11) < 1e-6 and C.Result(realm.moves[4]) == st.res[realm.moves[4]], "0.17.2: Ergebnis des gewachsenen Verbrauchs zusammengezaehlt")
   -- andere Arten: voll neu rechnen
   add(160, "vendor", 7400, 1, -50)
   check(C.dirty, "0.17.2: Haendlerkauf wird nicht nachgetragen, sondern neu gerechnet")
@@ -2566,6 +2555,92 @@ end)()
   time = keepTime
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
   C.Invalidate()
+end)()
+
+-- ----- 0.20: Durchschnittskosten je Charakter (Konzept Peon_Ledger_Durchschnitt.md) -----
+;(function()
+  local Co, K = ns.Cost, ns.Check
+  local T, G = "Mirel Dorna", "Borin Dorna"
+  local me = realm.chars[T]
+  local keepS, keepM, keepB, keepChars = me.start, realm.moves, realm.lotBase, {}
+  for name, c in pairs(realm.chars) do keepChars[name] = c end
+  for name in pairs(realm.chars) do if name ~= T then realm.chars[name] = nil end end
+  realm.chars[G] = { places = {}, start = { t = 0, places = {} } }
+  local t0 = time() - 3000
+  realm.lotBase = nil
+  -- Leder wie im Konzept (Abschnitt 2): 33 Stueck Startbestand (Beute), 10 gekauft zu 10s 43c
+  me.start = { t = t0, places = { bags = { t = t0, items = { [8172] = 33 } } } }
+  realm.moves = {
+    { t = t0 + 10, c = T, k = "ahbuy", id = 8172, n = 10, m = -10430, h = "f" },
+    { t = t0 + 20, c = T, k = "ahsold", id = 8172, n = -20, m = 374800, q = 20 },
+  }
+  Co.Invalidate()
+  local avg = 10430 / 43
+  local sale = Co.Result(realm.moves[2])
+  check(math.abs(sale.cost - 20 * avg) < 0.01 and math.abs(sale.lootShare - 33 / 43) < 0.001,
+    "0.20: Leder: Verkauf von 20 nimmt 20 mal den Durchschnitt 2s 43c, Beuteanteil 33 von 43")
+  local info = Co.Info(8172, T)
+  check(info.n == 23 and math.abs(info.avg - avg) < 0.01 and info.next == info.avg and math.abs(info.loot - 23 * 33 / 43) < 0.001,
+    "0.20: Leder: danach 23 Stueck, Durchschnitt bleibt, keine eigene Zahl fuer das naechste Stueck")
+  local c1, c2, cn = mod:Cost(8172)
+  check(c1 == c2 and math.abs(c1 - avg) < 0.01 and cn == 23, "0.20: mod:Cost liefert als ersten Wert den Durchschnitt")
+  check(not Co.Text(8172):find("Ø", 1, true), "0.20: Tooltip-Text nur mit dem Durchschnitt")
+  -- Bestand 0 heisst Kosten 0
+  realm.moves[3] = { t = t0 + 30, c = T, k = "use", id = 8172, n = -23 }
+  Co.Invalidate()
+  check(Co.Info(8172, T) == nil and mod:Cost(8172) == nil and math.abs(Co.Result(realm.moves[3]).use - 23 * avg) < 0.01,
+    "0.20: letzter Bestand verbraucht: alle Kosten gehen mit, danach Kosten 0")
+  -- Abweichung nimmt den letzten Bestand: der Rest der Kosten ist Verlust
+  realm.moves = {
+    { t = t0 + 10, c = T, k = "vendor", id = 8175, n = 2, m = -200 },
+    { t = t0 + 20, c = T, k = "diff", id = 8175, n = -2 },
+  }
+  Co.Invalidate()
+  local gone = Co.Result(realm.moves[2])
+  check(gone and math.abs(gone.gone - 200) < 0.01 and math.abs(Co.TradeProfit(gone) + 200) < 0.01 and Co.Info(8175, T) == nil,
+    "0.20: Abweichung auf Bestand 0: Kosten 2s sind Verlust")
+  -- Kontrollrechnung: Kostenrechnung fuehrt Stueck, die der Charakter nirgends hat
+  realm.moves = {
+    { t = t0 + 10, c = T, k = "vendor", id = 8173, n = 2, m = -200 },
+    { t = t0 + 20, c = T, k = "vendor", id = 8173, n = -5, m = 50 },   -- 3 mehr verkauft als bekannt
+    { t = t0 + 30, c = T, k = "diff", id = 8173, n = 3 },              -- Kontrollrechnung gleicht aus
+  }
+  Co.Invalidate()
+  check(Co.Info(8173, T) and Co.Info(8173, T).n == 3 and K.Run(T).items[8173] == nil, "0.20: Vorbereitung: Bestand stimmt, Kostenrechnung fuehrt noch 3 Stueck")
+  local keepPend = ns.Moves.pending
+  ns.Moves.pending = nil   -- frei von Buchungen, die gerade gesammelt werden
+  check(K.ZeroCost(T) >= 1, "0.20: Kontrollrechnung gleicht Kosten ohne Bestand aus")
+  local z = realm.moves[#realm.moves]
+  check(z.k == "diff" and z.cz and z.id == 8173 and z.n == -3 and Co.Info(8173, T) == nil and K.Run(T).items[8173] == nil,
+    "0.20: Abweichung nur fuer die Kosten, der Bestand der Kontrollrechnung bleibt richtig")
+  check(K.ZeroCost(T) == 0, "0.20: danach nichts mehr auszugleichen")
+  -- Wochensummen: eigene Art, zaehlt nicht zum Bestand
+  ns.Moves.Prune(time() + 200 * 86400)
+  local found
+  for _, w in pairs(realm.weeks or {}) do for key in pairs(w) do if key == T .. "|diffcz|8173" then found = true end end end
+  check(found and K.Run(T).items[8173] == nil, "0.20: in den Wochensummen unter diffcz, Kontrollrechnung bleibt gleich")
+  realm.weeks = nil
+  ns.Moves.pending = keepPend
+  -- lotBase bis 0.19 (Posten) wird einmal umgerechnet
+  realm.moves = {}
+  realm.lotBase = { untilT = time() + 1000, chars = { [T] = {
+      lots = { [8174] = { { t = 1, n = 4, c = 100, b = 0, a = 100, h = "f" }, { t = 2, n = 2, c = 150, b = 0, a = 150, h = "n" },
+                          { t = 3, n = 3, c = 80, s = true } } },
+      fee = { [8174] = 20 } } },
+    transit = { [G] = { [8174] = { { t = 1, n = 1, c = 50 } } } } }
+  Co.Invalidate()
+  local i2 = Co.Info(8174, T)
+  check(realm.lotBase.v == 2 and realm.lotBase.chars[T].stock[8174] and i2.n == 9 and math.abs(i2.value - 700) < 0.01
+    and math.abs(i2.loot - 3) < 0.01 and i2.sn == 3 and math.abs(i2.acost - 700) < 0.01, "0.20: lotBase umgerechnet: Posten zusammengezaehlt, Startbestand kostet 0")
+  local hl = mod:HouseLots(T)
+  check(hl[8174] and hl[8174].f == 4 and hl[8174].n == 2 and Co.OpenFee(8174, T) == 20, "0.20: Haus und offene Gebuehren bleiben")
+  local ig = Co.Info(8174, G)
+  check(ig and ig.n == 1 and math.abs(ig.avg - 50) < 0.01, "0.20: unterwegs umgerechnet")
+  realm.lotBase = nil
+  for name in pairs(realm.chars) do realm.chars[name] = nil end
+  for name, c in pairs(keepChars) do realm.chars[name] = c end
+  me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
+  Co.Invalidate()
 end)()
 
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") then n = n + 1 end end
