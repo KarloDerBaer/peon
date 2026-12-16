@@ -8334,7 +8334,7 @@ end)()
   local rows = O.Rows(function(id) return id == 2589 and 100 or nil end)
   check(#rows == 5 and rows[1].kind == "order" and rows[2].kind == "mat" and rows[3].kind == "order", "0.183: Kopfzeile, darunter die Zutaten")
   check(rows[2].wish == 40 and rows[2].need == 30 and rows[4].wish == 6 and rows[4].need == 6, "0.183: der aeltere Auftrag bekommt den Vorrat zuerst")
-  check(rows[1].need == 1 and rows[1].cost == 3000 and rows[3].need == 2 and rows[3].costPart, "0.183: Kopfzeile mit fehlenden Zutaten und Kosten")
+  check(rows[1].open == 1 and rows[1].cost == 3000 and rows[3].open == 2 and rows[3].costPart, "0.183: Kopfzeile mit fehlenden Zutaten und Kosten")
   -- Kauf zaehlt sofort (unterwegs), nie mehr als fehlt
   check(O.OnPurchase(2589, 50) == 36 and O.Missing(2589) == 0, "0.183: Kauf verbucht, hoechstens was fehlt")
   STOCK[2589] = 46
@@ -8419,7 +8419,7 @@ end)()
   check(r3.key == 5003 and r3.wish == 3 and r3.how == "craft" and r3.crafts == 1, "0.184: zweite Stufe, 5 je Herstellung: einmal herstellen")
   check(p.rows[5].key == 5004 and p.rows[5].depth == 3 and p.rows[5].wish == 2 and not p.rows[5].canCraft, "0.184: hoechstens drei Stufen, kein Kreis")
   check(p.buy[5001] == nil and p.buy[5002] == 2 and p.buy[5004] == 2, "0.184: gekauft werden nur die Zeilen zum Kaufen")
-  check(p.rows[1].need == 2 and p.rows[1].cost == 2 * 100 + 2 * 10, "0.184: Kopfzeile zaehlt nur zu Kaufendes")
+  check(p.rows[1].open == 2 and p.rows[1].cost == 2 * 100 + 2 * 10, "0.184: Kopfzeile zaehlt nur zu Kaufendes")
   check(O.Missing(5001) == nil and O.Missing(5002) == 2, "0.184: Herstellen ist nichts fuer das Einkaufen")
   -- eigene Wahl: kaufen
   local id = O.List()[1].id
@@ -8456,74 +8456,184 @@ end)()
   B.Refresh()
 end)()
 
--- ===== 0.185: Nach Rezept, Kaufen mit einem Klick und Naechstes kaufen =====
+-- ===== 0.185: Nach Rezept, Kaufen mit einem Klick (ab 0.189 ohne Preisgrenze und ohne Naechstes kaufen) =====
 ;(function()
   local B, O = ns.Buy, ns.Orders
   local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders
-  local keepRec, keepSel, keepLimitOf, keepGlide = O.RecipeFor, B.selected, B.LimitOf, ns.Quick.GlideLimit
+  local keepRec, keepSel = O.RecipeFor, B.selected
   local keepAH, keepOpen, keepBuying, keepMerchant = rawget(_G, "C_AuctionHouse"), ns.Scan.ahOpen, B.buying, ns.Merchant
   local keepLive = { [5101] = B.live[5101], [5102] = B.live[5102] }
   ns.Stock.Counts = function() return 0, 0, 0, 0 end
   O.RecipeFor = function() return nil end
   ns.Merchant = nil
-  local LIM = { [5101] = 100 }
-  B.LimitOf = function(key) return LIM[key] end
   mod.char.orders, mod.char.orderWays = {}, {}
   mod:AddOrder({ r = 8001, out = 8101, name = "Erster", mats = { { id = 5101, q = 4 } }, count = 2 })
   mod:AddOrder({ r = 8002, out = 8102, name = "Zweiter", mats = { { id = 5101, q = 2 }, { id = 5102, q = 1 } }, count = 1 })
   O.List()[2].t = O.List()[1].t + 1
   B.live[5101], B.live[5102] = nil, nil
-  -- Preisgrenze: Liste oder Kaufen bis, sonst gleitend (Richtpreis plus Spanne)
-  ns.Quick.GlideLimit = function() return 77.6 end
-  check(B.OrderLimit(5101, {}) == 100 and B.OrderLimit(5102, {}) == 77 and B.OrderLimit(5102, nil) == nil, "0.185: Preisgrenze Liste, sonst gleitend")
-  ns.Quick.GlideLimit = function() return nil end
+  check(B.OrderLimit == nil and B.NextOrderRow == nil and B.nextBar == nil, "0.189: keine Preisgrenze, kein Naechstes kaufen")
   mod.char.listOrders = true
+  ns.Scan.ahOpen = false
   B.Refresh()
   local rows = B.itemList:GetItems()
-  check(rows[2].cell:find(ns.L.ORD_CELL_ASK, 1, true) and B.NextOrderRow() == nil, "0.185: ohne Abfrage: wird abgefragt, nichts zum Kaufen")
+  check(rows[2].cell:find(ns.L.ORD_CELL_ASK, 1, true) and rows[2].act == "ask", "0.189: ohne Abfrage steht Abfragen, ein Klick fragt ab")
+  check(rows[1].cell:find(ns.L.ORD_CELL_ASK, 1, true) and rows[1].act == "all", "0.189: Rezeptzeile mit Knopf, ohne Preis Abfragen")
   local sr = B.OrderSearchRows()
   check(#sr == 2 and sr[1].key == 5101 and sr[2].key == 5102, "0.185: jede Zutat einmal abfragen")
-  check(B.itemList.heads[B.BUY_COL].text == ns.L.ORD_COL_BUY and B.nextBar.shown, "0.185: Spalte heisst Kaufen, Naechstes kaufen sichtbar")
-  -- Abfrage da: Massenware, 10 fehlen (8 + 2), Grenze 100
+  check(B.itemList.heads[B.BUY_COL].text == ns.L.ORD_COL_BUY and B.itemList.heads[B.LIMIT_COL].text == ns.L.ORD_COL_STATUS,
+    "0.189: Spalten Kaufen und Status")
+  check(B.itemList.o.columns[3].format(1, rows[1]) == "", "0.189: Fehlt in der Rezeptzeile leer")
+  -- Abfrage da: Massenware, je Zeile was ihr fehlt (8 und 2), ohne Grenze die guenstigsten
   B.live[5101] = { commodity = true, t = time(), rows = { { price = 50, qty = 4, own = 0 }, { price = 80, qty = 10, own = 0 }, { price = 200, qty = 5, own = 0 } } }
   B.live[5102] = { commodity = false, t = time(), rows = { { price = 300, qty = 1, own = 0, ids = { 77 } } } }
+  ns.Scan.ahOpen = true
+  C_AuctionHouse = {}
   B.Refresh()
   rows = B.itemList:GetItems()
   local r = rows[2]
-  check(r.plan and r.plan.qty == 10 and r.plan.cost == 4 * 50 + 6 * 80, "0.185: Plan bis zur Grenze fuer alle Auftraege")
-  check(r.missing == 10 and B.OrderPlan(r).qty == 10, "0.185: ein Klick kauft, was allen Auftraegen fehlt")
-  check(r.cell:find("10", 1, true) and r.cell:find("|cffffd100", 1, true), "0.185: Zelle Kaufen mit Menge und Preis")
-  check(rows[5].key == 5102 and rows[5].cell:find(ns.L.ORD_CELL_NOLIMIT, 1, true), "0.185: ohne Preisgrenze kein Kauf")
-  check(B.NextOrderRow() == r, "0.185: Naechstes kaufen nimmt die erste Zeile")
-  check(B.nextButton:IsEnabled() ~= false and B.nextButton.text:find("10", 1, true), "0.185: Knopf mit Menge")
+  check(r.plan and r.plan.qty == 8 and r.plan.cost == 4 * 50 + 4 * 80 and r.act == "buy", "0.189: Knopf kauft, was dieser Zeile fehlt")
+  check(r.cell:find("8", 1, true) and r.cell:find("|cffffd100", 1, true), "0.189: Knopf mit Menge und Preis")
+  check(rows[4].plan.qty == 2 and rows[4].plan.cost == 100, "0.189: zweiter Auftrag mit seinem Teil, ab dem guenstigsten")
+  check(rows[5].key == 5102 and rows[5].plan.qty == 1 and rows[5].plan.auctionID == 77, "0.189: Einzelstueck, eine Auktion je Klick, ohne Grenze")
+  check(rows[3].cell:find(ns.L.ORD_CELL_ALL:format(""), 1, true) and rows[3].cell:find(ns.Tooltip.Money(100 + 300), 1, true),
+    "0.189: Rezeptzeile mit Gesamtpreis der fehlenden Zutaten")
   -- Kauf am Auktionshaus
-  local started
-  C_AuctionHouse = { StartCommoditiesPurchase = function(id, q) started = { id, q } end, PlaceBid = function() end }
+  local started, bid = nil, nil
+  C_AuctionHouse = { StartCommoditiesPurchase = function(id, q) started = { id, q } end, PlaceBid = function(id, p) bid = { id, p } end,
+    ConfirmCommoditiesPurchase = function() end }
   ns.Scan.ahOpen = false
-  check(B.BuyRow(r) == false and started == nil, "0.185: nur am Auktionshaus")
+  check(B.OrderAct(r) == false and started == nil, "0.185: nur am Auktionshaus")
   ns.Scan.ahOpen = true
   B.buying = nil
-  check(B.BuyRow(r) and started and started[1] == 5101 and started[2] == 10 and B.buying.name and not B.buying.name:find("^ "), "0.185: Klick startet den Kauf der fehlenden Menge")
-  B.buying = nil
-  -- Einzelstueck mit Preisgrenze
-  LIM[5102] = 400
+  check(B.OrderAct(r) and started and started[1] == 5101 and started[2] == 8 and B.buying.name and not B.buying.name:find("^ "), "0.189: Klick startet den Kauf der fehlenden Menge")
+  B.buying, started = nil, nil
+  -- Knopf des Rezepts: jeder Klick die naechste fehlende Zutat
+  check(B.OrderAct(rows[3]) and started and started[1] == 5101 and started[2] == 2, "0.189: Rezeptknopf kauft die erste fehlende Zutat")
+  B.buying, started = nil, nil
+  B.live[5101] = nil
   B.Refresh()
-  rows = B.itemList:GetItems()
-  check(rows[5].plan and rows[5].plan.qty == 1 and rows[5].plan.auctionID == 77, "0.185: Einzelstueck, eine Auktion je Klick")
-  -- zu teuer
-  LIM[5101], LIM[5102] = 40, 100
-  B.Refresh()
-  rows = B.itemList:GetItems()
-  check(rows[2].cell:find(ns.L.ORD_CELL_EXPENSIVE, 1, true) and B.NextOrderRow() == nil, "0.185: zu teuer bleibt rot stehen")
-  check(B.nextButton.text == ns.L.ORD_NEXT_NONE, "0.185: Knopf ohne Kauf")
-  -- zurueck zu einer Liste: Spalte und Leiste wie bisher
+  local selected
+  local keepSelect = B.Select
+  B.Select = function(x) selected = x end
+  check(B.OrderAct(B.itemList:GetItems()[3]) == false and selected and selected.key == 5101, "0.189: ohne Abfrage fragt der Rezeptknopf zuerst ab")
+  B.Select = keepSelect
+  -- zuklappen
+  check(O.SetFold(O.List()[2].id, true) and #B.itemList:GetItems() == 3 and #B.OrderRows() == 5, "0.189: Zutaten zugeklappt, gerechnet wird weiter")
+  check(B.itemList:GetItems()[3].name:find("PlusButton", 1, true), "0.189: Plus an zugeklappten Rezepten")
+  B.ToggleFold(B.itemList:GetItems()[3])
+  check(#B.itemList:GetItems() == 5 and B.itemList:GetItems()[3].name:find("MinusButton", 1, true), "0.189: wieder aufgeklappt")
+  -- zurueck zu einer Liste: Spalten wie bisher
   mod.char.listOrders = nil
   B.Refresh()
-  check(B.itemList.heads[B.BUY_COL].text == ns.L.BUY_COL_BEST and not B.nextBar.shown, "0.185: Listen ohne Kaufen-Leiste")
+  check(B.itemList.heads[B.BUY_COL].text == ns.L.BUY_COL_BEST and B.itemList.heads[B.LIMIT_COL].text == ns.L.BUY_COL_LIMIT, "0.189: Listen wie bisher")
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
-  O.RecipeFor, B.selected, B.LimitOf, ns.Quick.GlideLimit = keepRec, keepSel, keepLimitOf, keepGlide
+  O.RecipeFor, B.selected = keepRec, keepSel
   C_AuctionHouse, ns.Scan.ahOpen, B.buying, ns.Merchant = keepAH, keepOpen, keepBuying, keepMerchant
   B.live[5101], B.live[5102] = keepLive[5101], keepLive[5102]
+  B.Refresh()
+end)()
+
+-- ===== 0.189: Status, Twinks je Rezept, Rest bei Twinks, Menge 0, Schnittstelle fuer Profession =====
+;(function()
+  local B, O = ns.Buy, ns.Orders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders
+  local keepRec, keepSel, keepBand, keepOthers, keepList = O.RecipeFor, B.selected, ns.Data.Band, ns.Stock.OthersAny, ns.Stock.OthersList
+  local keepAH, keepOpen, keepBuying, keepMerchant, keepConfirm = rawget(_G, "C_AuctionHouse"), ns.Scan.ahOpen, B.buying, ns.Merchant, Peon.UI.Confirm
+  local keepLive, keepLedger, keepV = B.live[5301], ns.Stock.Ledger, mod.char.orderV
+  local STOCK, ALTS = { [5301] = 2 }, { [5301] = 5 }
+  ns.Stock.Counts = function(id) local n = STOCK[id] or 0 return n, 0, n, 0 end
+  ns.Stock.OthersAny = function(id) return ALTS[id] or 0 end
+  ns.Stock.OthersList = function() return { { name = "Twink Eins", n = 3 }, { warband = true, n = 2 } } end
+  ns.Stock.Ledger = function() return {} end
+  O.RecipeFor = function() return nil end
+  ns.Merchant = nil
+  mod.char.orders, mod.char.orderWays = {}, {}
+  -- Menge 0 aus dem Berufsfenster
+  local c, new = mod:AddOrder({ r = 9101, out = 9201, name = "Umhang", mats = { { id = 5301, q = 2 } } })
+  check(c == 0 and new == true and mod:HasOrder(9101) == 0 and mod:HasOrder(9999) == nil, "0.189: neu mit Menge 0, HasOrder")
+  local p = O.Plan()
+  check(#p.rows == 1 and p.rows[1].zero and not p.rows[1].fin and p.rows[1].name:find(ns.L.ORD_ZERO_MARK, 1, true), "0.189: Menge eintragen statt fertig")
+  check(p.total[5301] == nil, "0.189: Menge 0 kauft nichts")
+  local id = O.List()[1].id
+  check(O.SetCount(id, 4) and O.List()[1].count == 4, "0.189: Menge in Broker")
+  -- Twinks: Vorgabe aus, 8 noetig, 2 eigene
+  p = O.Plan()
+  check(p.rows[2].need == 6 and p.rows[2].alt == 0 and not p.rows[1].alts, "0.189: ohne Haken nur der eigene Vorrat")
+  mod.db.keepAllChars = true
+  check(O.Plan().rows[2].need == 6, "0.189: Haken Twinks mitzaehlen der Listen gilt hier nicht")
+  mod.db.keepAllChars = false
+  check(O.SetAlts(id, true) and O.List()[1].alts == true, "0.189: Twinks je Rezept gespeichert")
+  p = O.Plan()
+  check(p.rows[2].need == 1 and p.rows[2].alt == 5 and p.alt[5301] == 5 and p.rows[1].alts, "0.189: Twinks decken 5 ab, 1 fehlt")
+  check(O.Missing(5301) == 1 and O.Rest(5301) == 5, "0.189: Fehlt und Rest bei Twinks")
+  -- Status gegen den ueblichen Bereich
+  ns.Data.Band = function() return { low = 90, high = 110 } end
+  B.live[5301] = { commodity = true, t = time(), rows = { { price = 100, qty = 20, own = 0 } } }
+  ns.Scan.ahOpen = true
+  mod.char.listOrders = true
+  B.Refresh()
+  local rows = B.itemList:GetItems()
+  check(rows[2].status == "normal" and B.itemList.o.columns[4].format(nil, rows[2]):find(ns.L.ORD_ST_NORMAL, 1, true), "0.189: Status Normal")
+  B.live[5301].rows[1].price = 80
+  B.Refresh()
+  check(B.itemList:GetItems()[2].status == "cheap", "0.189: Status Guenstig")
+  B.live[5301].rows[1].price = 150
+  B.Refresh()
+  rows = B.itemList:GetItems()
+  check(rows[2].status == "expensive" and rows[2].act == "buy", "0.189: Teuer wird trotzdem gekauft")
+  ns.Data.Band = function() return nil end
+  B.Refresh()
+  check(B.itemList:GetItems()[2].status == nil and B.itemList.o.columns[4].format(nil, B.itemList:GetItems()[2]) == "", "0.189: ohne Bereich leer")
+  -- Rest bei Twinks: der eine fehlende ist gekauft
+  check(O.OnPurchase(5301, 1) == 1, "0.189: Kauf verbucht")
+  B.Refresh()
+  rows = B.itemList:GetItems()
+  check(rows[2].need == 0 and rows[2].alt == 5 and rows[2].act == "rest" and rows[2].cell:find(ns.L.ORD_CELL_REST, 1, true), "0.189: Knopf Rest bei Twinks")
+  local tip = {}
+  local keepTip = ns.Window.ShowItemTooltip
+  ns.Window.ShowItemTooltip = function(_, _, fn) fn({ AddLine = function(_, t) tip[#tip + 1] = t end }) end
+  B.RowTooltip({}, rows[2])
+  ns.Window.ShowItemTooltip = keepTip
+  local tt = table.concat(tip, "|")
+  check(tt:find("Twink Eins: 3", 1, true) and tt:find(ns.L.ORD_TIP_WARBAND .. ": 2", 1, true), "0.189: Tooltip nennt die Twinks mit Anzahl")
+  local asked, yesText
+  Peon.UI.Confirm = function(text, yes, _, fn) asked, yesText = { text = text, fn = fn }, yes end
+  local started, confirmed
+  C_AuctionHouse = { StartCommoditiesPurchase = function(i, q) started = { i, q } end, ConfirmCommoditiesPurchase = function(i, q) confirmed = { i, q } end }
+  B.buying = nil
+  check(B.OrderAct(rows[2]) and asked and asked.text:find("5", 1, true) and yesText == ns.L.ORD_REST_YES and not started, "0.189: Fenster mit Preis, Kaufen und Abbrechen")
+  asked.fn()
+  check(started and started[1] == 5301 and started[2] == 5 and B.buying.pre == 750, "0.189: Kaufen startet den Kauf des Rests")
+  B.OnPriceUpdated(150, 750)
+  check(confirmed and confirmed[2] == 5, "0.189: Preis wie gezeigt, ohne zweite Frage")
+  check(O.OnPurchase(5301, 5) == 5, "0.189: Rest verbucht")
+  p = O.Plan()
+  check(p.rows[2].alt == 0 and p.rows[2].need == 0, "0.189: Rest gekauft, Twinks nicht mehr noetig")
+  B.buying = nil
+  -- Haken Twinks beruecksichtigen links
+  B.Refresh()
+  B.Select(B.itemList:GetItems()[1])
+  check(B.altCheck.shown and B.altCheck:GetChecked(), "0.189: Haken links unter der Menge")
+  B.altCheck:SetChecked(false)
+  B.altCheck.scripts.OnClick(B.altCheck)
+  check(O.List()[1].alts == nil, "0.189: Haken aus")
+  check(not B.allChars.shown, "0.189: Twinks mitzaehlen oben links nicht in Nach Rezept")
+  -- fertig erst nach Herunterzaehlen
+  O.SetCount(id, 1)
+  O.OnCraft(9101)
+  check(O.List()[1].made and O.Plan().rows[1].fin, "0.189: heruntergezaehlt heisst fertig")
+  O.SetCount(id, 2)
+  check(O.List()[1].made == nil and not O.Plan().rows[1].fin, "0.189: neue Menge, wieder aktiv")
+  -- alte Auftraege mit 0 gelten als fertig
+  mod.char.orderV = nil
+  mod.char.orders[1].count, mod.char.orders[1].made = 0, nil
+  check(O.MigrateMade() and O.List()[1].made and not O.MigrateMade(), "0.189: alte Auftraege mit 0 einmal als fertig")
+  -- abhaken im Berufsfenster
+  check(mod:RemoveOrder(9101) and #O.List() == 0 and not mod:RemoveOrder(9101), "0.189: RemoveOrder nimmt das Rezept samt Menge herunter")
+  ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  O.RecipeFor, B.selected, ns.Data.Band, ns.Stock.OthersAny, ns.Stock.OthersList = keepRec, keepSel, keepBand, keepOthers, keepList
+  C_AuctionHouse, ns.Scan.ahOpen, B.buying, ns.Merchant, Peon.UI.Confirm = keepAH, keepOpen, keepBuying, keepMerchant, keepConfirm
+  B.live[5301], ns.Stock.Ledger, mod.char.orderV = keepLive, keepLedger, keepV
   B.Refresh()
 end)()
 
@@ -8564,7 +8674,7 @@ end)()
   p = O.Plan()
   check(O.List()[1].count == 3 and not p.rows[1].fin and p.total[5201] == 6, "0.186: neu auf die Liste, wieder aktiv")
   check(p.rows[1].key == 7201, "0.186: wieder aktiver Auftrag kommt ans Ende")
-  check(O.SetCount(O.List()[2].id, 0) == false, "0.186: Anzahl 0 nur durch Herstellen")
+  check(O.SetCount(O.List()[2].id, -1) == false, "0.189: keine Anzahl unter 0")
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays = keepCounts, keepOrders, keepWays
   O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print = keepRec, keepPrice, keepReg, keepPrint
   B.Refresh()

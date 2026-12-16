@@ -41,6 +41,43 @@ function K.Others(id)
     return 0
 end
 
+-- ab 0.189 (Nach Rezept, Twinks je Auftrag): Vorrat der anderen Charaktere ohne den Haken "Twinks mitzaehlen"
+function K.OthersAny(id)
+    local l = id and K.Ledger()
+    if not l then return 0 end
+    local ok, n = pcall(l.StockOthers, l, id)
+    if ok and Num(n) then return n end
+    return 0
+end
+
+-- ab 0.189: Twinks mit Anzahl fuer den Tooltip { { name, n } }, die Accountbank mit warband = true. Aus Ledger mod:Stock
+-- (zweiter Wert mit chars), ohne den eingeloggten Charakter.
+function K.OthersList(id)
+    local out = {}
+    local l = id and K.Ledger()
+    if not (l and type(l.Stock) == "function") then return out end
+    local ok, _, c = pcall(l.Stock, l, id)
+    if not ok or type(c) ~= "table" then return out end
+    -- eingeloggter Charakter wie in Ledger: "Vorname Nachname" (Forever-Namen haben einen Nachnamen)
+    local first, last
+    if UnitName then first, last = UnitName("player") end
+    local me = (type(last) == "string" and last ~= "" and first) and (first .. " " .. last) or first
+    for _, ch in ipairs(type(c.chars) == "table" and c.chars or {}) do
+        local p = type(ch.places) == "table" and ch.places or {}
+        local n = (tonumber(p.bags) or 0) + (tonumber(p.bank) or 0) + (tonumber(p.transit) or 0)
+        local name = tostring(ch.name or "?")
+        if n > 0 and name ~= me then out[#out + 1] = { name = name, n = n } end
+    end
+    if Num(c.warband) and c.warband > 0 then out[#out + 1] = { warband = true, n = c.warband } end
+    return out
+end
+
+-- ab 0.189: nur dieser Charakter (Taschen und Bank), ohne Twinks
+function K.Own(id)
+    local bags, bank = K.Counts(id, nil)
+    return (bags or 0) + (bank or 0)
+end
+
 -- Taschen, Bank, Vorrat gesamt, andere Charaktere; bags = bereits gezaehlte Menge in den Taschen (sonst vom Spiel)
 function K.Counts(id, bags)
     local carrying = ItemCount(id, false)

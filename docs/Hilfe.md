@@ -23,6 +23,7 @@ Helfer fürs Auktionshaus mit eigenem Fenster und Reitern direkt im Auktionshaus
 - **Komplettscan:** Knopf oben im Auktionshaus oder `/broker scan`. Danach kennt Broker die Preise des ganzen Markts.
 - **Reiter:** Markt (Preise und Suche), Verkaufen (Rat zum Preis, erkennt Lockangebote), Auktionen, Einkaufen (Einkaufslisten), Fokus (ein Gegenstand genau beobachtet, Modi Aufkauf und Schnellkauf), Beobachten (Preisalarm), Chancen (vom Peon Manager und aus dem Radar-Scan, Unterreiter Markttausch mit der Auswahl des Managers für eigenes und neutrales Haus, einschalten in den Einstellungen der Chancen), Mehr (Gegenstand, Vergleich mit dem neutralen Haus mit Suche und anderes).
 - **Tooltip:** zeigt Preise, Trend und Bestand. Die Teile stellst du unter Peon > Broker ein.
+- **Nach Rezept** im Reiter Listen: deine Rezepte mit ihren Zutaten. Links stellst du die Menge ein und mit „Twinks berücksichtigen“, ob der Vorrat deiner anderen Charaktere mitzählt. Die Spalte Status sagt, ob der Preis gerade günstig, normal oder teuer ist. Der Knopf in der Spalte Kaufen kauft eine Zutat mit einem Klick, der Knopf in der Zeile des Rezepts kauft mit jedem Klick die nächste fehlende Zutat. Plus und Minus klappen die Zutaten auf und zu. Decken deine Twinks den Rest, kannst du ihn über „Rest bei Twinks“ trotzdem kaufen.
 - **Tasten:** „Fokus: kaufen“ und „Fokus: nächster Treffer des Radars“.
 - Mit dem Peon Manager und seinem Modul Peon Broker Client bekommt Broker zusätzlich Preise aus der Blizzard-API und Chancen.
 
@@ -54,7 +55,7 @@ Berufe leveln mit Plan, Preisen und Einkaufsliste.
 - `/prof` öffnet das Fenster mit Guide, Route, Material, Verlauf und Codex.
 - **Guide:** sagt, was du als Nächstes herstellst, mit Kosten aus Broker.
 - **Berufsfenster:** zeigt Kosten und Gewinn je Rezept und eine Leiste mit dem nächsten Schritt.
-- **Auf Einkaufsliste** im Berufsfenster legt einen Auftrag in Broker an. Du findest ihn im Reiter Listen unter „Nach Rezept“, mit jeder Zutat und dem, was noch fehlt.
+- **Einkaufsliste** im Berufsfenster: Mit dem Haken kommt das Rezept in Broker auf die Einkaufsliste (Reiter Listen, „Nach Rezept“). Die Menge trägst du dort ein. Ohne Haken ist es wieder herunter.
 - **Codex:** alle Rezepte mit Herkunft, Sammelgebiete für Erze, Kräuter und Fische, dazu die Rezepte deiner Freunde und Gilde (`/prof freunde`).
 - `/prof vergessen` liest die Rezepte neu, wenn etwas falsch zugeordnet ist.
 

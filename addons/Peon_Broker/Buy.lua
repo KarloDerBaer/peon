@@ -469,23 +469,32 @@ function B.OrdersOn()
     return ns.Orders ~= nil and type(mod.char) == "table" and mod.char.listOrders == true
 end
 
--- ab 0.183: Zeilen der Ansicht Nach Rezept mit Name, Symbol, Hoechstpreis und Guenstigstem wie in den Listen.
+-- ab 0.183: Zeilen der Ansicht Nach Rezept mit Name, Symbol und Preis wie in den Listen.
 -- ab 0.184: Zutaten zum Herstellen gruen markiert, ihre Zutaten eine Stufe tiefer eingerueckt, Preis = Kosten der Zutaten.
+-- ab 0.189 (Konzept Abschnitt 7): ohne Preisgrenze. Spalte Status (Guenstig, Normal, Teuer gegen den ueblichen Bereich),
+-- Spalte Kaufen mit Knopf je Zutat (act "buy", "ask", "rest") und je Rezept ("all"). Alle Zeilen, auch zugeklappte,
+-- die Ansicht filtert mit B.OrderViewRows.
 B.ORD_INDENT = "   "
+B.FOLD_OPEN = "|TInterface\\Buttons\\UI-MinusButton-Up:14:14|t "
+B.FOLD_CLOSED = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14|t "
+local GOLD = "|cffffd100"
 function B.OrderRows()
     local O = ns.Orders
     local plan = O.Plan()
+    local heads = {}
     for _, r in ipairs(plan.rows) do
         local e = r.key and ns.Data.Lookup(r.key)
         r.icon = B.Icon(r.key)
         if r.kind == "order" then
+            heads[r.order] = r
+            r.name = (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. r.name
             r.best = r.cost
             r.live = true
         else
             local nm = ns.Data.ItemName(r.key, e) or ns.GetItemInfo(r.key) or ("#" .. tostring(r.key))
             r.lname = W.Lower(nm)
             r.plain = nm
-            r.stock = B.Stock(r.key)
+            r.stock = O.Stock(r.key)
             local w = O.Ways()[r.key]
             r.way = w and B.Way(w, r.key, r.stock) or 0
             if r.how == "craft" then
@@ -496,52 +505,46 @@ function B.OrderRows()
                 r.best, r.bestVendor, r.live = O.Price(r.key)
                 r.total = plan.total[r.key]
                 if r.bestVendor then r.vendorP = r.best end
-                -- ab 0.185: Kaufen mit einem Klick, Text der Spalte Kaufen
-                local lv = B.live[r.key]
-                r.limit = B.OrderLimit(r.key, lv and lv.rows)
                 r.missing = plan.buy[r.key] or 0
-                r.plan = B.OrderPlan(r, r.missing)
-                r.cell = B.BuyCell(r)
+                r.plan = B.OrderPlan(r, r.need)
+                r.cell, r.act = B.BuyCell(r)
+                r.status, r.band = B.StatusOf(r)
             end
         end
     end
+    -- Knopf je Rezept: Gesamtpreis der noch fehlenden Zutaten
+    for _, h in pairs(heads) do h.cell, h.act = B.OrderCell(h, plan.rows) end
     return plan.rows
 end
 
--- ab 0.185 (Bauabschnitt 3): Kaufen mit einem Klick in Nach Rezept.
--- Preisgrenze: Hoechstpreis aus der Liste oder Kaufen bis aus dem Einkaufen (B.LimitOf), sonst Richtpreis plus
--- Gewinnspanne wie beim gleitenden Limit, mit Hoechstens (Quick.GlideLimit).
-function B.OrderLimit(key, rows)
-    local v = B.LimitOf(key, nil)
-    if v then return v end
-    local Q = ns.Quick
-    if Q and Q.GlideLimit and rows then
-        local ok, g = pcall(Q.GlideLimit, key, rows)
-        if ok and Num(g) and g > 0 then return math.floor(g) end
+-- ohne die Zutaten zugeklappter Rezepte
+function B.OrderViewRows(rows)
+    local out, fold = {}, {}
+    for _, r in ipairs(rows or B.OrderRows()) do
+        if r.kind == "order" then fold[r.order] = r.fold; out[#out + 1] = r
+        elseif not fold[r.order] then out[#out + 1] = r end
     end
-    return nil
+    return out
 end
 
--- Was ein Klick kaufen wuerde: { qty, cost, limit, commodity, auctionID, price }, nil ohne Abfrage oder Grenze.
--- need = was den Auftraegen fehlt (sonst aus Orders.Missing)
+-- Was ein Klick kaufen wuerde: { qty, cost, commodity, auctionID, price }, nil ohne Abfrage. Ab 0.189 ohne Preisgrenze:
+-- die guenstigsten Angebote bis need (Vorgabe: was der Zeile fehlt), Einzelstuecke eine Auktion je Klick.
 function B.OrderPlan(row, need)
     if not (row and row.key) then return nil end
     local live = B.live[row.key]
     if not live then return nil end
-    local limit = B.OrderLimit(row.key, live.rows)
-    if not limit then return nil end
-    need = need or (ns.Orders and ns.Orders.Missing(row.key)) or 0
-    local plan = { qty = 0, cost = 0, limit = limit, commodity = live.commodity }
+    need = need or row.need or 0
+    local plan = { qty = 0, cost = 0, commodity = live.commodity }
     if need <= 0 then return plan end
     if live.commodity then
         local left = need
         for _, r in ipairs(live.rows) do
             local q = math.min(left, r.qty - math.min(r.own or 0, r.qty))
-            if r.price <= limit and q > 0 then plan.qty, plan.cost, left = plan.qty + q, plan.cost + q * r.price, left - q end
+            if q > 0 then plan.qty, plan.cost, left = plan.qty + q, plan.cost + q * r.price, left - q end
         end
     else
         for _, r in ipairs(live.rows) do
-            if r.price <= limit and r.ids and r.ids[1] and (r.qty - math.min(r.own or 0, r.qty)) > 0 then
+            if r.ids and r.ids[1] and (r.qty - math.min(r.own or 0, r.qty)) > 0 then
                 plan.auctionID, plan.price, plan.qty, plan.cost = r.ids[1], r.price, 1, r.price
                 break
             end
@@ -550,22 +553,67 @@ function B.OrderPlan(row, need)
     return plan
 end
 
--- Text der Spalte Kaufen fuer eine Zutat zum Kaufen
-function B.BuyCell(r)
-    if r.need == 0 or (r.missing or 0) == 0 then return GREY .. L.ORD_CELL_DONE .. "|r" end
-    if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(r.best) end
-    if not B.live[r.key] then return GREY .. L.ORD_CELL_ASK .. "|r" end
-    local p = r.plan
-    if not p then return GREY .. L.ORD_CELL_NOLIMIT .. "|r" end
-    if p.qty > 0 then return "|cffffd100" .. L.ORD_CELL_BUY:format(p.qty, Money(p.cost)) .. "|r" end
-    return RED .. L.ORD_CELL_EXPENSIVE .. "|r"
+-- ab 0.189 (7.1): Bewertung des jetzigen Preises gegen den ueblichen Bereich (Data.Band): "cheap", "normal",
+-- "expensive" oder nil ohne Bereich oder Preis. Preis = was ein Klick je Stueck zahlt, sonst das Guenstigste.
+function B.StatusOf(r)
+    if r.bestVendor then return nil end
+    local unit
+    if r.plan and r.plan.qty > 0 then unit = r.plan.cost / r.plan.qty else unit = r.best end
+    if not Num(unit) then return nil end
+    local ok, band = pcall(ns.Data.Band, ns.Data.Lookup(r.key), nil, nil, nil, r.key)
+    if not (ok and type(band) == "table" and Num(band.low) and Num(band.high)) then return nil end
+    if unit < band.low then return "cheap", band end
+    if unit > band.high then return "expensive", band end
+    return "normal", band
 end
 
--- Zutaten, die Nach Rezept abfragen soll: zum Kaufen, mit Fehlt, jede einmal, nicht vom Haendler
+B.STATUS_TEXT = { cheap = "|cff60e060", normal = "|cffffffff", expensive = "|cffff4040" }
+function B.StatusText(st)
+    if not st then return "" end
+    local key = st == "cheap" and "ORD_ST_CHEAP" or st == "expensive" and "ORD_ST_EXPENSIVE" or "ORD_ST_NORMAL"
+    return B.STATUS_TEXT[st] .. L[key] .. "|r"
+end
+
+-- Text und Handlung der Spalte Kaufen fuer eine Zutat zum Kaufen: act "buy" (kaufen), "ask" (abfragen),
+-- "rest" (Rest bei Twinks), nil (nichts)
+function B.BuyCell(r)
+    if r.need <= 0 then
+        if (r.alt or 0) > 0 then return "|cff66bbff" .. L.ORD_CELL_REST .. "|r", "rest" end
+        return GREY .. L.ORD_CELL_DONE .. "|r", nil
+    end
+    if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(r.best), nil end
+    if not B.live[r.key] then return (AHOpen() and GOLD or GREY) .. L.ORD_CELL_ASK .. "|r", "ask" end
+    local p = r.plan
+    if p and p.qty > 0 then return GOLD .. L.ORD_CELL_BUY:format(p.qty, Money(p.cost)) .. "|r", "buy" end
+    return GREY .. L.ORD_CELL_NONE .. "|r", "ask"
+end
+
+-- Knopf der Rezeptzeile: Gesamtpreis aller noch fehlenden Zutaten (zum Kaufen, nicht vom Haendler). Fehlt eine
+-- Abfrage, steht dort "Abfragen" (am Auktionshaus) oder grau etwa die Kosten.
+function B.OrderCell(h, rows)
+    if h.fin or h.zero then return "", nil end
+    local sum, ask, n = 0, false, 0
+    for _, r in ipairs(rows) do
+        if r.order == h.order and r.kind == "mat" and r.how ~= "craft" and not r.bestVendor and (r.need or 0) > 0 then
+            n = n + 1
+            if r.plan and r.plan.qty > 0 then sum = sum + r.plan.cost
+            elseif not B.live[r.key] then ask = true end
+        end
+    end
+    if n == 0 then return GREY .. L.ORD_CELL_READY .. "|r", nil end
+    if ask then
+        if AHOpen() then return GOLD .. L.ORD_CELL_ASK .. "|r", "all" end
+        return GREY .. ((Num(h.cost) and h.cost > 0) and L.ORD_CELL_ABOUT:format(Money(h.cost)) or L.ORD_CELL_ASK) .. "|r", "all"
+    end
+    if sum <= 0 then return GREY .. L.ORD_CELL_NONE .. "|r", nil end
+    return GOLD .. L.ORD_CELL_ALL:format(Money(sum)) .. "|r", "all"
+end
+
+-- Zutaten, die Nach Rezept abfragen soll: zum Kaufen, mit Fehlt oder Rest bei Twinks, jede einmal, nicht vom Haendler
 function B.OrderSearchRows()
     local out, seen = {}, {}
     for _, r in ipairs(B.OrderRows()) do
-        if r.kind == "mat" and r.how ~= "craft" and (r.missing or 0) > 0 and not r.bestVendor and not seen[r.key] then
+        if r.kind == "mat" and r.how ~= "craft" and ((r.need or 0) > 0 or (r.alt or 0) > 0) and not r.bestVendor and not seen[r.key] then
             seen[r.key] = true
             out[#out + 1] = r
         end
@@ -573,40 +621,65 @@ function B.OrderSearchRows()
     return out
 end
 
--- Erste Zeile, die ein Klick jetzt kaufen kann (Reihenfolge der Ansicht)
-function B.NextOrderRow()
-    if not (B.itemList and B.OrdersOn()) then return nil end
-    for _, r in ipairs(B.itemList:GetItems()) do
-        if r.kind == "mat" and r.how ~= "craft" and not r.bestVendor and r.plan and r.plan.qty > 0 then return r end
-    end
-    return nil
+-- Klick in die Spalte Kaufen
+function B.OrderAct(r)
+    if not (r and r.act) then return false end
+    if r.act == "buy" then return B.BuyRow(r) end
+    if r.act == "ask" then return B.AskRow(r) end
+    if r.act == "rest" then return B.AskRest(r) end
+    if r.act == "all" then return B.BuyOrder(r) end
+    return false
 end
 
--- Eine Zeile kaufen (Klick in die Spalte Kaufen oder Naechstes kaufen)
-function B.BuyRow(r)
+-- Zeile live abfragen (Knopf Abfragen)
+function B.AskRow(r)
+    if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
+    if B.itemList then B.itemList:Select(r) end
+    B.Select(r)
+    return true
+end
+
+-- Eine Zeile kaufen (Knopf in der Spalte Kaufen). plan = anderer Plan (Rest bei Twinks), pre = schon bestaetigt
+function B.BuyRow(r, plan, pre)
     if not (r and r.kind == "mat") or r.how == "craft" then return false end
     if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
     B.selected = r
     if B.itemList then B.itemList:Select(r) end
     if not B.live[r.key] then B.Select(r); mod:Print(L.ORD_ASKING); return false end
-    B.Buy()
+    B.Buy(plan, pre)
     return B.buying ~= nil
 end
 
-function B.UpdateNext()
-    if not B.nextBar then return end
-    local on = B.OrdersOn()
-    B.nextBar:SetShown(on)
-    if B.panel then B.panel:SetPoint("BOTTOMRIGHT", 0, on and B.NEXT_H or 0) end
-    if not on then return end
-    local r = B.NextOrderRow()
-    if r then
-        B.nextButton:SetText(L.ORD_NEXT:format(r.plan.qty, r.plain or "", Money(r.plan.cost)))
-        B.nextButton:Enable()
-    else
-        B.nextButton:SetText(L.ORD_NEXT_NONE)
-        B.nextButton:Disable()
+-- ab 0.189: Knopf eines Rezepts, jeder Klick kauft die naechste fehlende Zutat (ohne Abfrage: erst abfragen)
+function B.BuyOrder(h)
+    if not (h and h.kind == "order") then return false end
+    if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
+    for _, r in ipairs(B.OrderRows()) do
+        if r.order == h.order and r.kind == "mat" and r.how ~= "craft" and not r.bestVendor and (r.need or 0) > 0 then
+            if not B.live[r.key] then
+                B.AskRow(r)
+                mod:Print(L.ORD_ASKING)
+                return false
+            end
+            if r.plan and r.plan.qty > 0 then return B.BuyRow(r) end
+        end
     end
+    mod:Print(L.BUY_NOTHING)
+    return false
+end
+
+-- ab 0.189 (7.3): Rest bei Twinks trotzdem kaufen, mit Rueckfrage (Preis, Kaufen, Abbrechen)
+function B.AskRest(r)
+    if not (r and r.kind == "mat" and (r.alt or 0) > 0) then return false end
+    if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
+    if not B.live[r.key] then B.AskRow(r); mod:Print(L.ORD_ASKING); return false end
+    local plan = B.OrderPlan(r, r.alt)
+    if not plan or plan.qty < 1 then mod:Print(L.BUY_NOTHING); return false end
+    local text = L.ORD_REST_ASK:format(r.alt, r.plain or "?", plan.qty, Money(plan.cost))
+    Peon.UI.Confirm(text, L.ORD_REST_YES, CANCEL or L.ORD_REST_NO, function()
+        mod:Call("Einkaufen", B.BuyRow, r, plan, true)
+    end)
+    return true
 end
 
 function B.ListRows(list)
@@ -1083,7 +1156,7 @@ end
 -- Was wuerde "Kaufen" tun? { qty, cost, limit, commodity, auctionID, price }
 function B.Plan(row)
     if not row then return nil end
-    if row.kind == "mat" then return B.OrderPlan(row) end   -- ab 0.185: Zutat eines Auftrags
+    if row.kind == "mat" then return B.OrderPlan(row) end   -- ab 0.185: Zutat eines Auftrags, ab 0.189 ohne Preisgrenze
     local live = B.live[row.key]
     if not live then return nil end
     local limit = row.limit
@@ -1126,11 +1199,13 @@ local function Ask(text, yes, no)
     if StaticPopup_Show then StaticPopup_Show("PEON_BROKER_CONFIRM_BUY", text, nil, { yes = yes, no = no }) end
 end
 
-function B.Buy()
+-- plan (ab 0.189): fester Plan (Rest bei Twinks), sonst B.Plan. pre = im Fenster Rest bei Twinks schon bestaetigt:
+-- Einzelstueck ohne zweite Frage, Massenware ohne zweite Frage, solange das Spiel nicht mehr verlangt als gezeigt.
+function B.Buy(plan, pre)
     local row = B.selected
     if not row or B.buying or not AHOpen() then return end
     if Peon.InCombat and Peon.InCombat() then mod:Print(L.SELL_COMBAT); return end
-    local plan = B.Plan(row)
+    plan = plan or B.Plan(row)
     if not plan or plan.qty < 1 then mod:Print(L.BUY_NOTHING); return end
     local ah = AHApi()
     local id = ns.Data.ItemID(row.key)
@@ -1138,7 +1213,12 @@ function B.Buy()
     if plan.commodity then
         local ok = pcall(ah.StartCommoditiesPurchase, id, plan.qty)
         if not ok then mod:Print(L.BUY_FAILED); return end
-        B.buying = { kind = "commodity", id = id, qty = plan.qty, limit = plan.limit, name = name, key = row.key, t = time() }
+        B.buying = { kind = "commodity", id = id, qty = plan.qty, limit = plan.limit, name = name, key = row.key, t = time(),
+                     pre = pre and plan.cost or nil }
+    elseif pre then
+        B.buying = { kind = "item", auctionID = plan.auctionID, price = plan.price, name = name, key = row.key, t = time() }
+        local ok = pcall(ah.PlaceBid, plan.auctionID, plan.price)
+        if not ok then B.buying = nil; mod:Print(L.BUY_FAILED) end
     else
         B.buying = { kind = "item", auctionID = plan.auctionID, price = plan.price, name = name, key = row.key, t = time() }
         Ask(L.BUY_ASK_ITEM:format(name, Money(plan.price)), function()
@@ -1163,6 +1243,12 @@ function B.OnPriceUpdated(unitPrice, totalPrice)
         text = text .. "\n" .. RED .. L.BUY_ABOVE_LIMIT:format(Money(job.limit)) .. "|r"
     end
     job.total = totalPrice
+    -- ab 0.189: im Fenster Rest bei Twinks bestaetigt und nicht teurer als gezeigt: gleich kaufen
+    if job.pre and totalPrice <= job.pre then
+        local ok = pcall(ah.ConfirmCommoditiesPurchase, job.id, job.qty)
+        if not ok then B.buying = nil; mod:Print(L.BUY_FAILED); B.UpdateView() end
+        return
+    end
     Ask(text, function()
         local ok = pcall(ah.ConfirmCommoditiesPurchase, job.id, job.qty)
         if not ok then B.buying = nil; mod:Print(L.BUY_FAILED); B.UpdateView() end
@@ -1214,17 +1300,20 @@ function B.Refresh()
     for _, n in ipairs(names) do if n.index == ci then B.listList:Select(n) end end
     if B.OrdersOn() then
         B.itemList.sortKey, B.itemList.sortDesc = "pos", false   -- Auftrag und seine Zutaten bleiben beisammen
-        B.itemList:SetData(B.OrderRows())
+        B.itemList:SetData(B.OrderViewRows())   -- ab 0.189 ohne die Zutaten zugeklappter Rezepte
     else
         if B.itemList.sortKey == "pos" then B.itemList.sortKey = "name" end
         B.itemList:SetData(B.ListRows())
     end
-    -- ab 0.185: in Nach Rezept heisst die Spalte Kaufen, unten Naechstes kaufen
+    -- ab 0.185: in Nach Rezept heisst die Spalte Kaufen, ab 0.189 statt Hoechstpreis die Spalte Status
     local bh = B.itemList.heads and B.itemList.heads[B.BUY_COL]
     if bh and bh.SetText then bh:SetText(B.OrdersOn() and L.ORD_COL_BUY or L.BUY_COL_BEST) end
+    local lh = B.itemList.heads and B.itemList.heads[B.LIMIT_COL]
+    if lh and lh.SetText then lh:SetText(B.OrdersOn() and L.ORD_COL_STATUS or L.BUY_COL_LIMIT) end
     B.UpdateBadge()
     if B.allChars then
-        local has = ns.Stock.Ledger() ~= nil
+        -- ab 0.189: gilt nicht fuer Nach Rezept (dort je Rezept der Haken Twinks beruecksichtigen)
+        local has = ns.Stock.Ledger() ~= nil and not B.OrdersOn()
         B.allChars:SetShown(has)
         B.allChars:SetChecked(mod.db.keepAllChars == true)
     end
@@ -1253,6 +1342,7 @@ function B.UpdateView()
     local orders = B.OrdersOn()
     if B.countRow then B.countRow:SetShown(false); B.countBox:SetShown(false) end
     if B.craftCheck then B.craftCheck:SetShown(false); B.craftBy:SetShown(false) end
+    if B.altCheck then B.altCheck:SetShown(false) end
     if orders and row and row.kind == "mat" and row.canCraft then
         -- ab 0.184: Zutat, die ein eigener Charakter herstellen kann: Haken Herstellen
         B.itemBar:Show()
@@ -1274,8 +1364,13 @@ function B.UpdateView()
         if B.upRow then B.upRow:SetShown(false) end
         if B.upBox then B.upBox:SetShown(false) end
         B.countRow:SetShown(true); B.countBox:SetShown(true)
-        B.countBox:SetText(o and tostring(o.count or 1) or "")
-        B.SyncWishSlider(o and { wish = o.count } or nil)
+        B.countBox:SetText(o and tostring(o.count or 0) or "")
+        B.SyncWishSlider(o and { wish = math.max(1, tonumber(o.count) or 0) } or nil)
+        -- ab 0.189 (7.3): Twinks beruecksichtigen je Rezept, nur mit Peon_Ledger
+        if B.altCheck then
+            B.altCheck:SetShown(o ~= nil and ns.Stock.Ledger() ~= nil)
+            B.altCheck:SetChecked(o ~= nil and o.alts == true)
+        end
         B.filling = false
     elseif orders then
         B.itemBar:Hide()
@@ -1297,7 +1392,6 @@ function B.UpdateView()
     else
         B.itemBar:Hide()
     end
-    B.UpdateNext()   -- ab 0.185
     B.StartTick()   -- ab 0.140: laufende Abfrage statt Knopf
     if B.run then B.listStatus:SetText(GREY .. L.BUY_SEARCHING:format(B.run.i, #B.run.rows) .. "|r")
     else B.listStatus:SetText("") end
@@ -1338,7 +1432,7 @@ function B.SetWish(v)
     -- ab 0.183: in Nach Rezept setzt der Regler die Anzahl des gewaehlten Auftrags
     if B.OrdersOn() then
         if B.filling or B.wishSync or not (B.selected and B.selected.kind == "order") then return end
-        ns.Orders.SetCount(B.selected.order, v)
+        ns.Orders.SetCount(B.selected.order, v)   -- ab 0.189 auch 0
         return
     end
     local cur = B.CurrentList()
@@ -1452,14 +1546,24 @@ end
 -- Ueber der Spalte x? Die Tabelle meldet nur die Zeile, darum ueber den Spaltenkopf (wie Beobachten)
 B.DEL_COL = 6
 B.BUY_COL = 5   -- ab 0.185: Spalte Guenstigstes, in Nach Rezept Kaufen
+B.LIMIT_COL = 4   -- ab 0.189: Spalte Hoechstpreis, in Nach Rezept Status
+B.FOLD_W = 44   -- ab 0.189: Symbol und Plus oder Minus vorn in der Rezeptzeile klappen auf und zu
 function B.OverDelete() return B.OverColumn(B.DEL_COL) end
-function B.OverColumn(col)
+function B.OverColumn(col, width)
     if not GetCursorPosition then return false end
     local h = B.itemList and B.itemList.heads and B.itemList.heads[col]
     local left, right = h and h.GetLeft and h:GetLeft(), h and h.GetRight and h:GetRight()
+    if left and width then right = left + width end
     local scale = h and h.GetEffectiveScale and h:GetEffectiveScale() or 1
     local x = GetCursorPosition()
     return left ~= nil and right ~= nil and x ~= nil and scale > 0 and x / scale >= left and x / scale <= right
+end
+function B.OverFold() return B.OverColumn(1, B.FOLD_W) end
+
+-- ab 0.189: Zutaten eines Rezepts auf- oder zuklappen
+function B.ToggleFold(r)
+    if not (r and r.kind == "order") then return false end
+    return ns.Orders.SetFold(r.order, not r.fold)
 end
 
 B.DEL_ICON = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14|t"
@@ -1468,16 +1572,30 @@ B.DEL_ICON = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14|t"
 function B.RowTooltip(row, r)
     if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags
         W.ShowItemTooltip(row, r.key, function(GT)
-            GT:AddLine(L.ORD_TIP_HEAD:format(r.wish or 1), 1, 0.82, 0, true)
+            GT:AddLine(L.ORD_TIP_HEAD:format(r.wish or 0), 1, 0.82, 0, true)
             if r.fin then GT:AddLine(L.ORD_TIP_FIN, 0.7, 0.7, 0.7, true)   -- ab 0.186
+            elseif r.zero then GT:AddLine(L.ORD_TIP_ZERO, 1, 0.6, 0.2, true)   -- ab 0.189
             elseif r.done then GT:AddLine(L.ORD_TIP_READY, 0.4, 0.9, 0.4, true)
-            else GT:AddLine(L.ORD_TIP_MISSING:format(r.need or 0), 0.85, 0.85, 0.85, true) end
+            else GT:AddLine(L.ORD_TIP_MISSING:format(r.open or 0), 0.85, 0.85, 0.85, true) end
+            if r.alts then GT:AddLine(L.ORD_TIP_ALTS, 0.6, 0.9, 1, true) end
+            GT:AddLine(L.ORD_TIP_FOLD, 0.6, 0.6, 0.6, true)
             GT:AddLine(L.ORD_TIP_DEL, 0.6, 0.6, 0.6, true)
         end)
         return
     end
     W.ShowItemTooltip(row, r.key, function(GT)
-        if Num(r.stock) then GT:AddLine(L.BUY_TIP_STOCK:format(r.stock), 0.85, 0.85, 0.85) end
+        if Num(r.stock) then GT:AddLine((r.kind and L.ORD_TIP_STOCK or L.BUY_TIP_STOCK):format(r.stock), 0.85, 0.85, 0.85) end
+        -- ab 0.189 (7.3): Rest bei Twinks, die Twinks mit Anzahl
+        if r.kind == "mat" and Num(r.alt) and r.alt > 0 then
+            GT:AddLine(L.ORD_TIP_REST:format(r.alt), 0.4, 0.73, 1, true)
+            for _, x in ipairs(ns.Stock.OthersList(r.key)) do
+                GT:AddLine("  " .. (x.warband and L.ORD_TIP_WARBAND or x.name) .. ": " .. tostring(x.n), 0.85, 0.85, 0.85)
+            end
+        end
+        -- ab 0.189 (7.1): ueblicher Bereich zur Bewertung
+        if r.kind == "mat" and type(r.band) == "table" then
+            GT:AddLine(L.ORD_TIP_BAND:format(Money(r.band.low), Money(r.band.high)), 0.7, 0.7, 0.7, true)
+        end
         if Num(r.way) and r.way > 0 then GT:AddLine(L.BUY_TIP_WAY:format(r.way), 0.6, 0.9, 1, true) end
         if r.vendorP then GT:AddLine(L.BUY_TIP_VENDOR:format(Money(r.vendorP)), 0.4, 0.73, 1) end
         if r.done then GT:AddLine(L.BUY_TIP_DONE, 0.7, 0.7, 0.7, true) end
@@ -1507,7 +1625,6 @@ end
 --   unten   Kaufzeile: was der Klick kauft, "Im Markt zeigen", Gold-Knopf "Kaufen"
 -- Linksklick waehlt, Doppelklick zeigt im Markt, Rechtsklick oeffnet das Gegenstandsmenue (Go.Click).
 B.LEFT_W = 240
-B.NEXT_H = 40   -- ab 0.185: Hoehe der Leiste Naechstes kaufen
 B.FORM_X = 30   -- ab 0.74: Formularzeilen etwas eingerueckt, damit die grauen Zusaetze nicht ueber den Rand ragen
 
 -- Peon.UI-Tabelle mit den Aufrufen, die B.Refresh nutzt
@@ -1595,7 +1712,7 @@ function B.Build(c)
     local ib = CreateFrame("Frame", nil, left)
     ib:SetPoint("TOPLEFT", 0, -44)
     ib:SetPoint("RIGHT", left, "RIGHT", 0, 0)
-    ib:SetHeight(120)
+    ib:SetHeight(150)
     B.itemBar = ib
     local div = UI.Divider(ib, B.LEFT_W - 24)
     div:SetPoint("TOPLEFT", 12, 0)
@@ -1620,6 +1737,14 @@ function B.Build(c)
     B.craftBy:SetPoint("TOPLEFT", 26, -64)
     B.craftBy:SetWidth(B.LEFT_W - 40)
     B.craftCheck:SetShown(false); B.craftBy:SetShown(false)
+    -- ab 0.189 (7.3): Vorrat der Twinks fuer das gewaehlte Rezept (unter der Menge)
+    B.altCheck = UI.Check(ib, L.ORD_F_ALTS, false, function(on)
+        local r = B.selected
+        if B.filling or not (B.OrdersOn() and r and r.kind == "order") then return end
+        mod:Call("Einkaufsliste", ns.Orders.SetAlts, r.order, on)
+    end, { L.ORD_F_ALTS, L.ORD_F_ALTS_TIP })
+    B.altCheck:SetPoint("TOPLEFT", 20, -100)
+    B.altCheck:SetShown(false)
     -- ab 0.68 (H4, Konzept 6.6): Beobachtung mit Grenze nach oben ("verkaufen ab"), an der Stelle des Ziels
     B.upBox = UI.Input(ib, 80)
     B.upRow = UI.FormRow(ib, L.BUY_F_UP, B.upBox, B.FORM_X, -34, L.BUY_F_UP_SUB)
@@ -1649,18 +1774,7 @@ function B.Build(c)
     local right = UI.Panel(c, "list", true)
     right:SetPoint("TOPLEFT", lp, "TOPRIGHT", 2, 0)
     right:SetPoint("BOTTOMRIGHT", 0, 0)   -- ab 0.136 ohne Kaufzeile
-    B.panel = right
-    -- ab 0.185: Nach Rezept, unten Naechstes kaufen (ein Klick je Kauf)
-    B.nextBar = CreateFrame("Frame", nil, c)
-    B.nextBar:SetPoint("BOTTOMLEFT", right, "BOTTOMLEFT", 0, -B.NEXT_H)
-    B.nextBar:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
-    B.nextBar:SetHeight(B.NEXT_H)
-    B.nextButton = UI.Button(B.nextBar, L.ORD_NEXT_NONE, 360, function()
-        mod:Call("Einkaufen", function() B.BuyRow(B.NextOrderRow()) end)
-    end, "gold")
-    B.nextButton:SetPoint("RIGHT", -4, 0)
-    UI.SetTooltip(B.nextButton, { L.ORD_NEXT_TITLE, L.ORD_NEXT_TIP })
-    B.nextBar:Hide()
+    B.panel = right   -- ab 0.189 ohne die Leiste Naechstes kaufen (0.185 bis 0.188)
     B.itemList = Adapt(UI.Table(right, {
         columns = {
             -- ab 0.136: erledigte Zeilen grau (bleiben stehen, bis man sie mit x loescht)
@@ -1668,6 +1782,7 @@ function B.Build(c)
               color = function(r)
                   if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags gold, bereit gruen, ab 0.186 fertig grau
                       if r.fin then return 0.5, 0.5, 0.5 end
+                      if r.zero then return 1, 0.6, 0.2 end   -- ab 0.189: Menge eintragen
                       if r.done then return 0.4, 0.9, 0.4 end
                       return 1, 0.82, 0
                   end
@@ -1678,12 +1793,16 @@ function B.Build(c)
               format = function(v, r) return B.Dim(v and tostring(v) or "–", r) end },
             { key = "need", title = L.BUY_COL_NEED, width = 60, align = "RIGHT",
               format = function(v, r)
+                  if r and r.kind == "order" then return "" end   -- ab 0.189: in der Rezeptzeile leer
                   if v == nil then return "–" end
                   local t = tostring(v) .. ((Num(r.way) and r.way > 0) and ("|cff66bbff+|r") or "")
                   return v == 0 and (GREY .. "0|r") or t
               end },
             { key = "limit", title = L.BUY_COL_LIMIT, width = 100, align = "RIGHT",
-              format = function(v, r) return B.Dim(v and Money(v) or "–", r) end },
+              format = function(v, r)
+                  if r and r.kind then return B.StatusText(r.status) end   -- ab 0.189: Nach Rezept, Spalte Status
+                  return B.Dim(v and Money(v) or "–", r)
+              end },
             { key = "best", title = L.BUY_COL_BEST, width = 130, align = "RIGHT",
               format = function(v, r)
                   if r and r.cell then return r.cell end   -- ab 0.185: Nach Rezept, Spalte Kaufen
@@ -1700,10 +1819,12 @@ function B.Build(c)
         onClick = function(r, button)
             if button == "RightButton" then ns.Go.Menu(r, B.panel); return end
             if B.OverDelete() then B.clickKey = nil; mod:Call("Einkaufsliste", B.DeleteRow, r); return end
-            if r.cell and B.OverColumn(B.BUY_COL) then B.clickKey = nil; mod:Call("Einkaufen", B.BuyRow, r); return end   -- ab 0.185
+            if r.act and B.OverColumn(B.BUY_COL) then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r); return end   -- ab 0.185, 0.189
+            if r.kind == "order" and B.OverFold() then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.189
             local now = GetTime and GetTime() or 0
             if B.clickKey == r.key and B.clickOrder == r.order and now - (B.clickT or 0) <= (ns.Go.DOUBLE or 0.4) then
                 B.clickKey = nil
+                if r.kind == "order" then mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.189: Doppelklick klappt
                 mod:Call("Sprung", B.ToShop, r)
                 return
             end

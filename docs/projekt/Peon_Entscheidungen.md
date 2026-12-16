@@ -3,15 +3,31 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Umbau Nach Rezept (Konzept `Peon_Broker_Einkaufsliste_Rezept.md`, Abschnitt 7)
+
+- **Kein Höchstpreis in Nach Rezept, nur eine Bewertung** Günstig, Normal, Teuer gegen den üblichen Bereich (KarloDerBaer). Kein Kauf wird blockiert.
+- **Kaufknöpfe mit Preis je Zutat und je Rezept**, Nächstes kaufen entfällt, Zutaten aufklappbar (KarloDerBaer).
+- **Twinks berücksichtigen je Rezept**, Vorgabe aus, Rest bei Twinks mit Rückfrage kaufbar (KarloDerBaer).
+- **Berufsfenster: Häkchen Einkaufsliste**, abhaken nimmt das Rezept samt Menge herunter, neue Rezepte mit Menge 0, Menge nur in Broker, Häkchen Twinks entfällt (KarloDerBaer).
+- **Menge 0 ohne Herstellen heißt „Menge eintragen“**, nur heruntergezählt heißt „fertig“ (Claude).
+- **Umsetzung in Broker 0.189.0 und Profession 0.11.0** (Claude):
+  - Die Kaufknöpfe sind anklickbare Zellen der Tabelle in Gold, keine eigenen Blizzard-Knöpfe. Die Tabelle der Kern-API kennt nur Text, ein echter Knopf je Zeile hätte die Kern-API erweitert.
+  - Ein Knopf je Zutat kauft, was dieser Zeile fehlt. Steht eine Zutat in mehreren Rezepten, hat jede Zeile ihren Teil, zusammen ergibt das genau die fehlende Menge.
+  - Status misst den Preis je Stück, den ein Klick zahlt, ohne Abfrage das Günstigste.
+  - Rest bei Twinks: Nach „Kaufen“ im Fenster kommt keine zweite Frage, solange das Spiel nicht mehr verlangt als gezeigt. Sonst fragt Broker wie bei jedem Kauf.
+  - Zuklappen über Plus und Minus vor dem Rezept und per Doppelklick, gemerkt am Auftrag. Vorgabe aufgeklappt.
+  - Die Menge lässt sich in Broker auch auf 0 setzen. Alte Aufträge mit 0 gelten einmalig als „fertig“, weil die 0 bisher nur durch Herstellen entstand.
+  - Im Berufsfenster bleibt „Twinks“ im Zahnrad für die Rechnung von Kosten und Gewinn. Nur der Haken am Block entfällt. Der Rückfall auf die Liste „Material“ für ältere Broker entfällt.
+
 ## 16.12.2026: Broker mit dem Gewinn aus Ledger, Bauabschnitt 4 (Broker 0.188.0, Ledger 0.23.0)
 
 - **Neue Schnittstelle `mod:SaleProfit`** in Ledger statt Rechnung in Broker (Claude): So kommt der Gewinn unter „Heute“ aus derselben Rechnung wie das Buch.
-- **„Heute“ zählt Ledger ab dem Abholen**, heute verkaufte Auktionen mit Gold unterwegs als Schätzung dazu (Claude): Ledger bucht einen Verkauf erst mit dem Gold aus der Post. Gestern verkauft und heute abgeholt zählt heute.
+- **„Heute“ zählt Ledger ab dem Abholen**, heute verkaufte Auktionen mit Gold unterwegs als Schätzung dazu (Claude, KarloDerBaer einverstanden): Ledger bucht einen Verkauf erst mit dem Gold aus der Post. Gestern verkauft und heute abgeholt zählt heute.
 
 ## 16.12.2026: Gewinn überall Erlös minus Kosten, Bauabschnitt 3 (Ledger 0.22.0)
 
-- **Auktionen von vor dem Neustart des Buchs zählen mit Kosten 0** voll als Gewinn, davon Beute (Claude): Wie Beute ist ihr Einkauf unbekannt.
-- **Tooltip zeigt den Durchschnitt des eingeloggten Charakters**, ohne eigenen Bestand den aller Charaktere (Claude, Konzept Abschnitt 6). Die Auswahl „Nächstes Stück“ entfällt.
+- **Auktionen von vor dem Neustart des Buchs zählen mit Kosten 0** voll als Gewinn, davon Beute (Claude, KarloDerBaer einverstanden): Wie Beute ist ihr Einkauf unbekannt.
+- **Tooltip zeigt den Durchschnitt des eingeloggten Charakters**, ohne eigenen Bestand den aller Charaktere (Claude, Konzept Abschnitt 6, KarloDerBaer einverstanden). Die Auswahl „Nächstes Stück“ entfällt.
 - **Bezeichnung „Verkauf Beute“ bleibt im Verlauf** für Auktionen von vor dem Neustart (Claude), die Zeile im Buch entfällt.
 
 ## 16.12.2026: Gebühren erst bei Verlust, Bauabschnitt 2 (Ledger 0.21.0)

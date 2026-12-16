@@ -1,6 +1,6 @@
 # Peon_Broker: Einkaufsliste nach Rezept (Entwurf)
 
-Stand: freigegeben von KarloDerBaer am 16.12.2026. Bauabschnitt 1 ab Broker 0.183.0 und Profession 0.9.0. Wunsch von KarloDerBaer aus der Obsidian-Canvas Broker vom 03.12.2026. Betrifft Peon_Broker und Peon_Profession, später vielleicht den Peon Manager.
+Stand: freigegeben von KarloDerBaer am 16.12.2026. Bauabschnitt 1 ab Broker 0.183.0 und Profession 0.9.0. Abschnitt 7 (Umbau) ab Broker 0.189.0 und Profession 0.11.0. Wunsch von KarloDerBaer aus der Obsidian-Canvas Broker vom 03.12.2026. Betrifft Peon_Broker und Peon_Profession, später vielleicht den Peon Manager.
 
 ## 1. Ziel
 
@@ -94,3 +94,35 @@ Vorschlag für den Anfang: Aufträge nur im Spiel. Der Manager sieht später die
 4. Preisgrenze beim Kaufen: die bestehenden Grenzen wie in 3.4.
 
 5. Der Manager bleibt vorerst außen vor.
+
+## 7. Umbau nach der ersten Nutzung (KarloDerBaer, 16.12.2026)
+
+Wünsche aus der Obsidian-Canvas Broker und Ledger vom 16.12.2026. Ersetzt 3.3 und 3.4, wo es sich widerspricht.
+
+### 7.1 Kein Höchstpreis, sondern eine Bewertung
+
+- Nach Rezept blockiert keinen Kauf mehr wegen eines Preises. Es gibt keine Preisgrenze, gekauft werden die günstigsten Angebote bis zur fehlenden Menge.
+- Die Spalte **Höchstpreis** entfällt. Dafür kommt die Spalte **Status** mit der Bewertung des jetzigen Preises gegen den üblichen Bereich aus den eigenen Preisdaten: **Günstig** (unter dem Bereich), **Normal** (im Bereich), **Teuer** (darüber). Ohne Bereich bleibt die Zelle leer.
+- „zu teuer“ und „ohne Grenze“ fallen weg.
+
+### 7.2 Knöpfe zum Kaufen
+
+- In der Spalte **Kaufen** steht je Zutat ein Knopf mit dem Preis, den ein Klick zahlt, zum Beispiel „12 für 1g 80s“. Ohne Abfrage steht dort „Abfragen“, ein Klick fragt live ab.
+- Auch die Zeile des Rezepts trägt einen Knopf. Er zeigt den Gesamtpreis aller noch fehlenden Zutaten dieses Rezepts und kauft sie mit jedem Klick nacheinander.
+- Der Knopf **Nächstes kaufen** unten entfällt.
+- Die Zutaten eines Rezepts lassen sich auf- und zuklappen.
+- In der Zeile des Rezepts bleibt **Fehlt** leer. Bisher stand dort die Zahl der Zutaten, die noch fehlen, was wie eine Stückzahl aussah.
+
+### 7.3 Vorrat der Twinks je Rezept
+
+- Links unter der Menge des gewählten Rezepts steht das Häkchen **Twinks berücksichtigen** (Vorgabe aus). Mit Haken zählt für dieses Rezept auch der Vorrat der anderen Charaktere (Taschen, Bank, Post, Accountbank, aus Peon_Ledger), ohne Haken nur der eigene.
+- Ist alles gekauft, was die Twinks nicht abdecken, zeigt der Knopf „Rest bei Twinks“. Der Tooltip nennt die Twinks mit Anzahl.
+- Ein Klick darauf öffnet ein kleines Fenster mit dem Preis für den Rest und den Knöpfen **Kaufen** und **Abbrechen**. So lässt sich der Rest trotzdem kaufen.
+- Das bisherige Häkchen „Twinks mitzählen“ oben links gilt für Nach Rezept nicht mehr, die anderen Listen behalten es.
+
+### 7.4 Berufsfenster
+
+- Der Knopf „Auf Einkaufsliste“ wird ein Häkchen **Einkaufsliste**. Es zeigt, ob das Rezept auf der Liste steht. Anhaken legt es an, abhaken nimmt es samt Menge wieder herunter.
+- Neue Rezepte kommen mit der Menge 0 auf die Liste. Die Menge wird nur noch in Broker eingestellt. Das Menü 1, 5, 10, 20 entfällt.
+- Ein Rezept mit Menge 0, das noch nie hergestellt wurde, zeigt „Menge eintragen“ statt „fertig“. Nur ein heruntergezähltes Rezept heißt „fertig“.
+- Das Häkchen **Twinks** im Berufsfenster entfällt, die Einstellung liegt nun je Rezept in Broker.

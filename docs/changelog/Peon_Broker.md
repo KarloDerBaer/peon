@@ -2,6 +2,25 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.189.0
+
+Kurz: „Nach Rezept“ ist umgebaut. Statt Höchstpreis zeigt die Spalte Status, ob ein Preis günstig, normal oder teuer ist. Gekauft wird mit Knöpfen je Zutat und je Rezept, die Zutaten lassen sich zuklappen.
+Kurz: Je Rezept zählt auf Wunsch der Vorrat deiner Twinks mit. Was die Twinks abdecken, kannst du über „Rest bei Twinks“ trotzdem kaufen.
+
+- 0.189.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Abschnitt 7, KarloDerBaer):
+  - **Entfernt, Preisgrenze in Nach Rezept** (`Buy.OrderLimit`, „zu teuer“, „keine Preisgrenze“): Ein Klick kauft die günstigsten Angebote bis zur fehlenden Menge.
+  - **Neu, Spalte Status** statt Höchstpreis (`Buy.StatusOf`): Günstig, Normal oder Teuer gegen den üblichen Bereich (`Data.Band`). Gemessen wird der Preis je Stück, den ein Klick zahlt, ohne Abfrage das Günstigste. Ohne Bereich bleibt die Zelle leer. Der Tooltip nennt den Bereich.
+  - **Geändert, Spalte Kaufen** (`Buy.BuyCell`, `Buy.OrderAct`): je Zutat ein Knopf mit Menge und Preis, ohne Abfrage „Abfragen“. Ein Knopf kauft, was dieser Zeile fehlt.
+  - **Neu, Knopf je Rezept** (`Buy.OrderCell`, `Buy.BuyOrder`): Gesamtpreis der noch fehlenden Zutaten, jeder Klick kauft die nächste davon, fehlt eine Abfrage, fragt er zuerst ab.
+  - **Entfernt, Knopf Nächstes kaufen** unten in der Ansicht.
+  - **Neu, Zutaten auf- und zuklappen**: Plus oder Minus vor dem Rezept, auch per Doppelklick, gemerkt am Auftrag (`fold`).
+  - **Geändert, Fehlt in der Rezeptzeile leer**. Die Zahl der fehlenden Zutaten steht im Tooltip.
+  - **Neu, Twinks berücksichtigen je Rezept** (`alts` am Auftrag, Vorgabe aus): Haken links unter der Menge. Ohne Haken zählt nur der eigene Vorrat (`Stock.Own`), der Haken „Twinks mitzählen“ oben links gilt nur noch für die anderen Listen.
+  - **Neu, Rest bei Twinks** (`Buy.AskRest`): Ist gekauft, was die Twinks nicht abdecken, zeigt der Knopf „Rest bei Twinks“, der Tooltip die Twinks mit Anzahl (`Stock.OthersList`). Ein Klick öffnet ein Fenster mit dem Preis, Kaufen und Abbrechen. Verlangt das Spiel nicht mehr als gezeigt, kauft Broker danach ohne zweite Frage.
+  - **Geändert, Menge 0**: Neue Aufträge aus dem Berufsfenster kommen mit Menge 0 und heißen „Menge eintragen“. „Fertig“ heißt ein Auftrag nur nach dem Herunterzählen (`made`). Die Menge lässt sich auch auf 0 setzen.
+  - **Neu, Schnittstelle für Profession** `mod:HasOrder(r, out)` und `mod:RemoveOrder(r, out)`, `mod:AddOrder` ohne Anzahl legt mit 0 an.
+  - Tests: ohne Preisgrenze, Knöpfe je Zutat und je Rezept, Zuklappen, Status, Twinks je Rezept, Rest bei Twinks mit Fenster, Menge 0, Schnittstelle (`tests/test_broker.lua`).
+
 ## 0.188.0
 
 Kurz: Der mögliche Gewinn im Verkaufen rechnet jetzt wie Ledger: Erlös nach Anteil minus Durchschnittskosten, ohne eigene Gebühren. Der Gewinn unter „Heute“ bei den Auktionen kommt aus Ledger.

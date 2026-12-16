@@ -397,36 +397,38 @@ mod.db.titleButton = true
   check(b and b.shown and b.points[1][2] == form.Reagents, "Block unter den Reagenzien")
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
-  check(b.ck.shown and b.ck.checked == true, "Haken Twinks mitzaehlen (mit Ledger)")
-  b.ck.checked = false
-  b.ck.scripts.OnClick(b.ck)
-  check(mod.db.craftTwinks == false and Cr.calc[3100].mats[2].have == 3, "Haken aus: nur dieser Charakter")
+  check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
+  Cr.Set("craftTwinks", false)
+  check(Cr.calc[3100].mats[2].have == 3, "Twinks aus (Zahnrad): nur dieser Charakter")
   Cr.Set("craftTwinks", true)
   Cr.Set("craftBlock", false)
   check(not b.shown, "Block abschaltbar")
   Cr.Set("craftBlock", true)
-  -- Auf die Einkaufsliste "Material" ueber Broker (Wunschmenge wird nicht kleiner)
+  -- ab 0.11.0 (Broker 0.189): Haken Einkaufsliste statt Knopf, neue Rezepte mit Menge 0, abhaken nimmt sie herunter
   MINE[3001] = { 0, 0 }
   OTH[3001] = 0
   Cr.dirty = true
   Cr.Tick()
-  local before = #listCalls
-  Cr.ToList(5)
-  local call = listCalls[#listCalls]
-  check(#listCalls == before + 1 and call.name == "Material" and call.keepMax == true, "Liste Material mit keepMax")
-  local n3001
-  for _, m in ipairs(call.mats) do if m.id == 3001 then n3001 = m.n end end
-  check(n3001 == 20, "Menge je Herstellung x 5")
-  -- 0.9.0 (Broker 0.183): mit broker:AddOrder wird ein Auftrag angelegt statt einzelner Zutaten
+  check(not b.listCheck.shown, "0.11.0: ohne passenden Broker kein Haken Einkaufsliste")
   local orders = {}
-  fb.AddOrder = function(_, x) orders[#orders + 1] = x return x.count, true end
-  local beforeL = #listCalls
-  check(Cr.ToList(5) == 5 and #listCalls == beforeL, "0.9.0: Auftrag statt Liste Material")
+  fb.AddOrder = function(_, x) orders[#orders + 1] = x return x.count or 0, true end
+  fb.HasOrder = function(_, r, out) for _, o in ipairs(orders) do if o.r == r then return o.count or 0 end end return nil end
+  fb.RemoveOrder = function(_, r) for i, o in ipairs(orders) do if o.r == r then table.remove(orders, i) return true end end return false end
+  Cr.dirty = true
+  Cr.Tick()
+  check(b.listCheck.shown and not b.listCheck:GetChecked(), "0.11.0: Haken Einkaufsliste, Rezept noch nicht auf der Liste")
+  b.listCheck:SetChecked(true)
+  b.listCheck.scripts.OnClick(b.listCheck)
   local o = orders[#orders]
   local q3001
-  for _, m in ipairs(o.mats) do if m.id == 3001 then q3001 = m.q end end
-  check(o and o.count == 5 and o.out == 3100 and o.r ~= nil and q3001 == 4 and o.name, "0.9.0: Auftrag mit Rezept, Ergebnis, Menge je Herstellung und Anzahl")
-  fb.AddOrder = nil
+  for _, m in ipairs(o and o.mats or {}) do if m.id == 3001 then q3001 = m.q end end
+  check(o and o.count == nil and o.out == 3100 and o.r ~= nil and q3001 == 4 and o.name, "0.11.0: Auftrag ohne Anzahl (Menge 0, nur in Broker)")
+  check(b.listCheck:GetChecked(), "0.11.0: Haken zeigt, dass das Rezept auf der Liste steht")
+  b.listCheck:SetChecked(false)
+  b.listCheck.scripts.OnClick(b.listCheck)
+  check(#orders == 0 and not b.listCheck:GetChecked(), "0.11.0: abhaken nimmt das Rezept herunter")
+  check(Cr.ListMenu == nil and Cr.LIST_COUNTS == nil and Cr.ToList == nil, "0.11.0: Menue 1, 5, 10, 20 entfaellt")
+  fb.AddOrder, fb.HasOrder, fb.RemoveOrder = nil, nil, nil
   -- Tooltip fuer Broker
   check(mod:CraftTooltip(3100) and mod:CraftTooltip(3100):find("Material") and mod:CraftTooltip(4711) == nil, "0.2.0: Zeile fuer Brokers Tooltip")
   -- Pruefbefehl

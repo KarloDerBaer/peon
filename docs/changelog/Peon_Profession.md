@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.11.0
+
+Kurz: Im Berufsfenster steht jetzt ein Haken „Einkaufsliste“. Er zeigt, ob das Rezept auf deiner Einkaufsliste in Peon Broker steht. Die Menge stellst du in Broker ein.
+
+- 0.11.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Abschnitt 7.4, KarloDerBaer):
+  - **Geändert, Haken Einkaufsliste statt Knopf „Auf Einkaufsliste“** (`Craft.SetOnList`, `Craft.OnList`): Anhaken legt das Rezept mit Menge 0 in Broker an, abhaken nimmt es samt Menge wieder herunter. Braucht Broker ab 0.189 (`HasOrder`, `RemoveOrder`), sonst fehlt der Haken.
+  - **Entfernt, Menü 1, 5, 10, 20** und der Rückfall auf die Liste „Material“ für ältere Broker (`Craft.ToList`, `Craft.ListMenu`).
+  - **Entfernt, Haken Twinks am Block.** Für die Einkaufsliste gilt er je Rezept in Broker. Für die Rechnung im Berufsfenster bleibt „Twinks“ im Zahnrad.
+  - Tests: Haken an und aus, Auftrag ohne Anzahl, ohne passenden Broker kein Haken (`test_profession.lua`).
+
 ## 0.10.0
 
 Kurz: Peon Broker erfährt jetzt, welche Zutaten deine Charaktere selbst herstellen können.

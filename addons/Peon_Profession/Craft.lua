@@ -825,26 +825,20 @@ function C.CreateBlock(form)
     g:SetScript("OnEnter", function(self) Hint(self, L.CRAFT_MENU_HINT) end)
     g:SetScript("OnLeave", HideTip)
     b.gear = g
-    -- ab 0.68 (H4, Konzept 6.5): fehlendes Material auf die Einkaufsliste "Material"
-    local lb = CreateFrame("Button", nil, b, "UIPanelButtonTemplate")
-    lb:SetSize(130, 18)
-    lb:SetPoint("LEFT", b.title, "RIGHT", 10, 0)
-    lb:SetText(L.CRAFT_TO_LIST)
-    lb:SetScript("OnClick", function(self) mod:Call("Berufe", C.ListMenu, self) end)
-    lb:SetScript("OnEnter", function(self) Hint(self, L.CRAFT_TO_LIST_HINT) end)
-    lb:SetScript("OnLeave", HideTip)
-    b.listButton = lb
-    -- Haken "Twinks mitzaehlen" (gleiche Einstellung wie im Reiter Behalten)
-    b.ckText = FS(b)
-    b.ckText:SetPoint("RIGHT", g, "LEFT", -8, 0)
-    b.ckText:SetText(L.CRAFT_TWINKS)
-    local ck = CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate")
-    ck:SetSize(20, 20)
-    ck:SetPoint("RIGHT", b.ckText, "LEFT", 0, 0)
-    ck:SetScript("OnClick", function(self) C.Set("craftTwinks", self:GetChecked() and true or false) end)
-    ck:SetScript("OnEnter", function(self) Hint(self, L.CRAFT_TWINKS_HINT) end)
-    ck:SetScript("OnLeave", HideTip)
-    b.ck = ck
+    -- ab 0.11.0 (Broker 0.189, Konzept Peon_Broker_Einkaufsliste_Rezept.md 7.4): Haken "Einkaufsliste" statt Knopf.
+    -- Zeigt, ob das Rezept in Broker auf der Liste steht. Anhaken legt es mit Menge 0 an, abhaken nimmt es samt Menge
+    -- herunter. Die Menge wird nur in Broker eingestellt. Der Haken "Twinks" am Block entfaellt (je Rezept in Broker),
+    -- die Einstellung craftTwinks fuer die Rechnung bleibt im Zahnrad.
+    local lc = CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate")
+    lc:SetSize(20, 20)
+    lc:SetPoint("LEFT", b.title, "RIGHT", 8, 0)
+    lc:SetScript("OnClick", function(self) mod:Call("Berufe", C.SetOnList, self:GetChecked() and true or false) end)
+    lc:SetScript("OnEnter", function(self) Hint(self, L.CRAFT_LIST_CHECK_HINT) end)
+    lc:SetScript("OnLeave", HideTip)
+    b.listCheck = lc
+    b.listText = FS(b)
+    b.listText:SetPoint("LEFT", lc, "RIGHT", 0, 0)
+    b.listText:SetText(L.CRAFT_LIST_CHECK)
     -- Ergebniszeile
     b.boxes = { NewBox(b), NewBox(b), NewBox(b) }
     for i, x in ipairs(b.boxes) do x.index = i end
@@ -1054,7 +1048,7 @@ function C.UpdateBlock()
     end
     local c = C.CalcFull(rec, rec.out, {})
     c.out = rec.out
-    c.r, c.name, c.n = sel, rec.name, rec.n   -- ab 0.9.0 fuer den Auftrag in Broker (C.ToList)
+    c.r, c.name, c.n = sel, rec.name, rec.n   -- ab 0.9.0 fuer den Auftrag in Broker (C.SetOnList)
     local b = C.CreateBlock(form)
     b.calc = c
     b:ClearAllPoints()
@@ -1063,11 +1057,11 @@ function C.UpdateBlock()
     local w = C.BLOCK_W
     if Num(fw) and fw > 100 then w = math.min(C.BLOCK_W, fw - 40) end
     b:SetWidth(w)
-    -- Haken nur mit Ledger
-    local led = C.Ledger() ~= nil
-    b.ck:SetShown(led and true or false)
-    b.ckText:SetShown(led and true or false)
-    b.ck:SetChecked(DB().craftTwinks == true)
+    -- ab 0.11.0: Haken Einkaufsliste, nur mit Broker ab 0.189 (broker:HasOrder)
+    local on = C.OnList(c)
+    b.listCheck:SetShown(on ~= nil)
+    b.listText:SetShown(on ~= nil)
+    b.listCheck:SetChecked(on == true)
 
     local y = -28
     -- Ergebniszeile: Kosten, Ertrag, Gewinn
@@ -1177,8 +1171,10 @@ function C.Set(key, value)
 end
 
 local fallbackMenu
--- Material fuer n Herstellungen auf die Liste (ab 0.68)
-C.LIST_COUNTS = { 1, 5, 10, 20 }
+
+---------------------------------------------------------------------------
+-- Einkaufsliste in Broker (ab 0.9.0 Auftrag, ab 0.11.0 Haken statt Knopf mit Menue 1, 5, 10, 20)
+---------------------------------------------------------------------------
 function C.MatsFor(c)
     local out = {}
     for _, m in ipairs(type(c) == "table" and c.mats or {}) do
@@ -1187,54 +1183,53 @@ function C.MatsFor(c)
     return out
 end
 
--- Fehlendes Material auf die Liste "Material" (ueber broker:AddToList, Wunschmenge wird nicht kleiner,
--- was beim Haendler guenstiger ist, wird als Haendlerware markiert)
-function C.ToList(n)
-    n = math.max(1, math.floor(tonumber(n) or 1))
-    local c = C.block and C.block.calc
-    if type(c) ~= "table" then return 0 end
+-- Broker mit Haken-Schnittstelle (HasOrder, RemoveOrder, ab Broker 0.189), sonst nil
+function C.OrderBroker()
     local b = C.Broker()
-    -- ab 0.9.0 (Broker 0.183, Konzept Peon_Broker_Einkaufsliste_Rezept.md): Auftrag statt einzelner Zutaten
-    if b and type(b.AddOrder) == "function" then return C.ToOrder(b, c, n) end
-    if not (b and type(b.AddToList) == "function") then mod:Print(L.LIST_NO_BROKER); return 0 end
-    local mats = {}
-    for _, m in ipairs(C.MatsFor(c)) do
-        local need = (tonumber(m.q) or 0) * n
-        if m.id and need - (tonumber(m.have) or 0) > 0 then
-            mats[#mats + 1] = { id = m.id, n = need, v = (m.vendor and (not m.ah or m.vendor <= m.ah)) and true or false }
-        end
-    end
-    if #mats == 0 then mod:Print(L.CRAFT_LIST_NOTHING); return 0 end
-    local ok, added = pcall(b.AddToList, b, L.CRAFT_LIST_NAME, mats, true)
-    added = ok and tonumber(added) or 0
-    mod:Print(L.CRAFT_LIST_ADDED:format(added, L.CRAFT_LIST_NAME, n))
-    return added
+    if b and type(b.AddOrder) == "function" and type(b.HasOrder) == "function" and type(b.RemoveOrder) == "function" then return b end
+    return nil
 end
 
--- ab 0.9.0: Rezept mal n als Auftrag an Broker (broker:AddOrder). Die Anzahl wird dort nicht kleiner.
-function C.ToOrder(b, c, n)
+-- Steht das Rezept auf der Einkaufsliste? true, false oder nil (ohne passenden Broker)
+function C.OnList(c)
+    local b = C.OrderBroker()
+    if not (b and type(c) == "table" and (c.r or c.out)) then return nil end
+    local ok, n = pcall(b.HasOrder, b, c.r, c.out)
+    return ok and n ~= nil or false
+end
+
+-- Haken Einkaufsliste: an legt das Rezept mit Menge 0 an, aus nimmt es samt Menge herunter
+function C.SetOnList(on)
+    local c = C.block and C.block.calc
+    local b = C.OrderBroker()
+    if type(c) ~= "table" then return false end
+    if not b then mod:Print(L.LIST_NO_BROKER); return false end
+    local name = (c.out and ns.ItemName(c.out)) or c.name or tostring(c.out or c.r)
+    if on then
+        if C.ToOrder(b, c) == nil then return false end
+    else
+        local ok, done = pcall(b.RemoveOrder, b, c.r, c.out)
+        if ok and done then mod:Print(L.CRAFT_ORDER_REMOVED:format(name)) end
+    end
+    C.dirty = true
+    if C.Frame() or C.Form() then mod:Call("Berufe", C.Tick) end
+    return true
+end
+
+-- Rezept als Auftrag an Broker (broker:AddOrder) ohne Anzahl, die Menge stellt man in Broker ein.
+-- Rueckgabe: Anzahl in Broker (auch 0) oder nil
+function C.ToOrder(b, c)
     local mats = {}
     for _, m in ipairs(C.MatsFor(c)) do
         if m.id and Num(m.q) then mats[#mats + 1] = { id = m.id, q = m.q } end
     end
-    if #mats == 0 or not (c.r or c.out) then return 0 end
+    if #mats == 0 or not (c.r or c.out) then return nil end
     local name = (c.out and ns.ItemName(c.out)) or c.name or tostring(c.out or c.r)
-    local ok, count = pcall(b.AddOrder, b, { r = c.r, out = c.out, name = name, n = c.n, mats = mats, count = n })
-    count = ok and tonumber(count) or 0
-    if count <= 0 then mod:Print(L.LIST_NO_BROKER); return 0 end
-    mod:Print(L.CRAFT_ORDER_ADDED:format(name, count))
+    local ok, count = pcall(b.AddOrder, b, { r = c.r, out = c.out, name = name, n = c.n, mats = mats })
+    count = ok and tonumber(count) or nil
+    if not count then mod:Print(L.LIST_NO_BROKER); return nil end
+    mod:Print(L.CRAFT_ORDER_ADDED:format(name))
     return count
-end
-
-function C.ListMenu(owner)
-    local mu = rawget(_G, "MenuUtil")
-    if not (mu and mu.CreateContextMenu) then C.ToList(1); return end
-    mu.CreateContextMenu(owner, function(_, root)
-        root:CreateTitle(L.CRAFT_TO_LIST)
-        for _, n in ipairs(C.LIST_COUNTS) do
-            root:CreateButton(L.CRAFT_TO_LIST_N:format(n), function() mod:Call("Berufe", C.ToList, n) end)
-        end
-    end)
 end
 
 function C.ShowMenu(owner)
