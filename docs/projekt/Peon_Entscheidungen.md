@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Einkaufsliste je Charakter (Broker 0.187.0)
+
+- **Eigene Liste je Charakter** (KarloDerBaer): Jeder Charakter sieht und füllt nur seine eigenen Aufträge. Verworfen: gemeinsame Übersicht mit Zuordnung je Charakter. Das ersetzt die accountweite Speicherung aus dem Konzept.
+- **Alte Aufträge übernimmt der erste Charakter nach dem Update** (Claude), damit nichts verloren geht. Löschen lassen sie sich mit x.
+
 ## 16.12.2026: Deckel der Gegenseite mit dem jüngsten Angebot (Manager 0.64.0)
 
 - **Der günstigere von Median und jüngstem Angebot deckelt** (Claude, nach Fehlerhinweis KarloDerBaer zu Stulpen der Elemente): Die andere Fraktion vergleicht mit dem, was sie daheim jetzt bekommt. Ist das jüngste Angebot teurer als der Median, bleibt der Median, damit ein kurzer Preissprung nach oben keinen zu hohen Verkaufspreis ergibt.

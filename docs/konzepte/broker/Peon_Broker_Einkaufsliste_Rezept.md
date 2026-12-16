@@ -23,7 +23,7 @@ Die Folge: Nach drei Rezepten stehen alle Zutaten gemischt in „Material“. We
 
 ### 3.1 Aufträge
 
-Ein **Auftrag** ist „Rezept mal Anzahl“, zum Beispiel „Schwerer Seidenverband x 20“. Aufträge werden accountweit in Broker gespeichert (`acc.orders`), damit jeder Charakter am Auktionshaus für sie einkaufen kann.
+Ein **Auftrag** ist „Rezept mal Anzahl“, zum Beispiel „Schwerer Seidenverband x 20“. Aufträge werden accountweit in Broker gespeichert (`acc.orders`), damit jeder Charakter am Auktionshaus für sie einkaufen kann. Geändert ab Broker 0.187.0 (KarloDerBaer 16.12.2026): Jeder Charakter hat seine eigene Liste (`char.orders`, `char.orderWays`).
 
 - Anlegen im Berufsfenster: Der Knopf „Auf die Liste“ legt einen Auftrag an statt einzelner Zutaten. Das Menü 1, 5, 10, 20 bleibt.
 - Anlegen im Codex: Rechtsklick auf ein Rezept, „Als Auftrag“.

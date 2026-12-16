@@ -1,10 +1,10 @@
 -- Peon_Broker - Orders.lua
 -- Ab 0.183 (Konzept docs/konzepte/broker/Peon_Broker_Einkaufsliste_Rezept.md, Bauabschnitt 1, KarloDerBaer 16.12.2026):
 -- Auftraege = Rezept mal Anzahl. Peon_Profession legt sie ueber mod:AddOrder an (Knopf "Auf die Liste" im
--- Berufsfenster). Gespeichert accountweit, nur im Spiel (kein Abgleich mit dem Manager):
---   acc.orders    = { { id, r = Rezept, out = Ergebnis, name, n = Stueck je Herstellung, m = { [itemID] = Menge je
+-- Berufsfenster). Gespeichert je Charakter (ab 0.187, vorher accountweit), nur im Spiel (kein Abgleich mit dem Manager):
+--   char.orders    = { { id, r = Rezept, out = Ergebnis, name, n = Stueck je Herstellung, m = { [itemID] = Menge je
 --                     Herstellung }, o = { itemID, ... } Reihenfolge, count = Anzahl, t = angelegt } }
---   acc.orderWays = { [itemID] = { way = { q, base, t } } }   gekauft fuer Auftraege, noch nicht im Vorrat (wie it.way)
+--   char.orderWays = { [itemID] = { way = { q, base, t } } }   gekauft fuer Auftraege, noch nicht im Vorrat (wie it.way)
 -- Bedarf: gleiche Zutaten aus allen Auftraegen werden zusammengezaehlt und einmal gegen Vorrat und unterwegs gerechnet.
 -- In der Ansicht bekommt der aeltere Auftrag den Vorrat zuerst, so ist die Summe von Fehlt je Zeile das, was zu kaufen ist.
 -- Die Ansicht "Nach Rezept" steht im Reiter Listen ganz oben in der Liste der Listen (Buy.lua).
@@ -21,18 +21,30 @@ O.COUNT_MAX = 999
 
 local function Num(v) return type(v) == "number" and v == v and not Peon.IsSecret(v) end
 
+-- ab 0.187 (KarloDerBaer 16.12.2026): je Charakter in char.orders und char.orderWays (bis 0.186 accountweit in
+-- acc.orders und acc.orderWays). Alte Auftraege uebernimmt einmal der erste Charakter, der sich danach einloggt.
+function O.Migrate()
+    local a, c = mod.acc, mod.char
+    if type(a) ~= "table" or type(c) ~= "table" then return false end
+    if a.orders == nil and a.orderWays == nil then return false end
+    if type(a.orders) == "table" and next(a.orders) and type(c.orders) ~= "table" then c.orders = a.orders end
+    if type(a.orderWays) == "table" and next(a.orderWays) and type(c.orderWays) ~= "table" then c.orderWays = a.orderWays end
+    a.orders, a.orderWays = nil, nil
+    return true
+end
+
 function O.List()
-    local a = mod.acc
-    if type(a) ~= "table" then return {} end
-    if type(a.orders) ~= "table" then a.orders = {} end
-    return a.orders
+    local c = mod.char
+    if type(c) ~= "table" then return {} end
+    if type(c.orders) ~= "table" then c.orders = {} end
+    return c.orders
 end
 
 function O.Ways()
-    local a = mod.acc
-    if type(a) ~= "table" then return {} end
-    if type(a.orderWays) ~= "table" then a.orderWays = {} end
-    return a.orderWays
+    local c = mod.char
+    if type(c) ~= "table" then return {} end
+    if type(c.orderWays) ~= "table" then c.orderWays = {} end
+    return c.orderWays
 end
 
 function O.Find(id)
@@ -324,6 +336,7 @@ function O.OnCraft(spellID)
 end
 
 function O.Init()
+    O.Migrate()   -- ab 0.187
     pcall(mod.RegisterEvent, mod, "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
         if unit == "player" then mod:Call("Auftraege", O.OnCraft, spellID) end
     end)

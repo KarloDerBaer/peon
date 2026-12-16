@@ -8311,11 +8311,11 @@ end)()
 -- ===== 0.183: Auftraege (Rezept mal Anzahl), Ansicht Nach Rezept im Reiter Listen =====
 ;(function()
   local B, O = ns.Buy, ns.Orders
-  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders
   local keepSel, keepGo = B.selected, ns.Go.Focus
   local STOCK = { [2589] = 10, [2592] = 0 }
   ns.Stock.Counts = function(id) local n = STOCK[id] or 0 return n, 0, n, 0 end
-  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod.char.orders, mod.char.orderWays = {}, {}
   check(O and mod.AddOrder, "0.183: Orders.lua und mod:AddOrder")
   local c, new = mod:AddOrder({ r = 101, out = 6450, name = "Verband", n = 1, mats = { { id = 2589, q = 2 } }, count = 20 })
   check(c == 20 and new == true and #O.List() == 1, "0.183: Auftrag angelegt")
@@ -8365,15 +8365,35 @@ end)()
     if n.index ~= "orders" then B.listList.o.onClick(n, "LeftButton") break end
   end
   check(mod.char.listOrders == nil and B.itemList.sortKey ~= "pos", "0.183: zurueck zu einer Liste")
-  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   B.selected, ns.Go.Focus = keepSel, keepGo
   B.Refresh()
+end)()
+
+-- ab 0.187: Auftraege je Charakter, alte accountweite Auftraege uebernimmt einmal der erste Charakter
+;(function()
+  local O = ns.Orders
+  local keepAccO, keepAccW, keepO, keepW = mod.acc.orders, mod.acc.orderWays, mod.char.orders, mod.char.orderWays
+  local old = { { id = "o1", r = 101, out = 5001, name = "Alt", n = 1, m = { [2589] = 2 }, o = { 2589 }, count = 3, t = 1 } }
+  mod.acc.orders, mod.acc.orderWays = old, { [2589] = { way = { q = 4, base = 0, t = 1 } } }
+  mod.char.orders, mod.char.orderWays = nil, nil
+  check(O.Migrate() and mod.char.orders == old and mod.char.orderWays[2589].way.q == 4 and mod.acc.orders == nil and mod.acc.orderWays == nil,
+    "0.187: alte Auftraege gehen an diesen Charakter, accountweit leer")
+  check(not O.Migrate(), "0.187: Uebernahme nur einmal")
+  O.Add({ r = 202, out = 5002, name = "Neu", n = 1, mats = { [2592] = 1 }, count = 1 })
+  check(#mod.char.orders == 2 and mod.acc.orders == nil, "0.187: neue Auftraege nur beim Charakter")
+  -- anderer Charakter: eigene, leere Liste
+  local mine = mod.char
+  mod.char = {}
+  check(#O.List() == 0 and next(O.Ways()) == nil, "0.187: anderer Charakter sieht keine fremden Auftraege")
+  mod.char = mine
+  mod.acc.orders, mod.acc.orderWays, mod.char.orders, mod.char.orderWays = keepAccO, keepAccW, keepO, keepW
 end)()
 
 -- ===== 0.184: Auftraege, Zutaten selbst herstellen (Rezepte aus Peon_Profession) =====
 ;(function()
   local B, O = ns.Buy, ns.Orders
-  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders
   local keepRec, keepPrice, keepSel = O.RecipeFor, O.Price, B.selected
   local STOCK = { [5001] = 0, [5002] = 4, [5003] = 0, [5004] = 0 }
   ns.Stock.Counts = function(id) local n = STOCK[id] or 0 return n, 0, n, 0 end
@@ -8386,7 +8406,7 @@ end)()
     [5004] = { r = 9004, out = 5004, n = 1, m = { [5003] = 1 }, o = { 5003 }, by = { "Ich-Welt" } },
   }
   O.RecipeFor = function(id) return REC[id] end
-  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod.char.orders, mod.char.orderWays = {}, {}
   mod:AddOrder({ r = 7000, out = 7001, name = "Ruestung", mats = { { id = 5001, q = 3 } }, count = 1 })
   local p = O.Plan()
   local r1 = p.rows[2]
@@ -8428,7 +8448,7 @@ end)()
   B.craftCheck.scripts.OnClick(B.craftCheck)
   check(O.List()[1].how and O.List()[1].how[5001] == "buy" and #B.itemList:GetItems() == 2, "0.184: Haken aus kauft die Zwischenstufe")
   check(B.craftCheck.shown and not B.craftCheck:GetChecked(), "0.184: Zeile bleibt gewaehlt")
-  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   O.RecipeFor, O.Price, B.selected = keepRec, keepPrice, keepSel
   B.Refresh()
 end)()
@@ -8436,7 +8456,7 @@ end)()
 -- ===== 0.185: Nach Rezept, Kaufen mit einem Klick und Naechstes kaufen =====
 ;(function()
   local B, O = ns.Buy, ns.Orders
-  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders
   local keepRec, keepSel, keepLimitOf, keepGlide = O.RecipeFor, B.selected, B.LimitOf, ns.Quick.GlideLimit
   local keepAH, keepOpen, keepBuying, keepMerchant = rawget(_G, "C_AuctionHouse"), ns.Scan.ahOpen, B.buying, ns.Merchant
   local keepLive = { [5101] = B.live[5101], [5102] = B.live[5102] }
@@ -8445,7 +8465,7 @@ end)()
   ns.Merchant = nil
   local LIM = { [5101] = 100 }
   B.LimitOf = function(key) return LIM[key] end
-  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod.char.orders, mod.char.orderWays = {}, {}
   mod:AddOrder({ r = 8001, out = 8101, name = "Erster", mats = { { id = 5101, q = 4 } }, count = 2 })
   mod:AddOrder({ r = 8002, out = 8102, name = "Zweiter", mats = { { id = 5101, q = 2 }, { id = 5102, q = 1 } }, count = 1 })
   O.List()[2].t = O.List()[1].t + 1
@@ -8497,7 +8517,7 @@ end)()
   mod.char.listOrders = nil
   B.Refresh()
   check(B.itemList.heads[B.BUY_COL].text == ns.L.BUY_COL_BEST and not B.nextBar.shown, "0.185: Listen ohne Kaufen-Leiste")
-  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   O.RecipeFor, B.selected, B.LimitOf, ns.Quick.GlideLimit = keepRec, keepSel, keepLimitOf, keepGlide
   C_AuctionHouse, ns.Scan.ahOpen, B.buying, ns.Merchant = keepAH, keepOpen, keepBuying, keepMerchant
   B.live[5101], B.live[5102] = keepLive[5101], keepLive[5102]
@@ -8507,7 +8527,7 @@ end)()
 -- ===== 0.186: Auftrag zaehlt beim Herstellen herunter =====
 ;(function()
   local B, O = ns.Buy, ns.Orders
-  local keepCounts, keepOrders, keepWays = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays
+  local keepCounts, keepOrders, keepWays = ns.Stock.Counts, mod.char.orders, mod.char.orderWays
   local keepRec, keepPrice, keepReg, keepPrint = O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print
   ns.Stock.Counts = function() return 0, 0, 0, 0 end
   O.Price = function() return 10, false, true end
@@ -8518,7 +8538,7 @@ end)()
   mod.RegisterEvent = function(_, ev, fn) if ev == "UNIT_SPELLCAST_SUCCEEDED" then handler = fn end end
   O.Init()
   check(type(handler) == "function", "0.186: Broker hoert auf erfolgreiches Herstellen")
-  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod.char.orders, mod.char.orderWays = {}, {}
   mod:AddOrder({ r = 7100, out = 7101, name = "Verband", mats = { { id = 5201, q = 2 } }, count = 2 })
   mod:AddOrder({ r = 7200, out = 7201, name = "Hose", mats = { { id = 5202, q = 1 } }, count = 1 })
   handler("UNIT_SPELLCAST_SUCCEEDED", "party1", "g", 7100)
@@ -8542,7 +8562,7 @@ end)()
   check(O.List()[1].count == 3 and not p.rows[1].fin and p.total[5201] == 6, "0.186: neu auf die Liste, wieder aktiv")
   check(p.rows[1].key == 7201, "0.186: wieder aktiver Auftrag kommt ans Ende")
   check(O.SetCount(O.List()[2].id, 0) == false, "0.186: Anzahl 0 nur durch Herstellen")
-  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays = keepCounts, keepOrders, keepWays
+  ns.Stock.Counts, mod.char.orders, mod.char.orderWays = keepCounts, keepOrders, keepWays
   O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print = keepRec, keepPrice, keepReg, keepPrint
   B.Refresh()
 end)()

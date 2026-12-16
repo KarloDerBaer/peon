@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.187.0
+
+Kurz: Die Einkaufsliste „Nach Rezept“ gehört jetzt zu jedem Charakter einzeln. Jeder Charakter sieht und füllt nur seine eigenen Aufträge.
+
+- 0.187.0 (16.12.2026, KarloDerBaer):
+  - **Geändert, Aufträge je Charakter** (`Orders.List`, `Orders.Ways`, `Orders.Migrate`): Aufträge und die dafür gekauften Mengen liegen jetzt in `PeonBrokerCharDB` (`char.orders`, `char.orderWays`) statt accountweit in `acc.orders` und `acc.orderWays`. Bestehende Aufträge übernimmt einmal der erste Charakter, der sich nach dem Update einloggt. Danach sind die accountweiten Felder leer.
+  - Tests: Übernahme der alten Aufträge, neue Aufträge nur beim Charakter, anderer Charakter mit leerer Liste (`tests/test_broker.lua`).
+
 ## 0.186.1
 
 Kurz: Im Markttausch ragt die Überschrift „Nach Fraktion“ nicht mehr in die Unterreiter.
