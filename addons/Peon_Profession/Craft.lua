@@ -1054,6 +1054,7 @@ function C.UpdateBlock()
     end
     local c = C.CalcFull(rec, rec.out, {})
     c.out = rec.out
+    c.r, c.name, c.n = sel, rec.name, rec.n   -- ab 0.9.0 fuer den Auftrag in Broker (C.ToList)
     local b = C.CreateBlock(form)
     b.calc = c
     b:ClearAllPoints()
@@ -1193,6 +1194,8 @@ function C.ToList(n)
     local c = C.block and C.block.calc
     if type(c) ~= "table" then return 0 end
     local b = C.Broker()
+    -- ab 0.9.0 (Broker 0.183, Konzept Peon_Broker_Einkaufsliste_Rezept.md): Auftrag statt einzelner Zutaten
+    if b and type(b.AddOrder) == "function" then return C.ToOrder(b, c, n) end
     if not (b and type(b.AddToList) == "function") then mod:Print(L.LIST_NO_BROKER); return 0 end
     local mats = {}
     for _, m in ipairs(C.MatsFor(c)) do
@@ -1206,6 +1209,21 @@ function C.ToList(n)
     added = ok and tonumber(added) or 0
     mod:Print(L.CRAFT_LIST_ADDED:format(added, L.CRAFT_LIST_NAME, n))
     return added
+end
+
+-- ab 0.9.0: Rezept mal n als Auftrag an Broker (broker:AddOrder). Die Anzahl wird dort nicht kleiner.
+function C.ToOrder(b, c, n)
+    local mats = {}
+    for _, m in ipairs(C.MatsFor(c)) do
+        if m.id and Num(m.q) then mats[#mats + 1] = { id = m.id, q = m.q } end
+    end
+    if #mats == 0 or not (c.r or c.out) then return 0 end
+    local name = (c.out and ns.ItemName(c.out)) or c.name or tostring(c.out or c.r)
+    local ok, count = pcall(b.AddOrder, b, { r = c.r, out = c.out, name = name, n = c.n, mats = mats, count = n })
+    count = ok and tonumber(count) or 0
+    if count <= 0 then mod:Print(L.LIST_NO_BROKER); return 0 end
+    mod:Print(L.CRAFT_ORDER_ADDED:format(name, count))
+    return count
 end
 
 function C.ListMenu(owner)

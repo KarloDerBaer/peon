@@ -8308,4 +8308,66 @@ end)()
   Rd.entries, Rd.gone, Rd.focus = {}, {}, nil
 end)()
 
+-- ===== 0.183: Auftraege (Rezept mal Anzahl), Ansicht Nach Rezept im Reiter Listen =====
+;(function()
+  local B, O = ns.Buy, ns.Orders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders
+  local keepSel, keepGo = B.selected, ns.Go.Focus
+  local STOCK = { [2589] = 10, [2592] = 0 }
+  ns.Stock.Counts = function(id) local n = STOCK[id] or 0 return n, 0, n, 0 end
+  mod.acc.orders, mod.acc.orderWays = {}, {}
+  check(O and mod.AddOrder, "0.183: Orders.lua und mod:AddOrder")
+  local c, new = mod:AddOrder({ r = 101, out = 6450, name = "Verband", n = 1, mats = { { id = 2589, q = 2 } }, count = 20 })
+  check(c == 20 and new == true and #O.List() == 1, "0.183: Auftrag angelegt")
+  c, new = mod:AddOrder({ r = 101, out = 6450, name = "Verband", n = 1, mats = { { id = 2589, q = 2 } }, count = 5 })
+  check(c == 20 and new == false and #O.List() == 1, "0.183: gleiches Rezept, Anzahl wird nicht kleiner")
+  check(mod:AddOrder({ r = 102 }) == nil, "0.183: ohne Zutaten kein Auftrag")
+  mod:AddOrder({ r = 202, out = 6451, name = "Hose", mats = { [2589] = 3, [2592] = 1 }, count = 2 })
+  O.List()[2].t = O.List()[1].t + 1
+  local need = O.Need()
+  check(need[2589] == 46 and need[2592] == 2, "0.183: Bedarf aller Auftraege zusammengezaehlt")
+  check(O.Missing(2589) == 36 and O.Missing(2592) == 2 and O.Missing(9999) == nil, "0.183: Fehlt einmal gegen den Vorrat")
+  check(B.NeedFor(2589, "orders") == 36, "0.183: Einkaufen bekommt die Menge, die allen Auftraegen fehlt")
+  local rows = O.Rows(function(id) return id == 2589 and 100 or nil end)
+  check(#rows == 5 and rows[1].kind == "order" and rows[2].kind == "mat" and rows[3].kind == "order", "0.183: Kopfzeile, darunter die Zutaten")
+  check(rows[2].wish == 40 and rows[2].need == 30 and rows[4].wish == 6 and rows[4].need == 6, "0.183: der aeltere Auftrag bekommt den Vorrat zuerst")
+  check(rows[1].need == 1 and rows[1].cost == 3000 and rows[3].need == 2 and rows[3].costPart, "0.183: Kopfzeile mit fehlenden Zutaten und Kosten")
+  -- Kauf zaehlt sofort (unterwegs), nie mehr als fehlt
+  check(O.OnPurchase(2589, 50) == 36 and O.Missing(2589) == 0, "0.183: Kauf verbucht, hoechstens was fehlt")
+  STOCK[2589] = 46
+  check(O.Missing(2589) == 0 and O.Ways()[2589] == nil, "0.183: angekommen, unterwegs faellt weg")
+  rows = O.Rows()
+  check(rows[1].done and rows[2].done and not rows[3].done, "0.183: erster Auftrag bereit, zweiter nicht")
+  -- Ansicht im Reiter Listen
+  mod.char.listOrders = nil
+  B.Refresh()
+  local first = B.listList:GetItems()[1]
+  check(first and first.index == "orders" and first.count == 2, "0.183: Nach Rezept ganz oben in den Listen")
+  B.listList.o.onClick(first, "LeftButton")
+  check(mod.char.listOrders == true and B.itemList:GetItems()[1].kind == "order" and B.itemList.sortKey == "pos", "0.183: Klick zeigt die Auftraege in ihrer Reihenfolge")
+  local items = B.itemList:GetItems()
+  check(items[2].name:find("^   ") and items[2].total == 46, "0.183: Zutat eingerueckt, Gesamtbedarf im Tooltip")
+  B.Select(items[3])
+  B.filling, B.wishSync = false, false
+  check(B.countRow.shown and B.countBox:GetText() == "2" and not B.wishBox.shown, "0.183: Kopfzeile zeigt die Anzahl")
+  B.SetWish(4)
+  check(O.List()[2].count == 4, "0.183: Regler setzt die Anzahl")
+  local go
+  ns.Go.Focus = function(x) go = x return true end
+  B.ToShop(B.itemList:GetItems()[5])
+  check(go and go.list == "orders" and go.key == 2592, "0.183: Doppelklick auf eine Zutat oeffnet das Einkaufen")
+  check(B.ToShop(B.itemList:GetItems()[1]) == false, "0.183: Kopfzeile oeffnet nichts")
+  B.DeleteRow(B.itemList:GetItems()[2])
+  check(#O.List() == 2, "0.183: x an einer Zutat loescht nichts")
+  B.DeleteRow(B.itemList:GetItems()[1])
+  check(#O.List() == 1 and O.List()[1].r == 202, "0.183: x an der Kopfzeile loescht den Auftrag")
+  for _, n in ipairs(B.listList:GetItems()) do
+    if n.index ~= "orders" then B.listList.o.onClick(n, "LeftButton") break end
+  end
+  check(mod.char.listOrders == nil and B.itemList.sortKey ~= "pos", "0.183: zurueck zu einer Liste")
+  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  B.selected, ns.Go.Focus = keepSel, keepGo
+  B.Refresh()
+end)()
+
 print("ALLE TESTS OK")

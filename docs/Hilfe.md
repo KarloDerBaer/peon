@@ -54,6 +54,7 @@ Berufe leveln mit Plan, Preisen und Einkaufsliste.
 - `/prof` öffnet das Fenster mit Guide, Route, Material, Verlauf und Codex.
 - **Guide:** sagt, was du als Nächstes herstellst, mit Kosten aus Broker.
 - **Berufsfenster:** zeigt Kosten und Gewinn je Rezept und eine Leiste mit dem nächsten Schritt.
+- **Auf Einkaufsliste** im Berufsfenster legt einen Auftrag in Broker an. Du findest ihn im Reiter Listen unter „Nach Rezept“, mit jeder Zutat und dem, was noch fehlt.
 - **Codex:** alle Rezepte mit Herkunft, Sammelgebiete für Erze, Kräuter und Fische, dazu die Rezepte deiner Freunde und Gilde (`/prof freunde`).
 - `/prof vergessen` liest die Rezepte neu, wenn etwas falsch zugeordnet ist.
 

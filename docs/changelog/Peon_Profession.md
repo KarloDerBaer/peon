@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.9.0
+
+Kurz: „Auf Einkaufsliste“ im Berufsfenster legt jetzt einen Auftrag in Peon Broker an. Du findest ihn dort im Reiter Listen unter „Nach Rezept“.
+
+- 0.9.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md`, KarloDerBaer):
+  - **Geändert, Auf Einkaufsliste (`Craft.ToList`, `Craft.ToOrder`):** Mit Broker ab 0.183 entsteht ein Auftrag (Rezept, Ergebnis, Zutaten je Herstellung, Anzahl 1, 5, 10 oder 20) über `broker:AddOrder`. Mit einem älteren Broker kommt das fehlende Material wie bisher auf die Liste „Material“.
+  - Tests: Auftrag statt Liste (`test_profession.lua`).
+
 ## 0.8.2
 
 Kurz: Profession zeichnet jetzt Alt + Klick im Handelsfenster auf. So lässt sich ein seltener Fehler an der Aktionsleiste auswerten, falls er wieder auftritt. `/prof altklick` zeigt die Aufzeichnung.

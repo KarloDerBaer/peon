@@ -417,6 +417,16 @@ mod.db.titleButton = true
   local n3001
   for _, m in ipairs(call.mats) do if m.id == 3001 then n3001 = m.n end end
   check(n3001 == 20, "Menge je Herstellung x 5")
+  -- 0.9.0 (Broker 0.183): mit broker:AddOrder wird ein Auftrag angelegt statt einzelner Zutaten
+  local orders = {}
+  fb.AddOrder = function(_, x) orders[#orders + 1] = x return x.count, true end
+  local beforeL = #listCalls
+  check(Cr.ToList(5) == 5 and #listCalls == beforeL, "0.9.0: Auftrag statt Liste Material")
+  local o = orders[#orders]
+  local q3001
+  for _, m in ipairs(o.mats) do if m.id == 3001 then q3001 = m.q end end
+  check(o and o.count == 5 and o.out == 3100 and o.r ~= nil and q3001 == 4 and o.name, "0.9.0: Auftrag mit Rezept, Ergebnis, Menge je Herstellung und Anzahl")
+  fb.AddOrder = nil
   -- Tooltip fuer Broker
   check(mod:CraftTooltip(3100) and mod:CraftTooltip(3100):find("Material") and mod:CraftTooltip(4711) == nil, "0.2.0: Zeile fuer Brokers Tooltip")
   -- Pruefbefehl

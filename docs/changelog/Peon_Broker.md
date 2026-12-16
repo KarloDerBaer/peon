@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.183.0
+
+Kurz: Neu im Reiter Listen ist die Ansicht „Nach Rezept“. Dort steht jedes Rezept, das du im Berufsfenster auf die Liste gesetzt hast, mit seinen Zutaten und dem, was noch fehlt.
+
+- 0.183.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Bauabschnitt 1, KarloDerBaer):
+  - **Neu, Aufträge (`Orders.lua`):** Ein Auftrag ist ein Rezept mal einer Anzahl. Peon_Profession legt ihn über `mod:AddOrder` an. Gespeichert accountweit in `acc.orders`, nur im Spiel. Gleiches Rezept noch einmal: die Anzahl wird nicht kleiner.
+  - **Neu, Ansicht „Nach Rezept“** im Reiter Listen, ganz oben, sobald es Aufträge gibt (`char.listOrders`): je Auftrag eine Kopfzeile (Anzahl, wie viele Zutaten fehlen, etwa die Kosten dafür), darunter die Zutaten mit Brauche und Fehlt. Gleiche Zutaten mehrerer Aufträge werden einmal gegen den Vorrat gerechnet, der ältere Auftrag bekommt den Vorrat zuerst. Ist alles da, wird die Kopfzeile grün.
+  - Kopfzeile wählen: Anzahl mit Feld und Regler. x an der Kopfzeile löscht den Auftrag. Doppelklick auf eine Zutat öffnet das Einkaufen mit der Menge, die allen Aufträgen fehlt.
+  - Gekauftes zählt sofort für die Aufträge (unterwegs in `acc.orderWays`). Ist die Ansicht offen, zuerst für die Aufträge, sonst nach den Listen.
+  - Tests: Aufträge, Bedarf, Vorrat, Kauf, Ansicht (`test_broker.lua`).
+
 ## 0.182.0
 
 Kurz: Der Unterreiter Pakete in Chancen ist entfernt.

@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Einkaufsliste nach Rezept (Broker 0.183.0, Profession 0.9.0)
+
+- **Konzept `Peon_Broker_Einkaufsliste_Rezept.md` freigegeben** (KarloDerBaer): Aufträge in einer eigenen Ansicht „Nach Rezept“ im Reiter Listen. Selbst herstellen nimmt zuerst den günstigeren Weg, je Zeile umschaltbar, mit den Rezepten aller eigenen Charaktere. „Auf die Liste“ im Berufsfenster legt einen Auftrag an. Beim Kaufen gelten die bestehenden Preisgrenzen. Der Manager bleibt vorerst außen vor.
+- **Gleiches Rezept noch einmal:** Die Anzahl wird nicht kleiner, sie wird auch nicht addiert, wie bisher die Wunschmenge in „Material“ (Claude). Ändern geht über die Anzahl in der Ansicht.
+- **Nach Rezept erscheint erst, wenn es Aufträge gibt** (Claude), damit die Listen ohne Profession aussehen wie bisher.
+
 ## 16.12.2026: Pakete entfernt (Broker 0.182.0, Bridge 0.17.0, Manager 0.63.0)
 
 - **Pakete ganz entfernen, in Broker und im Manager** (KarloDerBaer): Sie werden nicht genutzt. Gespeicherte Werte (`chancesTabPkg`, `meta.pkgLog`, `meta.pkgExclude`) bleiben liegen, damit nichts gelöscht wird, sie werden nur nicht mehr gelesen (Claude).

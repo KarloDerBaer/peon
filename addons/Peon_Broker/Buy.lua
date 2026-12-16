@@ -302,6 +302,7 @@ end
 
 -- Fehlt fuer einen Gegenstand einer Liste (id der Liste), nil wenn er dort nicht steht
 function B.NeedFor(key, listId)
+    if listId == "orders" and ns.Orders then return ns.Orders.Missing(key) end   -- ab 0.183: Auftraege (Orders.lua)
     for _, l in ipairs(B.Lists()) do
         if l.id == listId and l.items[key] then return B.Need(l.items[key], key) end
     end
@@ -317,6 +318,12 @@ function B.OnPurchase(id, qty)
     local order = { cur }
     for _, l in ipairs(B.Lists()) do if l ~= cur then order[#order + 1] = l end end
     local left, booked = qty, 0
+    -- ab 0.183: Auftraege zuerst, wenn die Ansicht Nach Rezept offen ist, sonst nach den Listen
+    local O = ns.Orders
+    if O and B.OrdersOn() then
+        local n = O.OnPurchase(id, left)
+        left, booked = left - n, booked + n
+    end
     for _, l in ipairs(order) do
         for key, it in pairs(type(l) == "table" and l.items or {}) do
             if left > 0 and D.ItemID(key) == id then
@@ -330,6 +337,10 @@ function B.OnPurchase(id, qty)
                 end
             end
         end
+    end
+    if O and left > 0 and not B.OrdersOn() then
+        local n = O.OnPurchase(id, left)
+        left, booked = left - n, booked + n
     end
     if booked > 0 then
         if B.view then B.Refresh() else B.UpdateBadge(); if ns.Side then ns.Side.Refresh() end end
@@ -451,6 +462,50 @@ function B.MaxForShop(key, listId)
         end
     end
     return best
+end
+
+-- ab 0.183: Ansicht Nach Rezept offen? (char.listOrders, Orders.lua)
+function B.OrdersOn()
+    return ns.Orders ~= nil and type(mod.char) == "table" and mod.char.listOrders == true
+end
+
+-- ab 0.183: Zeilen der Ansicht Nach Rezept mit Name, Symbol, Hoechstpreis und Guenstigstem wie in den Listen
+function B.OrderRows()
+    local O = ns.Orders
+    local need = O.Need()
+    local function Best(id)
+        local e = ns.Data.Lookup(id)
+        local live = B.live[id]
+        local levels = live and live.rows or ns.Data.ParseLevels(type(e) == "table" and e.lv)
+        local cheapest
+        for _, r in ipairs(levels) do
+            if (r.qty - math.min(r.own or 0, r.qty)) > 0 and (not cheapest or r.price < cheapest) then cheapest = r.price end
+        end
+        local vp = ns.Merchant and ns.Merchant.Price(id)
+        if vp and (not cheapest or vp < cheapest) then return vp, true, live ~= nil end
+        return cheapest, false, live ~= nil
+    end
+    local rows = O.Rows(function(id) return (Best(id)) end)
+    for _, r in ipairs(rows) do
+        local e = r.key and ns.Data.Lookup(r.key)
+        r.icon = B.Icon(r.key)
+        if r.kind == "order" then
+            r.best = r.cost
+            r.live = true
+        else
+            local nm = ns.Data.ItemName(r.key, e) or ns.GetItemInfo(r.key) or ("#" .. tostring(r.key))
+            r.name = "   " .. nm
+            r.lname = W.Lower(nm)
+            r.limit = B.LimitOf(r.key, nil)
+            r.best, r.bestVendor, r.live = Best(r.key)
+            r.total = need[r.key]
+            r.stock = B.Stock(r.key)
+            local w = O.Ways()[r.key]
+            r.way = w and B.Way(w, r.key, r.stock) or 0
+            if r.bestVendor then r.vendorP = r.best end
+        end
+    end
+    return rows
 end
 
 function B.ListRows(list)
@@ -917,7 +972,7 @@ end
 
 function B.Select(row)
     B.selected = row
-    if row then
+    if row and row.kind ~= "order" then   -- ab 0.183: Kopfzeile eines Auftrags fragt nichts ab
         B.ShowInAH(row)
         B.Query(row.key, function() B.Refresh() end)
     end
@@ -1040,6 +1095,10 @@ function B.Refresh()
     if ns.Side and ns.Side.Tab() == "list" then ns.Side.Refresh() end   -- ab 0.137 (U5)
     if not B.view then return end
     local names = {}
+    -- ab 0.183: Ansicht Nach Rezept (Auftraege, Orders.lua) ganz oben, sobald es Auftraege gibt
+    if ns.Orders and (#ns.Orders.List() > 0 or B.OrdersOn()) then
+        names[1] = { index = "orders", name = L.ORD_VIEW, count = #ns.Orders.List(), pos = 0 }
+    end
     for i, l in ipairs(B.Lists()) do
         local n = { index = i, name = l.name, count = 0, pos = i }
         for _ in pairs(l.items) do n.count = n.count + 1 end
@@ -1048,8 +1107,15 @@ function B.Refresh()
     B.listList.sortKey = "pos"
     B.listList:SetData(names)
     local _, ci = B.CurrentList()
+    if B.OrdersOn() then ci = "orders" end
     for _, n in ipairs(names) do if n.index == ci then B.listList:Select(n) end end
-    B.itemList:SetData(B.ListRows())
+    if B.OrdersOn() then
+        B.itemList.sortKey, B.itemList.sortDesc = "pos", false   -- Auftrag und seine Zutaten bleiben beisammen
+        B.itemList:SetData(B.OrderRows())
+    else
+        if B.itemList.sortKey == "pos" then B.itemList.sortKey = "name" end
+        B.itemList:SetData(B.ListRows())
+    end
     B.UpdateBadge()
     if B.allChars then
         local has = ns.Stock.Ledger() ~= nil
@@ -1059,7 +1125,9 @@ function B.Refresh()
     -- Auswahl in der neuen Liste wiederfinden
     if B.selected then
         local found
-        for _, r in ipairs(B.itemList:GetItems()) do if r.key == B.selected.key then found = r end end
+        for _, r in ipairs(B.itemList:GetItems()) do
+            if r.key == B.selected.key and r.order == B.selected.order and r.kind == B.selected.kind then found = r end
+        end
         B.selected = found
         if found then B.itemList:Select(found) end
     end
@@ -1075,7 +1143,24 @@ function B.UpdateView()
     -- ab 0.140: Name, Neu und Loeschen nur noch ueber den Rechtsklick auf eine Liste, der Rabatt entfaellt
     -- Gewaehlter Gegenstand (ab 0.136 ohne Kaufzeile, gekauft wird im Einkaufen)
     local row = B.selected
-    if row then
+    -- ab 0.183: in Nach Rezept nur die Anzahl eines Auftrags (Kopfzeile), Zutaten ohne Einstellungen
+    local orders = B.OrdersOn()
+    if B.countRow then B.countRow:SetShown(false); B.countBox:SetShown(false) end
+    if orders and row and row.kind == "order" then
+        B.itemBar:Show()
+        B.filling = true
+        local o = ns.Orders.Find(row.order)
+        if B.wishRow then B.wishRow:SetShown(false) end
+        B.wishBox:SetShown(false)
+        if B.upRow then B.upRow:SetShown(false) end
+        if B.upBox then B.upBox:SetShown(false) end
+        B.countRow:SetShown(true); B.countBox:SetShown(true)
+        B.countBox:SetText(o and tostring(o.count or 1) or "")
+        B.SyncWishSlider(o and { wish = o.count } or nil)
+        B.filling = false
+    elseif orders then
+        B.itemBar:Hide()
+    elseif row then
         B.itemBar:Show()
         B.filling = true
         local it = cur and cur.items[row.key]
@@ -1130,6 +1215,12 @@ end
 
 -- Brauche setzen (Feld oder Regler). Ein neuer Wert macht eine erledigte Zeile wieder aktiv, wenn wieder etwas fehlt.
 function B.SetWish(v)
+    -- ab 0.183: in Nach Rezept setzt der Regler die Anzahl des gewaehlten Auftrags
+    if B.OrdersOn() then
+        if B.filling or B.wishSync or not (B.selected and B.selected.kind == "order") then return end
+        ns.Orders.SetCount(B.selected.order, v)
+        return
+    end
     local cur = B.CurrentList()
     if B.filling or B.wishSync or not cur or not B.selected then return end
     local it = cur.items[B.selected.key]
@@ -1143,6 +1234,13 @@ end
 
 -- ab 0.136: Zeile loeschen (x in der Liste)
 function B.DeleteRow(r)
+    if B.OrdersOn() then   -- ab 0.183: x an der Kopfzeile loescht den Auftrag
+        if r and r.kind == "order" then
+            if B.selected and B.selected.order == r.order then B.selected = nil end
+            ns.Orders.Remove(r.order)
+        end
+        return
+    end
     local cur = B.CurrentList()
     if not (cur and r and cur.items[r.key]) then return end
     B.RemoveItem(cur, r.key)
@@ -1169,6 +1267,7 @@ function B.ListMenu(r, owner)
 end
 
 function B.MenuNew()
+    mod.char.listOrders = nil
     B.NewList()
     B.selected = nil
     B.RescanSoon()
@@ -1220,6 +1319,10 @@ end
 
 -- ab 0.136: Doppelklick: im Einkaufen oeffnen, die Menge steht auf dem, was in dieser Liste noch fehlt
 function B.ToShop(r)
+    if B.OrdersOn() then   -- ab 0.183: Zutat eines Auftrags, Menge = was allen Auftraegen fehlt
+        if not (r and r.kind == "mat") then return false end
+        return ns.Go.Focus({ key = r.key, name = r.name, from = "list", list = "orders" })
+    end
     local cur = B.CurrentList()
     if not (r and cur) then return false end
     return ns.Go.Focus({ key = r.key, name = r.name, from = "list", list = cur.id })
@@ -1240,11 +1343,21 @@ B.DEL_ICON = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14|t"
 
 -- Tooltip einer Zeile: Gegenstand, darunter Vorrat, unterwegs, Haendler
 function B.RowTooltip(row, r)
+    if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags
+        W.ShowItemTooltip(row, r.key, function(GT)
+            GT:AddLine(L.ORD_TIP_HEAD:format(r.wish or 1), 1, 0.82, 0, true)
+            if r.done then GT:AddLine(L.ORD_TIP_READY, 0.4, 0.9, 0.4, true)
+            else GT:AddLine(L.ORD_TIP_MISSING:format(r.need or 0), 0.85, 0.85, 0.85, true) end
+            GT:AddLine(L.ORD_TIP_DEL, 0.6, 0.6, 0.6, true)
+        end)
+        return
+    end
     W.ShowItemTooltip(row, r.key, function(GT)
         if Num(r.stock) then GT:AddLine(L.BUY_TIP_STOCK:format(r.stock), 0.85, 0.85, 0.85) end
         if Num(r.way) and r.way > 0 then GT:AddLine(L.BUY_TIP_WAY:format(r.way), 0.6, 0.9, 1, true) end
         if r.vendorP then GT:AddLine(L.BUY_TIP_VENDOR:format(Money(r.vendorP)), 0.4, 0.73, 1) end
         if r.done then GT:AddLine(L.BUY_TIP_DONE, 0.7, 0.7, 0.7, true) end
+        if r.kind == "mat" and Num(r.total) and r.total ~= r.wish then GT:AddLine(L.ORD_TIP_TOTAL:format(r.total), 0.85, 0.85, 0.85, true) end
         GT:AddLine(L.BUY_TIP_DOUBLE, 0.6, 0.6, 0.6, true)
     end)
 end
@@ -1310,8 +1423,13 @@ function B.Build(c)
         empty = L.BUY_NO_LISTS,
         -- ab 0.140 (KarloDerBaer 26.11.2026): Rechtsklick auf eine Liste: Neu, Umbenennen, Loeschen
         onClick = function(r, button)
-            if button == "RightButton" then mod:Call("Einkaufsliste", B.ListMenu, r, lp); return end
-            mod.char.listSel = r.index; B.selected = nil; B.RescanSoon(); B.Refresh()
+            if button == "RightButton" then
+                mod:Call("Einkaufsliste", B.ListMenu, r.index ~= "orders" and r or nil, lp); return
+            end
+            -- ab 0.183: Nach Rezept (Auftraege) ist keine Liste, char.listSel bleibt
+            if r.index == "orders" then mod.char.listOrders = true
+            else mod.char.listOrders = nil; mod.char.listSel = r.index end
+            B.selected = nil; B.RescanSoon(); B.Refresh()
         end,
     }))
     -- ab 0.140: Rechtsklick in die leere Flaeche der Listen: Neu
@@ -1350,6 +1468,11 @@ function B.Build(c)
     B.wishBox = UI.Input(ib, 80, { numeric = true })
     B.wishRow = UI.FormRow(ib, L.BUY_F_WISH, B.wishBox, B.FORM_X, -34, L.BUY_F_WISH_SUB)
     B.wishBox:SetScript("OnEditFocusLost", function(self) B.SetWish(self:GetText() or "") end)
+    -- ab 0.183: Anzahl eines Auftrags (Nach Rezept), an der Stelle von Brauche
+    B.countBox = UI.Input(ib, 80, { numeric = true })
+    B.countRow = UI.FormRow(ib, L.ORD_F_COUNT, B.countBox, B.FORM_X, -34, L.ORD_F_COUNT_SUB)
+    B.countBox:SetScript("OnEditFocusLost", function(self) B.SetWish(self:GetText() or "") end)
+    B.countRow:SetShown(false); B.countBox:SetShown(false)
     -- ab 0.68 (H4, Konzept 6.6): Beobachtung mit Grenze nach oben ("verkaufen ab"), an der Stelle des Ziels
     B.upBox = UI.Input(ib, 80)
     B.upRow = UI.FormRow(ib, L.BUY_F_UP, B.upBox, B.FORM_X, -34, L.BUY_F_UP_SUB)
@@ -1385,6 +1508,10 @@ function B.Build(c)
             -- ab 0.136: erledigte Zeilen grau (bleiben stehen, bis man sie mit x loescht)
             { key = "name", title = L.COL_ITEM, sort = function(r) return W.Lower(r.name) end,
               color = function(r)
+                  if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags gold, fertig gruen
+                      if r.done then return 0.4, 0.9, 0.4 end
+                      return 1, 0.82, 0
+                  end
                   if r.done then return 0.5, 0.5, 0.5 end
                   return UI.QualityColor(r.quality or 1)
               end },
@@ -1406,7 +1533,7 @@ function B.Build(c)
               end,
               sort = function(r) return r.best or math.huge end },
             { key = "del", title = "", width = 30, align = "CENTER", nosort = true,
-              format = function() return B.DEL_ICON end },
+              format = function(_, r) return (r and r.kind == "mat") and "" or B.DEL_ICON end },
         },
         sortKey = "name", icon = true, empty = L.BUY_LIST_EMPTY,
         -- ab 0.136: Klick waehlt, Klick auf x loescht, Doppelklick oeffnet das Einkaufen, Rechtsklick das Menue
@@ -1414,12 +1541,12 @@ function B.Build(c)
             if button == "RightButton" then ns.Go.Menu(r, B.panel); return end
             if B.OverDelete() then B.clickKey = nil; mod:Call("Einkaufsliste", B.DeleteRow, r); return end
             local now = GetTime and GetTime() or 0
-            if B.clickKey == r.key and now - (B.clickT or 0) <= (ns.Go.DOUBLE or 0.4) then
+            if B.clickKey == r.key and B.clickOrder == r.order and now - (B.clickT or 0) <= (ns.Go.DOUBLE or 0.4) then
                 B.clickKey = nil
                 mod:Call("Sprung", B.ToShop, r)
                 return
             end
-            B.clickKey, B.clickT = r.key, now
+            B.clickKey, B.clickT, B.clickOrder = r.key, now, r.order
             mod:Call("Einkaufen", B.Select, r)
         end,
         onEnter = function(row, r)
