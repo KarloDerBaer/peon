@@ -193,6 +193,50 @@ function K.RepairTransit()
     return fixed
 end
 
+-- Einmalige Reparatur (ab 0.19.5, Obsidian KarloDerBaer 16.12.2026): "Unterwegs", das nie ankommt. Bis 0.19.4 konnte
+-- Twink-Post beim Abholen einem anderen Brief zugeschlagen werden (Moves.TakenParts), dann blieb sie beim Empfaenger
+-- "Unterwegs". Hat der Empfaenger sein Postfach mehr als K.STALE_MAIL nach dem letzten Versand dieses Gegenstands an
+-- ihn gelesen, bleibt hoechstens so viel unterwegs, wie dabei noch im Postfach lag. Alle Realms, gemerkt in
+-- fixTransitStale. Rueckgabe: Zahl der gekuerzten Eintraege.
+K.STALE_MAIL = 3600
+function K.RepairStaleTransit()
+    local db = mod.acc
+    if type(db) ~= "table" or db.fixTransitStale then return 0 end
+    local fixed = 0
+    for _, r in pairs(type(db.realms) == "table" and db.realms or {}) do
+        local chars = type(r) == "table" and type(r.chars) == "table" and r.chars or {}
+        -- letzter Versand je Empfaenger und Gegenstand
+        local sent = {}
+        for _, e in ipairs(type(r.moves) == "table" and r.moves or {}) do
+            if type(e) == "table" and e.k == "twink" and Num(e.n) and e.n < 0 and type(e.x) == "string" and e.id then
+                local key = e.x .. "|" .. tostring(e.id)
+                if (e.t or 0) > (sent[key] or 0) then sent[key] = e.t or 0 end
+            end
+        end
+        for name, c in pairs(chars) do
+            local pl = type(c) == "table" and type(c.places) == "table" and c.places or nil
+            local tr, mail = pl and pl.transit, pl and pl.mail
+            if type(tr) == "table" and type(tr.items) == "table" and type(mail) == "table" and Num(mail.t) then
+                local inMail = type(mail.items) == "table" and mail.items or {}
+                for id, n in pairs(tr.items) do
+                    local since = sent[name .. "|" .. tostring(id)] or (Num(tr.t) and tr.t) or nil
+                    local keep = Num(inMail[id]) and inMail[id] or 0
+                    if Num(n) and since and mail.t > since + K.STALE_MAIL and n > keep then
+                        tr.items[id] = keep > 0 and keep or nil
+                        fixed = fixed + 1
+                    end
+                end
+            end
+        end
+    end
+    db.fixTransitStale = true
+    if fixed > 0 then
+        ns.Moves.Changed()
+        mod:Print(L.MSG_FIX_TRANSIT_STALE:format(fixed))
+    end
+    return fixed
+end
+
 -- Abweichungen durch Einstellen paaren (ab 0.15): Bis 0.14.9 kam eingestellte Ware erst unter Auktionen an, wenn
 -- man die eigenen Auktionen ansah. Die Kontrollrechnung buchte sie als fehlend (minus) und nach dem Verkauf wieder
 -- als Zugang (plus). Beide nahmen und gaben Posten (Kosten weg, Startbestand mit Kosten 0 dazu). Ein Minus bis
@@ -418,6 +462,7 @@ function K.OnLogin()
     local CT = rawget(_G, "C_Timer")
     local function Go()
         mod:Call("Kontrollrechnung", K.RepairTransit)
+        mod:Call("Kontrollrechnung", K.RepairStaleTransit)   -- ab 0.19.5
         mod:Call("Kontrollrechnung", K.RepairListed)
         mod:Call("Kontrollrechnung", K.RepairSoldDiffs)
         mod:Call("Kontrollrechnung", K.Book)

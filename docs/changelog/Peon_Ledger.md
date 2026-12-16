@@ -2,6 +2,24 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.19.5
+
+Kurz: Holst du Post vom Twink und einen Auktionskauf desselben Gegenstands auf einmal ab, ordnet Ledger beides jetzt richtig zu. Bisher blieb ein Teil beim Twink als „Unterwegs“ stehen. Solche alten Reste trägt Ledger einmal aus.
+
+- 0.19.5 (16.12.2026, Obsidian-Canvas Ledger, KarloDerBaer):
+  - **Behoben, mehrere Briefe in einer Buchung** (`Moves.TakenParts`, `Moves.Flush`, `Moves.forceLetter`): Bei „Alles einsammeln“ kam derselbe Gegenstand aus mehreren Briefen in einer Buchung an. Ledger hängte die ganze Menge an einen Brief, zuerst den vom Auktionshaus. Echte Daten: 34 Leder vom Twink und 54 gekaufte wurden ein Kauf über 88 Stück. Die Kosten der 54 verteilten sich so auf 88 Stück, und beim Twink standen die 34 weiter als „Unterwegs“. Jetzt bucht Ledger je Brief nach seiner Menge.
+  - **Behoben, einmalige Reparatur „Unterwegs“** (`Check.RepairStaleTransit`, `fixTransitStale`): Was so beim Empfänger als „Unterwegs“ hängen blieb, trägt Ledger einmal aus. Bedingung: Der Empfänger hat sein Postfach mehr als eine Stunde nach dem letzten Versand dieses Gegenstands an ihn gelesen. Unterwegs bleibt höchstens, was dabei noch im Postfach lag. Die Buchungen von damals bleiben so.
+  - Tests: Auktionskauf und Twink-Post auf einmal genommen, Reparatur mit frischer Post und Rest im Postfach (`tests/test_ledger.lua`).
+
+## 0.19.4
+
+Kurz: Stellst du etwas her, während das Händlerfenster oder das Auktionshaus offen ist, rechnet Ledger jetzt die Kosten der Zutaten ein. Bisher standen dann Kosten 0.
+
+- 0.19.4 (16.12.2026, Obsidian-Canvas Ledger, KarloDerBaer):
+  - **Behoben, Herstellen am Händler oder Auktionshaus** (`Moves.ItemReason`, `Moves.CRAFT_NOW`): War beim Herstellen das Händlerfenster offen (etwa nach dem Kauf der Phiolen), verbuchte Ledger das Ergebnis als Kauf beim Händler ohne Gold, also mit Kosten 0. Die Zutaten galten als Verkauf für 0 Gold. Am Auktionshaus galt das Ergebnis als Kauf ohne Zahlung. Jetzt geht Herstellen vor, solange das Berufsfenster offen ist und das letzte Herstellen höchstens 4 Sekunden zurückliegt. Ein Kauf beim Händler oder ein Verkauf per Rechtsklick in dieser Zeit bleibt Kauf oder Verkauf.
+  - **Bekannt:** Was vorher so hergestellt wurde, bleibt als Händler verbucht und behält Kosten 0.
+  - Tests: Herstellen am offenen Händler, Verkauf kurz danach (`tests/test_ledger.lua`).
+
 ## 0.19.3
 
 Kurz: Der Tooltip eines Gegenstands bringt keine Fehlermeldung „script ran too long“ mehr. Ledger rechnet die Kosten jetzt in kleinen Schritten im Hintergrund.

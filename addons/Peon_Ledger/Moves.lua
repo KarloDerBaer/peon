@@ -25,6 +25,7 @@ ns.Moves = M
 
 M.SETTLE = 1.0        -- Sekunden Ruhe, bevor gesammelte Aenderungen verbucht werden
 M.WINDOW = 6          -- so lange (Sekunden) gilt ein Zusammenhang als "gerade eben"
+M.CRAFT_NOW = 4       -- ab 0.19.4: so lange nach dem letzten Herstellen geht es vor Haendler und Auktionshaus
 M.KEEP_DAYS = 90
 M.MERGE_LOOKBACK = 300
 
@@ -340,6 +341,7 @@ end
 
 -- Brief aus der Post zu einem Gegenstand: zuerst Auktionshaus
 local function LetterFor(id)
+    if M.forceLetter then return M.forceLetter end   -- ab 0.19.5 (M.TakenParts)
     local best
     for _, l in ipairs(ns.Inventory.letters or {}) do
         if l.items and l.items[id] then
@@ -539,11 +541,36 @@ end
 
 -- Brief, aus dem ein Gegenstand genommen wurde (bleibt fuer weitere Gegenstaende desselben Briefes)
 function M.TakeItem(id)
+    if M.forceLetter then return M.forceLetter end   -- ab 0.19.5: Teil einer aufgeteilten Menge (M.TakenParts)
     PurgeTakes()
     for _, e in ipairs(M.takes) do
         if e.kind == "item" and e.letter.items and e.letter.items[id] then return e.letter end
     end
     return nil
+end
+
+-- Zugang aus mehreren gerade genommenen Briefen (ab 0.19.5, Obsidian KarloDerBaer 16.12.2026): Bei "Alles einsammeln"
+-- kamen Twink-Post und ein Auktionskauf desselben Gegenstands in einer Buchung an. Ledger hing die ganze Menge an
+-- einen Brief (zuerst das Auktionshaus): 34 Stueck vom Twink wurden zum Kauf, beim Twink blieben sie "Unterwegs".
+-- Rueckgabe { { n, letter }, ... } je Brief nach seiner Menge (Rest an den letzten), nil bei nur einem Brief.
+function M.TakenParts(id, net)
+    if not (Num(net) and net > 0) then return nil end
+    PurgeTakes()
+    local list, seen = {}, {}
+    for _, e in ipairs(M.takes) do
+        local l = e.letter
+        local c = e.kind == "item" and type(l.items) == "table" and l.items[id]
+        if Num(c) and c > 0 and not seen[l] then seen[l] = true; list[#list + 1] = l end
+    end
+    if #list < 2 then return nil end
+    local parts, left = {}, net
+    for i, l in ipairs(list) do
+        if left <= 0 then break end
+        local k = (i == #list) and left or math.min(left, l.items[id])
+        parts[#parts + 1] = { n = k, letter = l }
+        left = left - k
+    end
+    return parts
 end
 
 -- (bis 0.7.1, ab 0.7.2 nicht mehr benutzt: Post zaehlt nicht zum Bestand) Unterwegs zwischen Postfach und Taschen:
@@ -609,6 +636,18 @@ function M.ItemReason(id, net, d)
     end
     local del = R("delete", 10)
     if net < 0 and del and (del.id == nil or del.id == id) then return "destroy" end
+    -- ab 0.19.4 (Obsidian KarloDerBaer 13.12.2026): Herstellen geht vor offenem Haendler und Auktionshaus. Wer dort die
+    -- Zutaten kauft und gleich herstellt, bekam das Ergebnis als Kauf ohne Gold (Kosten 0) und die Zutaten als Verkauf
+    -- fuer 0 Gold verbucht. Gilt nur bei offenem Berufsfenster und gerade gelaufenem Herstellen (jeder Zauber waehrend
+    -- des Herstellens frischt es auf). Ein Kauf beim Haendler (BuyMerchantItem) oder ein Verkauf dieses Gegenstands per
+    -- Rechtsklick (UseContainerItem) kurz danach bleibt Kauf oder Verkauf.
+    local craftNow = M.open.skill and R("craft", M.CRAFT_NOW)
+    if craftNow and (M.IsOpen("merchant") or M.IsOpen("auction")) then
+        local use = R("use", M.CRAFT_NOW)
+        local sold = net < 0 and use and use.id == id
+        local bought = net > 0 and R("buy", M.CRAFT_NOW)
+        if not sold and not bought then return "craft", craftNow.name end
+    end
     if M.IsOpen("merchant") then
         if net < 0 then return "vendor" end
         if R("buyback") then return "buyback" end
@@ -992,7 +1031,13 @@ function M.Flush()
     for id, d in pairs(b.items) do
         local net = 0
         for place, v in pairs(d) do if place ~= "mail" then net = net + v end end
-        order[#order + 1] = { id = id, d = d, net = net }
+        -- ab 0.19.5: aus mehreren gerade genommenen Briefen je Brief eine Buchung
+        local parts = net > 0 and M.IsOpen("mail") and M.TakenParts(id, net) or nil
+        if parts then
+            for _, p in ipairs(parts) do order[#order + 1] = { id = id, d = d, net = p.n, letter = p.letter } end
+        else
+            order[#order + 1] = { id = id, d = d, net = net }
+        end
     end
     table.sort(order, function(x, y)
         if (x.net < 0) ~= (y.net < 0) then return x.net < 0 end
@@ -1001,7 +1046,10 @@ function M.Flush()
     for _, o in ipairs(order) do
         local id, d, net = o.id, o.d, o.net
         if net ~= 0 then
-            local k, x, letter = M.ItemReason(id, net, d)
+            M.forceLetter = o.letter
+            local ok, k, x, letter = pcall(M.ItemReason, id, net, d)
+            M.forceLetter = nil
+            if not ok then error(k, 0) end
             if k == nil and x == "draft" then
                 M.draft[id] = (M.draft[id] or 0) - net        -- an einen Brief gehaengt (ab 0.14)
             elseif k == nil and x == "undraft" then

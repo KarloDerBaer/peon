@@ -500,6 +500,29 @@ C_TradeSkillUI.CraftRecipe(2657, 1)
 BAGS[0][12].stackCount = 2; BAGS[0][13] = nil; bags(); settle()
 check(find("craft", 2840).n == 1 and Mv.Label(find("craft", 2840)) == "Hergestellt" and find("craft", 2840).x == "Kupferbarren", "Herstellen: Ergebnis")
 check(find("craft", 2770).n == -1 and Mv.Label(find("craft", 2770)) == "Material verbraucht", "Herstellen: Material")
+-- ab 0.19.4: Herstellen bei offenem Haendler (Zutaten gekauft, gleich hergestellt) ist Herstellen, kein Haendler
+clock = clock + 100
+fire("MERCHANT_SHOW")
+BAGS[0][13] = { itemID = 2770, stackCount = 2 }
+Mv.paused = true; bags(); settle(); Mv.paused = nil
+n0 = #realm.moves
+C_TradeSkillUI.CraftRecipe(2657, 1)
+BAGS[0][12].stackCount = 3; BAGS[0][13].stackCount = 1; bags(); settle()
+local cIn, cOut
+for i = n0 + 1, #realm.moves do
+  local e = realm.moves[i]
+  if e.id == 2840 then cIn = e elseif e.id == 2770 then cOut = e end
+end
+check(#realm.moves == n0 + 2 and cIn and cIn.k == "craft" and cIn.n == 1 and cOut and cOut.k == "craft" and cOut.n == -1,
+  "0.19.4: Herstellen am offenen Haendler: Ergebnis und Material als Herstellen")
+-- Verkauf per Rechtsklick kurz danach bleibt ein Verkauf
+C_Container.UseContainerItem(0, 12)
+BAGS[0][12].stackCount = 2; money = money + 10; fire("PLAYER_MONEY"); bags(); settle()
+check(last().k == "vendor" and last().id == 2840 and last().n == -1, "0.19.4: Verkauf beim Haendler kurz nach dem Herstellen bleibt Verkauf")
+fire("MERCHANT_CLOSED")
+clock = clock + 100
+BAGS[0][13] = nil
+Mv.paused = true; bags(); settle(); Mv.paused = nil
 fire("TRADE_SKILL_CLOSE")
 clock = clock + 100
 -- Quest
@@ -633,6 +656,22 @@ check(realm.chars["Borin Stein"].places.transit.items[1529] == 2 and realm.chars
 local gch for _, ch in ipairs(I.Count(1529).chars) do if ch.name == "Borin Stein" then gch = ch end end
 check(gch and gch.places.transit == 2, "unterwegs zaehlt zum Bestand des Twinks")
 check(last().k == "twink" and last().m == -1030, "Gold an Twink")
+-- ab 0.19.5: "Alles einsammeln" mit Auktionskauf und Twink-Post desselben Gegenstands: je Brief eine Buchung
+me.places.transit = { t = 1, items = { [2771] = 34 } }
+inbox = { { nil, nil, "Auktionshaus der Allianz", "Auktion gewonnen: Erz", 0, 0, 29, 1 },
+          { nil, nil, "Borin", "Erz", 0, 0, 29, 1 } }
+GetInboxItem = function(i, a) if a == 1 and (i == 1 or i == 2) then return "Erz", 2771, 1, i == 1 and 54 or 34, 1 end end
+GetInboxInvoiceInfo = function(i) if i == 1 then return "buyer", "Erz", "Bob", 0, 1000, 0, 0 end end
+fire("MAIL_INBOX_UPDATE"); settle()
+n0 = #realm.moves
+AutoLootMailItem(1); AutoLootMailItem(2)
+inbox = {}; fire("MAIL_INBOX_UPDATE")
+BAGS[1][10] = { itemID = 2771, stackCount = 88 }; fire("BAG_UPDATE", 1); fire("BAG_UPDATE_DELAYED"); settle()
+local erzBuy, erzTw = find("ahbuy", 2771), find("twink", 2771)
+check(erzBuy and erzBuy.n == 54 and erzTw and erzTw.n == 34 and erzTw.x == "Borin Stein",
+  "0.19.5: Kauf und Twink-Post auf einmal genommen: 54 gekauft, 34 vom Twink")
+check(not (me.places.transit.items and me.places.transit.items[2771]), "0.19.5: nichts mehr unterwegs")
+BAGS[1][10] = nil; Mv.paused = true; fire("BAG_UPDATE", 1); fire("BAG_UPDATE_DELAYED"); settle(); Mv.paused = nil
 fire("MAIL_CLOSED")
 clock = clock + 100
 -- Sonstiges
@@ -2121,6 +2160,24 @@ mod.acc.fixTransit = nil
 check(K.RepairTransit() == 1 and realm.moves[1].k == "twink" and realm.moves[1].n == 5 and realm.moves[2].k == "diff" and realm.moves[2].n == 2
   and not me.places.transit.items[2589] and said("Repariert: 1"), "0.15: Reparatur: Abweichung wird Twink-Post, Rest bleibt Abweichung")
 check(K.RepairTransit() == 0 and mod.acc.fixTransit, "0.15: Reparatur nur einmal")
+-- ab 0.19.5: einmalige Reparatur "Unterwegs", das laengst abgeholt ist
+do
+  local keepMoves, keepMail = realm.moves, me.places.mail
+  local now0 = time()
+  realm.moves = { { t = now0 - 90000, c = "Borin Stein", k = "twink", id = 8170, n = -274, x = "Mirel Dorna" },
+                  { t = now0 - 600, c = "Borin Stein", k = "twink", id = 4306, n = -5, x = "Mirel Dorna" } }
+  me.places.transit.items[8170] = 34   -- vor einem Tag geschickt, Postfach seitdem leer gelesen
+  me.places.transit.items[4306] = 5    -- vor 10 Min. geschickt: kann noch kommen
+  me.places.transit.items[2771] = 3    -- noch 2 im Postfach
+  me.places.mail = { t = now0 - 60, items = { [2771] = 2 } }
+  mod.acc.fixTransitStale = nil
+  check(K.RepairStaleTransit() == 2 and not me.places.transit.items[8170] and me.places.transit.items[4306] == 5
+    and me.places.transit.items[2771] == 2 and said("längst abgeholt"),
+    "0.19.5: Unterwegs nach gelesenem Postfach ausgetragen, frische Post bleibt, Rest im Postfach bleibt")
+  check(K.RepairStaleTransit() == 0 and mod.acc.fixTransitStale, "0.19.5: Reparatur nur einmal")
+  me.places.transit.items[4306], me.places.transit.items[2771] = nil, nil
+  realm.moves, me.places.mail = keepMoves, keepMail
+end
 -- Einstellen: Ware gleich unter Auktionen, eigene Auktionen danach neu abgefragt
 inbox = {}
 fire("AUCTION_HOUSE_SHOW"); settle()

@@ -114,7 +114,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Schnittstelle: `mod:Chances(market)` und ab 0.13.0 `mod:Compare(market)` (Marktvergleich, `markets[Heimat].cmp`, ab 0.16.0 mit `info.enemy` und `info.stand` für Gegenseite und Alter der Preise) für Broker. `mod:Packages` (0.14.0 bis 0.16.0) ab 0.17.0 entfernt.
 - Befehle: `/peon bridge`, `/peon bridge senden`, `/peon bridge status`, `/peon debug bridge`.
 
-## Peon_Ledger – 0.19.3 (Charaktere, Buch und Postfenster)
+## Peon_Ledger – 0.19.5 (Charaktere, Buch und Postfenster)
 
 - Konzepte: `docs\konzepte\ledger\` (Konzept, Zuordnen, Gegenstand, Neuaufbau, Buch_AH, Schlank). Es gilt der Neuaufbau (0.14.0) mit dem Buch nach `Peon_Ledger_Buch_AH.md` (0.15.0) und der Oberfläche nach `Peon_Ledger_Schlank.md` (0.18.0, S1, S2, S4, S5).
 - Dateien: Locales.lua, Ledger.lua, Inventory.lua, Moves.lua, Cost.lua, Check.lua, Last.lua, Trend.lua, Tooltip.lua, Window.lua, Overview.lua, Chars.lua, History.lua, Book.lua, Info.lua, Mail.lua, Pick.lua, Probe.lua, Options.lua, Bindings.xml
@@ -128,6 +128,8 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Kontrollrechnung (ab 0.18.1): vergleicht nur Taschen, Bank und Angelegtes, die Ware im Auktionshaus folgt aus den Bewegungen statt aus der Liste des Spiels. Einmaliger Nachtrag alter Abweichungen nach dem Einstellen (`fixSoldDiff`).
 - Kostenrechnung: Beute, Benutzt, Quest und Zerstört trägt Ledger ab 0.17.2 in den gespeicherten Stand nach (`Cost.Add`), alles andere rechnet 2 Sekunden später im Hintergrund neu (ab 0.17.1, ab 0.19.3 in Häppchen zu 1.000 Ereignissen je Bild, `Cost.STEP`). Der Tooltip zeigt bis dahin den letzten Stand (ab 0.19.3 immer, vorher nur im Kampf). Marktwerte fragt eine Rechnung je Gegenstand nur einmal. Den letzten Händlerkauf (`mod:VendorBuy`) liest Ledger ab 0.19.2 aus einem Index (`ns.VendorBuyIndex`, neu bei jeder Bewegung). Offen: Wer den Stand sofort braucht (Buch, Profession, Broker), rechnet weiter am Stück (echte Daten 19.047 Bewegungen, außerhalb des Spiels etwa 67 ms).
 - Käufe im Auktionshaus (ab 0.17.3): Zahlungen gehören zum bestätigten Kauf mit gleichem Gesamtpreis (`M.buys`), Ware aus der Post trägt den Durchschnitt der offenen Käufe des Gegenstands.
+- Herstellen bei offenem Händler oder Auktionshaus (ab 0.19.4): zählt als Herstellen, solange das Berufsfenster offen ist und das letzte Herstellen höchstens 4 Sekunden zurückliegt (`Moves.CRAFT_NOW`). Kauf beim Händler und Verkauf per Rechtsklick bleiben Kauf und Verkauf. Bewegungen von vorher bleiben als Händler verbucht.
+- Post aus mehreren Briefen auf einmal (ab 0.19.5): Kommt derselbe Gegenstand aus mehreren gerade genommenen Briefen in einer Buchung an, bucht Ledger je Brief nach seiner Menge (`Moves.TakenParts`). Vorher bekam ein Auktionskauf auch die Twink-Post, beim Twink blieb sie „Unterwegs“. Einmalige Reparatur `Check.RepairStaleTransit` (`fixTransitStale`) trägt solche Reste aus, wenn der Empfänger sein Postfach mehr als eine Stunde nach dem letzten Versand gelesen hat.
 - Panel-Texte: Gold aller Charaktere, Gold dieses Charakters, Gold dieser Sitzung, ab 0.17.3 Gold dieses Charakters mit allen in Klammern.
 - Markttausch (ab 0.17.0): Posten aus Auktionskäufen tragen das Haus, ein Verkauf im anderen Haus zählt im Buch als „davon Markttausch“.
 - Braucht Peon API 19.
