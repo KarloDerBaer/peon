@@ -222,6 +222,29 @@ test('Paare, Regeln, Ausblenden und Ansicht im Broker Client', () => {
   assert.equal(c.compareItem(HOME, '100').chances.length, 1);
 });
 
+test('Deckel der Gegenseite: juengstes Angebot dort zaehlt, wenn es guenstiger ist als der Median (ab 0.64.0)', () => {
+  const db = setup();
+  db.prepare('INSERT INTO markets(id, key) VALUES (3, ?)').run('Test PvE / Horde');
+  fill(db, 1, 7, { 100: 10000, 200: 10000 });
+  fill(db, 2, 7, { 100: 30000, 200: 30000 });
+  sales(db, 2, 7, '100', 20, 25000);
+  sales(db, 2, 7, '200', 20, 25000);
+  // Horde: 100 sechs Tage 24g, am juengsten Tag 20g (Median bleibt 24g), 200 gleichbleibend 24g
+  fill(db, 3, 7, { 100: (d) => (d === 1 ? 20000 : 24000), 200: 24000 });
+  const res = cmp.computePair(db, 1, 2, { now: NOW, enemyId: 3 });
+  const a = res.chances.find((x) => x.key === '100' && x.dir === 'n');
+  const b = res.chances.find((x) => x.key === '200' && x.dir === 'n');
+  assert.equal(a.enemyMin, 24000, 'Median der Tage');
+  assert.equal(a.enemyCap, 20000, 'juengstes Angebot ist guenstiger');
+  assert.equal(a.sell, 19999, 'Verkauf knapp unter dem Preis der Horde jetzt');
+  assert.equal(b.enemyCap, 24000);
+  assert.equal(b.sell, 23999, 'ohne Preisfall bleibt der Median');
+  const fb = cmp.forBroker({ ...res, chances: res.chances.map((c) => ({ ...c, pick: true })) });
+  assert.equal(fb.enemy['100'].split(':')[0], '20000', 'Broker bekommt den wirksamen Deckel');
+  // Bestaendigkeit: am Tag mit 20g dort ist der Gewinn kleiner, aber noch positiv
+  assert.equal(a.cons, 1);
+});
+
 // ---------- ab 0.51.0: Beobachten mit Schnellkauf und Markttausch (watching.js) ----------
 const watching = require('../src/core/watching');
 

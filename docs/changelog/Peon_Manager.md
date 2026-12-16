@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.64.0
+
+Kurz: Markttausch zur Gegenseite: Ist die Ware bei der anderen Fraktion gerade günstiger als sonst, rechnet der Verkauf im neutralen Haus jetzt mit diesem Preis.
+
+- 0.64.0 (16.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Behoben, Deckel der Gegenseite** (`compare.direction`, `compare.forBroker`): Der Verkaufspreis im neutralen Haus war nur durch den Median der Tagespreise im gegnerischen Haus gedeckelt. Fiel der Preis dort, schlug der Markttausch einen Verkauf weit über dem Preis vor, den die andere Fraktion daheim zahlt (Beispiel 21g 35s neutral gegen 14g 60s bei der Gegenseite). Jetzt gilt das jüngste Angebot dort, wenn es günstiger ist als der Median (`enemyCap`). Die Beständigkeit je Tag rechnet mit dem Preis des jeweiligen Tages dort. Broker bekommt den wirksamen Deckel in `cmp.enemy`.
+  - Tests: jüngstes Angebot unter dem Median deckelt, ohne Preisfall bleibt der Median (`test/marktvergleich.test.js`).
+
 ## 0.63.0
 
 Kurz: Pakete sind entfernt: kein Unterreiter Pakete unter Chancen mehr, keine Karte unter Heute und keine Tabelle unter Erfolg.

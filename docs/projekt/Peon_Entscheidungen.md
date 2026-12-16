@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Deckel der Gegenseite mit dem jüngsten Angebot (Manager 0.64.0)
+
+- **Der günstigere von Median und jüngstem Angebot deckelt** (Claude, nach Fehlerhinweis KarloDerBaer zu Stulpen der Elemente): Die andere Fraktion vergleicht mit dem, was sie daheim jetzt bekommt. Ist das jüngste Angebot teurer als der Median, bleibt der Median, damit ein kurzer Preissprung nach oben keinen zu hohen Verkaufspreis ergibt.
+- **Beständigkeit je Tag mit dem Preis des Tages dort**, ohne ihn mit dem Median (Claude).
+
 ## 16.12.2026: Auftrag zählt beim Herstellen herunter (Broker 0.186.0)
 
 - **Erkannt am erfolgreichen Herstellen** (`UNIT_SPELLCAST_SUCCEEDED` mit der Rezeptnummer), je Stück eins weniger. Herstellen eines Zwischenprodukts zählt keinen Auftrag herunter, es landet im Vorrat und senkt so den Bedarf (Claude).

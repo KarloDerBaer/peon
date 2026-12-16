@@ -152,11 +152,18 @@ function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null, ene
   if (dsAll) for (const [d, x] of dsAll) if (d > from) { sold += x.sold; expired += x.expired; if (x.px) pxs.push(x.px); }
   const soldPx = gap ? median(pxLong) : median(pxs);
   let sell = soldPx ? (gap || !dstMin ? soldPx : Math.min(soldPx, dstMin)) : dstMin;
-  let enemyMin = null;
+  // ab 0.64.0 (Obsidian KarloDerBaer 16.12.2026): Der Deckel ist der Median der Tage oder, wenn guenstiger, das juengste
+  // Angebot im gegnerischen Haus. Die andere Fraktion vergleicht mit dem, was sie daheim jetzt bekommt. Bis 0.63 galt
+  // nur der Median, und nach einem Preisfall dort lag der Verkaufspreis in Neutral weit ueber ihrem Preis.
+  // Die Tage der Bestaendigkeit deckelt der Preis des jeweiligen Tages dort, ohne ihn der Median.
+  let enemyMin = null, enemyCap = null, ep = null;
   if (enemy) {
-    const ep = enemy.prices.get(key);
+    ep = enemy.prices.get(key);
     const er = ep ? [...ep].filter(([d]) => d > from).map(([, x]) => x.min) : [];
-    if (er.length) { enemyMin = median(er); sell = Math.min(sell, enemyMin - 1); }
+    const el = enemy.last && enemy.last.items ? enemy.last.items.get(key) : null;
+    if (er.length) enemyMin = median(er);
+    if (enemyMin != null) enemyCap = el && el.min > 0 ? Math.min(enemyMin, el.min) : enemyMin;
+    if (enemyCap != null) sell = Math.min(sell, enemyCap - 1);
   }
   if (!(sell > 0)) return null;
   const salesDays = [...dst.sales.daySet].filter((d) => d > from).length;
@@ -179,7 +186,10 @@ function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null, ene
     if (t) px = dx && dx.px ? Math.min(dx.px, t.min) : t.min;
     else if (dx && dx.px) px = dx.px;
     if (px == null) continue;
-    if (enemyMin != null) px = Math.min(px, enemyMin - 1);   // ab 0.60.0
+    if (enemyMin != null) {   // ab 0.60.0, ab 0.64.0 mit dem Preis des Tages dort
+      const ed = ep && ep.get(d);
+      px = Math.min(px, (ed && ed.min > 0 ? ed.min : enemyMin) - 1);
+    }
     dayNet.set(d, (px * (1 - cutDst) - s.min - depLoss) / s.min);
   }
   let both = 0, plus = 0;
@@ -223,7 +233,7 @@ function direction(key, src, dst, cutDst, ru, minDays, today, vendor = null, ene
   return { buy: Math.round(buy), sell: Math.round(sell), soldPx: soldPx ? Math.round(soldPx) : null, net: Math.round(net), pct,
     perDay, rate, stock, supply: Number.isFinite(supply) ? supply : null, cons, days: both, plus, qty, gainDay: Math.round(gainDay),
     cons14, days14: both14, plus14, even, trend, longF, gap, depLoss: Math.round(depLoss),
-    enemyMin: enemyMin != null ? Math.round(enemyMin) : null,
+    enemyMin: enemyMin != null ? Math.round(enemyMin) : null, enemyCap: enemyCap != null ? Math.round(enemyCap) : null,
     score: Math.round(score), ok, light, why, dstMin: dstMin != null ? Math.round(dstMin) : null, srcNow: (src.last.items.get(key) || {}).min ?? null, dstNow: last ? last.min : null };
 }
 
@@ -383,7 +393,9 @@ function forBroker(res, pinned = new Set()) {
       c.light === 'green' ? 'g' : 'y'].join(':');
     say[c.key] = c.say;
     const r0 = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
-    if (r0(c.enemyMin) || r0(c.enemyNow)) enemy[c.key] = [r0(c.enemyMin), r0(c.enemyNow), r0(c.enemyT)].join(':');
+    // ab 0.64.0 der wirksame Deckel (enemyCap), aeltere Rechnungen im Zwischenspeicher haben nur enemyMin
+    const cap = c.enemyCap != null ? c.enemyCap : c.enemyMin;
+    if (r0(cap) || r0(c.enemyNow)) enemy[c.key] = [r0(cap), r0(c.enemyNow), r0(c.enemyT)].join(':');
   }
   const ru = res.rules || DEFAULTS;
   const st = res.stand || {};
