@@ -882,14 +882,14 @@ add(10 * 86400, "vendor", 159, 5, -100)                   -- aelter als 7 Tage
 add(900, "repair", nil, nil, -300, { c = "Borin Stein" })
 realm.moves[#realm.moves].c = "Borin Stein"
 local r = Bk.Collect("d7")
-check(r.inc == 900 + 300 + 50 + 75 and r.exp == 1000 + 300 and r.fee == 60, "Buch 7 Tage: Einnahmen, Ausgaben, Gebuehren (Umbuchungen zaehlen nicht)")
--- ab 0.15: ohne Posten zaehlen die Stueck als Beute (Verkauf Beute im Spielalltag, kein Anteil im Handel)
-check(r.profit == 1325 - 1300 - 60 and r.cut == 0, "Goldaenderung, kein Anteil im Handelsteil")
-check(r.kinds.ahloot.inc == 1200 and not r.kinds.ahsold and r.kinds.vendor.inc == 50 and r.kinds.vendor.exp == 0 and not r.kinds.twink, "nach Art aufgeteilt (Verkauf Beute)")
+-- ab 0.22: Verkaeufe brutto und Anteil ganz im Auktionshaus, auch ohne Kosten (Beute zaehlt voll)
+check(r.inc == 950 + 315 + 50 + 75 and r.exp == 1000 + 300 + 65 and r.fee == 60, "Buch 7 Tage: Einnahmen, Ausgaben, Gebuehren (Umbuchungen zaehlen nicht)")
+check(r.profit == 1325 - 1300 - 60 and r.cut == 65 and math.abs(r.ploot - 1200) < 0.01 and math.abs(r.trade - 1140) < 0.01, "0.22: Goldaenderung, Beute zaehlt voll zum AH-Gewinn (1200 - 60 Gebuehr ohne Gegenstand)")
+check(r.kinds.ahsold.inc == 1265 and r.kinds.ahcut.exp == 65 and not r.kinds.ahloot and r.kinds.vendor.inc == 50 and r.kinds.vendor.exp == 0 and not r.kinds.twink, "0.22: nach Art aufgeteilt, ohne AH: Verkauf Beute")
 local r30 = Bk.Collect("d30")
 check(r30.kinds.vendor.exp == 100 and r30.items[159].nin == 5, "30 Tage: aelterer Einkauf dabei")
 local rme = Bk.Collect("d7", true)
-check(rme.exp == 1000 and not rme.kinds.repair, "nur dieser Charakter")
+check(rme.exp == 1065 and not rme.kinds.repair, "nur dieser Charakter")
 local it = r.items[2589]
 check(it.sold == 4 and it.back == 2 and it.inc == 1200, "Gegenstand: verkauft, zurueck, Einnahmen")
 local rate, sold, back = Bk.SellRate(2589)
@@ -904,12 +904,12 @@ realm.weeks = nil
 -- Reiter (ab 0.14: Summen links, Ansichten Nach Art und Nach Gegenstand)
 ns.Window.Select("book")
 local rows = Bk.book.kinds.items
-check(#rows >= 5 and Bk.book.lines.result.label.text == "Gesamtergebnis" and Bk.book.lines.trade.label.text == "AH: Handelsgewinn"
-  and Bk.book.lines.daily.label.text == "Spielalltag", "Reiter Buch: AH: Handelsgewinn, Spielalltag und Gesamtergebnis")
+check(#rows >= 5 and Bk.book.lines.result.label.text == "Gesamtergebnis" and Bk.book.lines.trade.label.text == "AH: Gewinn"
+  and Bk.book.lines.daily.label.text == "Spielalltag", "Reiter Buch: AH: Gewinn, Spielalltag und Gesamtergebnis")
 mod.db.bookPeriod = "d30"; ns.Window.Refresh()
 check(Bk.book.res.kinds.vendor.exp == 100, "Zeitraum 30 Tage")
 mod.db.bookPeriod = "d7"; mod.db.bookChar = "Mirel Dorna"; ns.Window.Refresh()
-check(Bk.book.res.exp == 1000 and not Bk.book.res.kinds.repair, "Buch: nur ein Charakter")
+check(Bk.book.res.exp == 1065 and not Bk.book.res.kinds.repair, "Buch: nur ein Charakter")
 mod.db.bookChar = "*"
 Bk.book.view:Select("items")
 rows = Bk.book.items.items
@@ -1562,7 +1562,7 @@ local sale = last()
 check(sale.k == "ahsold" and sale.m == 950 and sale.n == -5 and sale.q == 5 and not me.places.auctions.items[2841], "Verkauf aus der Rechnung: Ware weg, Ort Auktionen kleiner (B2)")
 check(Mv.ClaimSale(2841, 5) == 0 and Mv.ClaimSale(2841, 1) == 1, "Auktionsliste meldet den Verkauf spaeter: nicht doppelt")
 local z = ns.Cost.Result(sale)
-check(z and z.lootShare == 1 and z.loot > 0 and not z.sale, "Kosten: Verkauf mit Ware und Erloes in einer Zeile (ohne Posten ab 0.15 Beute)")
+check(z and z.lootShare == 1 and z.loot > 0 and z.sale and math.abs(z.profit - z.loot) < 0.01, "0.22: Verkauf mit Ware und Erloes in einer Zeile, ohne Bestand Beute, voller Gewinn")
 inbox = {}; fire("MAIL_INBOX_UPDATE"); settle()
 -- Briefentwurf: angehaengt, abgeschickt an Twink
 realm.chars["Borin Stein"] = realm.chars["Borin Stein"] or { places = {}, start = { places = {} } }
@@ -1662,9 +1662,9 @@ local rows = MA.table.items
 local by = {}
 for _, r in ipairs(rows) do by[r.kind] = r end
 check(#rows == 4 and by.sale and by.buy and by.player and by.system, "vier Briefe: Verkauf, Kauf, Spieler, System")
--- ab 0.15: ohne Kosten im Lager ist der Verkauf Beute (kein Gewinn, Art "Beute")
-check(by.sale.content == "Bronzebarren ×2" and not by.sale.profit and by.sale.special and by.sale.label == "Beute"
-  and by.buy.content:find("Wollstoff ×20", 1, true), "Inhalt aus Rechnung bzw. Anhang, Verkauf ohne Kosten ist Beute")
+-- ab 0.22: ohne Kosten im Lager zaehlt der ganze Erloes als Gewinn (Beute kostet 0)
+check(by.sale.content == "Bronzebarren ×2" and by.sale.profit == 1900 and by.sale.cost == 0 and not by.sale.special
+  and by.buy.content:find("Wollstoff ×20", 1, true), "0.22: Inhalt aus Rechnung bzw. Anhang, Verkauf ohne Kosten: voller Gewinn")
 check(by.player.cod == 500 and MA.DaysText(0.5):find("Std", 1, true) and MA.DaysText(2.5):find("2", 1, true), "Nachnahme und Ablauf")
 check(ns.Plural(1, "MAIL_L_LETTERS") == "1 Brief" and ns.Plural(3, "MAIL_L_LETTERS") == "3 Briefe", "0.14.1: Einzahl und Mehrzahl")
 check(MA.sum.sale == 1 and MA.sum.soon == 2 and MA.sum.cod == 1 and MA.sum.ah == 2, "Summen links")
@@ -1695,7 +1695,7 @@ MA.listPanel.shown = true
 MA.table.o.onClick(by.sale, "LeftButton")
 check(MA.reading == by.sale and not MA.listPanel:IsShown() and MA.reader:IsShown(), "0.14.9: Klick auf Verkauf oeffnet den Brief, Liste ausgeblendet")
 check(MA.reader.factL.text:find("Verkaufspreis", 1, true) and MA.reader.factL.text:find("Anteil Auktionshaus", 1, true)
-  and MA.reader.factL.text:find("Verkauf Beute", 1, true) and MA.reader.factL.text:find("Käufer", 1, true), "0.14.9: Zahlen im Brief (ab 0.15 ohne Kosten Verkauf Beute): " .. tostring(MA.reader.factL.text))
+  and MA.reader.factL.text:find("Gewinn", 1, true) and not MA.reader.factL.text:find("Verkauf Beute", 1, true) and MA.reader.factL.text:find("Käufer", 1, true), "0.22: Zahlen im Brief mit Gewinn, ohne Verkauf Beute: " .. tostring(MA.reader.factL.text))
 check(MA.reader.take:IsShown() and MA.reader.body.text == "", "0.14.9: Knopf Nehmen, kein Hinweis ohne Text")
 MA.CloseReader()
 check(MA.listPanel:IsShown() and not MA.reader:IsShown(), "0.14.9: Zurueck zeigt die Liste wieder")
@@ -1849,11 +1849,13 @@ do
   ns.Cost.Invalidate()
   local a, b, bk = ns.Cost.Result(realm.moves[2]), ns.Cost.Result(realm.moves[3]), ns.Book.Collect("all", false)
   -- 15 Stueck, davon 10 Startbestand (Beute), Kosten 15s: jeder Verkauf ist zu zwei Dritteln Beute, Ø 1s
-  check(a.sale and math.abs(a.lootShare - 2 / 3) < 0.001 and math.abs(a.cost - 500) < 0.01 and math.abs(a.profit - (2000 / 3 - 500)) < 0.01,
-    "0.20: 5 von 15 verkauft: Kosten 5s, Beuteanteil zwei Drittel")
-  check(b.sale and math.abs(b.cost - 700) < 0.01 and math.abs(b.special - 2800 * 2 / 3) < 0.01, "0.20: 7 von 10 verkauft: Kosten 7s, gleicher Beuteanteil")
-  check(math.abs(bk.trade - 400) < 0.01 and math.abs(bk.kinds.ahloot.inc - 3200) < 0.01 and math.abs(bk.kinds.ahsold.inc - 1600) < 0.01 and not bk.kinds.special,
-    "Buch: Handelsteil 4s, Startbestand als Verkauf Beute")
+  -- ab 0.22 voller Gewinn: Erloes minus Kosten, der Beuteanteil teilt nur noch fuer "davon Beute" auf
+  check(a.sale and math.abs(a.lootShare - 2 / 3) < 0.001 and math.abs(a.cost - 500) < 0.01 and math.abs(a.profit - 1500) < 0.01
+    and math.abs(a.trade - (2000 / 3 - 500)) < 0.01, "0.22: 5 von 15 verkauft: Kosten 5s, Gewinn 15s, davon Handel ein Drittel minus Kosten")
+  check(b.sale and math.abs(b.cost - 700) < 0.01 and math.abs(b.profit - 2100) < 0.01 and math.abs(b.loot - 2800 * 2 / 3) < 0.01, "0.22: 7 von 10 verkauft: Kosten 7s, gleicher Beuteanteil")
+  check(math.abs(bk.trade - 3600) < 0.01 and math.abs(bk.ploot - 3200) < 0.01 and math.abs(bk.ptrade - 400) < 0.01
+    and not bk.kinds.ahloot and math.abs(bk.kinds.ahsold.inc - 4800) < 0.01 and not bk.kinds.special,
+    "0.22: Buch: AH-Gewinn 36s, davon Beute 32s und Handel 4s")
   check(select(2, ns.Cost.Peek(7001, 3)) == 0, "Vorschau ohne Entnahme")
   Peon.modules.broker = nil
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB
@@ -1875,7 +1877,7 @@ do
   ns.Cost.Invalidate()
   local p = ns.Cost.Info(7103)
   check(p and p.n == 1 and p.sn == 1 and p.value == 0, "Hergestelltes nur aus Startbestand bleibt Startbestand (Kosten 0)")
-  check(ns.Cost.Result(realm.moves[4]).sale and math.abs(ns.Cost.Result(realm.moves[4]).profit - 90) < 0.01, "0.20: Verkauf zum Durchschnitt: Handelsteil 1s 50c - 60c = 90c")
+  check(ns.Cost.Result(realm.moves[4]).sale and math.abs(ns.Cost.Result(realm.moves[4]).profit - 190) < 0.01, "0.22: Verkauf zum Durchschnitt: 2s 50c - 60c = 1s 90c")
   -- ab 0.18 ohne offenen Gewinn (Reiter Bestand faellt weg)
   local keepP = me.places
   Peon.modules.broker = { ItemValue = function(_, id, n) return 200 * (n or 1) end }
@@ -1910,7 +1912,7 @@ do
   realm.trend = keepTr
   realm.moves = keepMv
   local d7 = ns.Trend.Series("d7", T0)
-  check(d7.last and d7.last < d7.n and d7.trade[d7.last] and math.abs(d7.trade[d7.last] - 90) < 0.01, "Handelsgewinn im Zeitraum aufsummiert (Zeitraum noch nicht voll)")
+  check(d7.last and d7.last < d7.n and d7.trade[d7.last] and math.abs(d7.trade[d7.last] - 190) < 0.01, "0.22: AH-Gewinn im Zeitraum aufsummiert (Zeitraum noch nicht voll)")
   check(d7.ah[d7.last] == 250 and d7.chars["Mirel Dorna"], "0.18: AH-Erloes aus den Rechnungen aufsummiert, Reihe je Charakter")
   -- Paare am Anfang ihres Tages bzw. ihrer Stunde, sonst trennt eine Tages- oder Stundengrenze sie je nach Uhrzeit des Laufs
   local tDay = math.floor((T0 - 10 * 86400) / 86400) * 86400 + 100
@@ -2001,9 +2003,10 @@ ns.Moves.MarkSpecial(sp3, "Kupferbarren")
 ns.Cost.Invalidate()
 local bk = ns.Book.Collect("all", false)
 check(sp.sp and sp2.sp and not sp3.sp and not pre.auctions[2840] and not pre.sold["Bronzebarren"], "Sondereinnahme fuer gemerkte Auktion und Brief, danach wieder normal")
--- ab 0.15: alles ohne Kosten ist Verkauf Beute (auch der dritte Verkauf, der Startbestand von 4 ist verbraucht)
-check(bk.kinds.ahloot.inc == 1700 and not bk.kinds.special and bk.nsales == 0 and math.abs(bk.trade) < 0.01 and ns.Moves.Label(sp) == "Verkauf Beute", "Buch: Auktion von vor dem Neustart ist Verkauf Beute, kein Handelsgewinn")
-check(ns.Cost.Result(sp).special == 900 and not ns.Cost.Result(sp).sale, "Kosten: Sondereinnahme ist kein Verkauf")
+-- ab 0.22: alles ohne Kosten zaehlt voll als AH-Gewinn, davon Beute (auch der dritte Verkauf, der Startbestand von 4 ist verbraucht)
+check(not bk.kinds.ahloot and bk.kinds.ahsold.inc == 1700 and not bk.kinds.special and bk.nsales == 3 and math.abs(bk.trade - 1700) < 0.01
+  and math.abs(bk.ploot - 1700) < 0.01, "0.22: Buch: Auktion von vor dem Neustart zaehlt voll zum AH-Gewinn, davon Beute")
+check(ns.Cost.Result(sp).special == 900 and ns.Cost.Result(sp).sale and ns.Cost.Result(sp).profit == 900, "0.22: Kosten: Auktion von vor dem Neustart ist ein Verkauf mit Kosten 0")
 meC.places.auctions = keepA
 meC.places.mail.list = nil
 realm.pre = nil
@@ -2045,16 +2048,17 @@ do
   local sale = ns.Cost.Result(realm.moves[10])
   check(sale.sale and math.abs(sale.lootShare - 0.5) < 0.001 and sale.dep == 100 and sale.paid == 100 and math.abs(sale.cost - 1100) < 0.01,
     "0.21: Hergestelltes halb aus Beute (Marktwert 2 x 5s gegen 10s Kosten), abgelaufene Einzahlung 1s in den Kosten, Einzahlung zurueck 1s")
-  check(math.abs(sale.profit - 800) < 0.01 and math.abs(sale.loot - 1900) < 0.01, "0.21: Handelsteil 19s - 11s = 8s, Beuteteil 19s")
+  check(math.abs(sale.profit - 2700) < 0.01 and math.abs(sale.trade - 800) < 0.01 and math.abs(sale.loot - 1900) < 0.01, "0.22: Gewinn 38s - 11s = 27s, davon Handel 8s, davon Beute 19s")
   local fl = ns.Cost.Result(realm.moves[13])
   check(fl.vendor and fl.lootShare == 0 and math.abs(ns.Cost.TradeProfit(fl) + 240) < 0.01, "0.15: gekaufte Ware an Haendler zaehlt zum Handelsgewinn (-2s 40c)")
   local bk = ns.Book.Collect("all", false)
-  check(math.abs(bk.trade - 530) < 0.01, "0.21: AH: Handelsgewinn 800 - 30 Abbruch - 240 Haendler = 530")
-  check(bk.kinds.ahsold.inc == 2000 and bk.kinds.ahcut.exp == 100 and bk.kinds.ahfee.exp == 200 and bk.kinds.ahfee.inc == 100
+  check(math.abs(bk.trade - 2430) < 0.01 and math.abs(bk.ploot - 1900) < 0.01 and math.abs(bk.ptrade - 530) < 0.01,
+    "0.22: AH: Gewinn 2700 - 30 Abbruch - 240 Haendler = 2430, davon Beute 1900, davon Handel 530")
+  check(bk.kinds.ahsold.inc == 4000 and bk.kinds.ahcut.exp == 200 and bk.kinds.ahfee.exp == 200 and bk.kinds.ahfee.inc == 100
     and bk.kinds.ahcancel.exp == 30 and bk.kinds.ahvendor.inc == 60 and not bk.kinds.vendor, "0.15: Zeilen im Auktionshaus (brutto, Anteil, Einzahlung zurueck, Abbruch, Ware an Haendler)")
-  check(math.abs(bk.kinds.ahloot.inc - 1900) < 0.01 and bk.kinds.ahloot.exp == 0 and math.abs(bk.daily - 1900) < 0.01, "0.21: AH: Verkauf Beute im Spielalltag ohne Gebuehren")
+  check(not bk.kinds.ahloot and math.abs(bk.daily) < 0.01, "0.22: keine Zeile AH: Verkauf Beute, Spielalltag ohne Auktionshaus")
   local b = bk.bridge
-  check(math.abs(bk.ahflow - (bk.trade + b.stock + b.open + b.loot + b.foreign + b.used)) < 0.01 and math.abs(b.loot) < 0.01
+  check(math.abs(bk.ahflow - (bk.trade + b.stock + b.open + b.foreign + b.used)) < 0.01 and b.loot == nil
     and math.abs(b.open) < 0.01 and math.abs(b.stock) < 0.01 and math.abs(b.foreign) < 0.01, "0.21: davon-Zeilen erklaeren den Geldfluss genau")
   check(math.abs(bk.result - (bk.trade + bk.daily)) < 0.01 and bk.profit == 2430 and math.abs(bk.result - 2430) < 0.01,
     "0.15: Gesamtergebnis = Handelsgewinn + Spielalltag, hier gleich der Goldaenderung (nichts im Lager)")
@@ -2062,18 +2066,18 @@ do
   local labels = {}
   for _, r in ipairs(rows) do labels[#labels + 1] = r.label or "" end
   local txt = table.concat(labels, "|")
-  check(txt:find("^AH: Käufe|AH: Einstellgebühren|AH: Abbruchkosten|AH: Verkäufe|AH: Anteil|AH: Ware an Händler||AH: Handelsgewinn", 1) ~= nil,
+  check(txt:find("^AH: Käufe|AH: Einstellgebühren|AH: Abbruchkosten|AH: Verkäufe|AH: Anteil|AH: Ware an Händler||AH: Gewinn|davon Handel|davon Beute", 1) ~= nil,
     "0.15: Reihenfolge im Auktionshaus: " .. txt)
-  local loot, gold
-  for _, r in ipairs(rows) do if r.k == "ahloot" then loot = r end if r.k == "gold" then gold = r end end
-  check(loot and loot.line and gold and gold.style == "sub" and txt:find("|Spielalltag|AH: Handelsgewinn|Spielalltag|Gesamtergebnis|Goldänderung$") ~= nil,
+  local gold
+  for _, r in ipairs(rows) do if r.k == "gold" then gold = r end end
+  check(gold and gold.style == "sub" and txt:find("|Spielalltag|AH: Gewinn|Spielalltag|Gesamtergebnis|Goldänderung$") ~= nil,
     "0.15: Trennstrich vor dem Spielalltag, Summen am Ende")
   ns.Window.Select("book")
   local kinds = ns.Book.book.kinds
-  check(Peon.API >= 21 and kinds.o.rowLine and kinds.list.rows[1] and kinds.list.rows[1].line and kinds.o.columns[1].nosort and ns.Book.book.lines.trade.label.text == "AH: Handelsgewinn", "0.15: Tabelle ohne Sortierung, mit Trennstrich")
+  check(Peon.API >= 21 and kinds.o.rowLine and kinds.list.rows[1] and kinds.list.rows[1].line and kinds.o.columns[1].nosort and ns.Book.book.lines.trade.label.text == "AH: Gewinn", "0.15: Tabelle ohne Sortierung, mit Trennstrich")
   ns.Book.TradeTooltip(ns.Book.book.tradeHover)
   local tt = table.concat(GameTooltip.lines, "\n")
-  check(tt:find("Wareneinsatz", 1, true) and not tt:find("Einzahlung zurück", 1, true) and tt:find("Ware an Händler", 1, true), "0.21: Tooltip des Handelsgewinns ohne Einzahlung")
+  check(tt:find("Wareneinsatz", 1, true) and not tt:find("Einzahlung zurück", 1, true) and tt:find("Ware an Händler", 1, true), "0.21: Tooltip des AH-Gewinns ohne Einzahlung")
   -- Gebuehren anteilig je Stueck, mehrere Kaeufe aus einem Schwung Post
   realm.moves = {
     { t = t0 + 1, c = C, k = "ahbuy", id = 7777, m = -210, q = 21 },

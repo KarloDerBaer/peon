@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.22.0
+
+Kurz: Gewinn heißt jetzt überall Erlös minus Kosten. Beute kostet nichts und zählt beim Verkauf voll als Gewinn. Im Buch steht „AH: Gewinn“ mit den grauen Zeilen „davon Handel“ und „davon Beute“. Die Einstellung zur Reihenfolge der Kosten entfällt.
+
+- 0.22.0 (16.12.2026, Konzept `Peon_Ledger_Durchschnitt.md` Bauabschnitt 3, KarloDerBaer):
+  - **Geändert, Gewinn eines Verkaufs** (`Cost.SaleResult`): `profit` ist Erlös minus Kosten der verkauften Stück, auch für Beute und Startbestand. Der Beuteanteil teilt den Gewinn nur noch auf (`trade` Handel, `loot` Beute). Auktionen von vor dem Neustart des Buchs zählen mit Kosten 0 voll.
+  - **Geändert, Buch:** „AH: Handelsgewinn“ heißt „AH: Gewinn“ und enthält die Beute. Darunter grau „davon Handel“ und „davon Beute“. Verkäufe und Anteil des Auktionshauses stehen ganz im Auktionshaus. Die Zeile „AH: Verkauf Beute“ im Spielalltag entfällt, ebenso die graue Zeile mit den Gebühren der Beute. Übersicht, Diagramm und Tooltips sagen AH-Gewinn.
+  - **Geändert, Peon Post:** Ein Verkauf zeigt Kosten und Gewinn auch ohne Einkaufskosten, die Zeile „Verkauf Beute“ im Brief entfällt.
+  - **Geändert, Tooltip:** Die Kosten zeigen nur den Durchschnitt je Stück, vom eingeloggten Charakter, ohne eigenen Bestand von allen. Die Auswahl „Nächstes Stück“ entfällt, gespeicherte Einstellungen fallen auf „Kosten je Stück (Ø)“ zurück.
+  - **Entfernt, Einstellung „Reihenfolge“** der Kosten (`costOrder`) mit ihren Texten und dem Begriff im Reiter Info.
+  - Echte Daten (Kopie, nur gelesen): Rechnung unverändert sauber, 0 auffällige Bestände.
+  - Tests: voller Gewinn bei Beute und Startbestand, Buch mit davon-Zeilen, Post ohne Kosten, Auktion von vor dem Neustart (`tests/test_ledger.lua`).
+
 ## 0.21.0
 
 Kurz: Einstellgebühren zählen jetzt erst als Kosten, wenn sie verloren sind. Läuft eine Auktion ab oder brichst du sie ab, steigen die Kosten des Gegenstands. Wird verkauft, kommt die Einzahlung zurück und zählt nicht. Die Zeile „Offene Gebühren“ im Tooltip entfällt.

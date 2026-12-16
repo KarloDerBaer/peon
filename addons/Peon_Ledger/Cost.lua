@@ -17,7 +17,8 @@
 --
 -- Ab 0.15 (Konzept Peon_Ledger_Buch_AH.md): b = Beute in Stueck, a = Kosten aus Kaeufen im Auktionshaus. Hergestelltes
 -- bekommt den Beuteanteil nach Marktwert des erbeuteten Materials gegen die Kosten des gekauften. Ein Verkauf teilt
--- sich nach dem Beuteanteil der Stuecke: Handelsteil (Handelsgewinn) und Beuteteil (Verkauf Beute).
+-- sich nach dem Beuteanteil der Stuecke: Handelsteil (Handelsgewinn) und Beuteteil (Verkauf Beute). Ab 0.22 ist der
+-- Gewinn Erloes minus Kosten, der Beuteanteil teilt ihn nur noch fuer die Zeilen "davon Handel" und "davon Beute" auf.
 -- Ab 0.17 (Konzept Peon_Broker_Marktvergleich.md, KarloDerBaer 20.11.2026): Markttausch. Bewegungen im Auktionshaus
 -- tragen das Haus (e.h = "f" eigene Fraktion, "n" neutral, Moves.lua), der Bestand zaehlt die gekauften Stueck je Haus
 -- (hf, hn). Wird ein Stueck im anderen Haus verkauft, als es gekauft wurde, ist es ein Markttausch: Der Verkauf traegt
@@ -224,9 +225,9 @@ function C.Deposit(e)
 end
 
 -- Ergebnis eines Verkaufs (ab 0.15): cnt = verkaufte Stueck, cost/miss/loot/acost aus Take. Stueck ohne Bestand
--- zaehlen als Beute. Beuteanteil lam = Beute in Stueck / Stueck. Der Erloes teilt sich nach lam:
---   Handelsteil (m - dep) * (1 - lam) - cost = profit, Beuteteil (m - dep) * lam = loot. Die Kosten gehoeren ganz
---   zum Handel. sale = true, wenn es einen Handelsteil gibt.
+-- zaehlen als Beute. Ab 0.22 (Konzept C): Gewinn = Erloes - Kosten (profit), Beute zaehlt voll. Nur fuer das Buch
+-- teilt er sich nach dem Beuteanteil lam = Beute in Stueck / Stueck: Handel (m - dep) * (1 - lam) - cost = trade,
+-- Beute (m - dep) * lam = loot. Die Kosten gehoeren ganz zum Handel.
 -- Ab 0.21 (Konzept D): paid = Einzahlung dieser Auktion (aus fee entnommen), dep = Einzahlung zurueck. Die Einzahlung
 -- ist weder Kosten noch Gewinn: Erloes ist m - dep. Ohne Rechnung (dep 0) gilt die entnommene Einzahlung als zurueck.
 local function SaleResult(m, cnt, cost, miss, loot, acost, paid, dep)
@@ -238,27 +239,28 @@ local function SaleResult(m, cnt, cost, miss, loot, acost, paid, dep)
     if lam < 0.001 then lam = 0 end
     local rev = m - dep
     local r = { cost = cost, acost = acost or 0, fee = 0, paid = paid, dep = dep, miss = miss, lootShare = lam,
-                loot = rev * lam, profit = rev * (1 - lam) - cost }
-    if lam < 1 then r.sale = true end
-    if lam > 0 then r.special = rev * lam end   -- (bis 0.14 Sondereinnahme) fuer das Postfenster
+                loot = rev * lam, trade = rev * (1 - lam) - cost, profit = rev - cost, sale = true }
     return r
 end
 C.SaleResult = SaleResult
 
 -- ab 0.17: Markttausch an einem Verkaufsergebnis vermerken. sw = Stueck aus dem anderen Haus, cnt = verkaufte Stueck.
--- Anteil am Handelsgewinn nach Stueck im Handelsteil (gekaufte Stueck, ohne Beute)
+-- Anteil am Handel nach Stueck im Handelsteil (gekaufte Stueck, ohne Beute)
 function C.MarkSwap(r, sw, cnt)
     if type(r) ~= "table" or not Num(sw) or sw <= 0 then return r end
     local tradeN = math.max(cnt or 1, 1) * (1 - (r.lootShare or 0))
     local share = tradeN > 0 and math.min(1, sw / tradeN) or 0
-    r.swap = { n = sw, profit = (r.profit or 0) * share }
+    r.swap = { n = sw, profit = (r.trade or r.profit or 0) * share }
     return r
 end
 
--- Beitrag einer Bewegung zum Handelsgewinn (ab 0.15): Handelsteil eines Verkaufs, Abbruchkosten ohne Gegenstand
+-- Beitrag einer Bewegung zum Gewinn im Auktionshaus (ab 0.15, ab 0.22 Gewinn statt Handelsgewinn): ganzer Gewinn
+-- eines Verkaufs im Auktionshaus (Beute zaehlt voll), beim Haendler nur der Handelsteil (gekaufte Ware an Haendler, die
+-- Beute dort zaehlt zum Spielalltag), Abbruchkosten ohne Gegenstand, Verluste
 function C.TradeProfit(r)
     if type(r) ~= "table" then return 0 end
     if r.general then return -r.general end
+    if r.vendor then return r.trade or r.profit or 0 end
     if r.lootShare then return r.profit or 0 end
     -- ab 0.16.3: Gebuehren ohne Bestand (lost), ab 0.20 Kosten, deren Bestand ohne Abgang weg ist (gone)
     if r.lost or r.gone then return -(r.lost or 0) - (r.gone or 0) end
@@ -649,8 +651,8 @@ function C.ApplySale(st, e, id, n, m)
                     if cnt - use > 0 then cost = Take(st, id, cnt - use) end
                 end
             end
-            -- ab 0.15: Verkauf Beute (Auktion von vor dem Neustart des Buchs)
-            st.res[e] = { special = m, loot = m, lootShare = 1, cost = cost, acost = 0, fee = 0, dep = 0, profit = 0 }
+            -- ab 0.15: Verkauf Beute (Auktion von vor dem Neustart des Buchs), ab 0.22 voller Gewinn (Kosten 0)
+            st.res[e] = { special = m, loot = m, lootShare = 1, cost = cost, acost = 0, fee = 0, dep = 0, trade = 0, profit = m - cost, sale = true }
         elseif id and n < 0 and m > 0 then
             -- ab 0.14 (Erfassung an der Quelle): Rechnung mit Ware und Erloes in einer Zeile
             local cnt = -n
@@ -688,7 +690,7 @@ function C.ApplySale(st, e, id, n, m)
             end
         elseif m > 0 then
             if not id then
-                -- ab 0.15: ohne Gegenstand keine Kosten bekannt, zaehlt als Verkauf Beute
+                -- ab 0.15: ohne Gegenstand keine Kosten bekannt, zaehlt als Beute (ab 0.22 voller Gewinn)
                 st.res[e] = SaleResult(m, e.q or 1, 0, e.q or 1, 0, 0, 0, C.Deposit(e))
                 st.res[e].noitem = true
                 return

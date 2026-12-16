@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Gewinn überall Erlös minus Kosten, Bauabschnitt 3 (Ledger 0.22.0)
+
+- **Auktionen von vor dem Neustart des Buchs zählen mit Kosten 0** voll als Gewinn, davon Beute (Claude): Wie Beute ist ihr Einkauf unbekannt.
+- **Tooltip zeigt den Durchschnitt des eingeloggten Charakters**, ohne eigenen Bestand den aller Charaktere (Claude, Konzept Abschnitt 6). Die Auswahl „Nächstes Stück“ entfällt.
+- **Bezeichnung „Verkauf Beute“ bleibt im Verlauf** für Auktionen von vor dem Neustart (Claude), die Zeile im Buch entfällt.
+
 ## 16.12.2026: Gebühren erst bei Verlust, Bauabschnitt 2 (Ledger 0.21.0)
 
 - **Fehlt die Rechnung eines Verkaufs, gilt die anteilige Einzahlung als zurück** (Claude): Sonst stünde die zurückgezahlte Einzahlung als Gewinn da.

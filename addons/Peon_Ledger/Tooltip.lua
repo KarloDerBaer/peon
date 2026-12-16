@@ -28,7 +28,7 @@ T.WHEN = { "always", "shift", "off" }
 T.BLOCKS = {
     { key = "stock", fmts = { "all", "sum", "me", "bagsbank" }, when = "always" },
     { key = "chars", fmts = { "places", "total" },              when = "shift" },
-    { key = "cost",  fmts = { "both", "next", "value" },        when = "shift" },
+    { key = "cost",  fmts = { "avg", "value" },                 when = "shift" },   -- ab 0.22 ohne naechstes Stueck
     { key = "last",  fmts = { "price", "full" },                when = "shift" },
     { key = "sale",  fmts = { "price", "full" },                when = "off" },
     { key = "rate",  fmts = nil,                                when = "off" },
@@ -151,7 +151,11 @@ function T.Data(id)
         if ch.name == me then d.me, d.bags, d.bank = ch.total, ch.places.bags or 0, ch.places.bank or 0 end
     end
     local info = ns.Cost and ns.Cost.Info(id, "*")
-    if info then d.next, d.avg, d.value = ns.Cost.Info(id) and ns.Cost.Info(id).next or info.next, info.avg, info.value end
+    -- ab 0.22 nur der Durchschnitt: des eingeloggten Charakters, ohne eigenen Bestand der aller Charaktere
+    if info then
+        local own = ns.Cost.Info(id)
+        d.avg, d.value = own and own.avg or info.avg, info.value
+    end
     if ns.Cost and ns.Cost.Running then d.running = ns.Cost.Running(id, "*") end   -- ab 0.21 (vorher offene Gebuehren)
     d.last = ns.Last and ns.Last.Buy(id)
     d.sale = ns.Last and ns.Last.Sale(id)
@@ -193,14 +197,8 @@ function T.BlockLines(key, fmt, d)
         -- ab 0.21: Einzahlung laufender Auktionen, nur wenn es eine gibt (0.16 bis 0.20 offene Gebuehren)
         local feeLine
         if d.running then feeLine = { L.TT_FEE_RUN, M(d.running) } end
-        if not d.next and not d.value then return feeLine and { feeLine } or {} end
-        local right
-        if fmt == "next" then right = M(d.next)
-        elseif fmt == "value" then right = M(d.value)
-        else
-            right = M(d.next)
-            if d.avg and math.abs((d.avg or 0) - (d.next or 0)) >= 1 then right = right .. " (Ø " .. M(d.avg) .. ")" end
-        end
+        if not d.avg and not d.value then return feeLine and { feeLine } or {} end
+        local right = fmt == "value" and M(d.value) or M(d.avg)
         local out = { { fmt == "value" and L.TT_LAGER or L.TT_COST, right } }
         if feeLine then out[2] = feeLine end
         return out

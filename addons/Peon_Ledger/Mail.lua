@@ -133,20 +133,20 @@ function MA.Rows()
         else
             r.icon = l.icon
         end
-        -- ab 0.14.2: Auktion von vor dem Neustart des Buchs -> Sondereinnahme, kein Gewinn
+        -- ab 0.14.2: Auktion von vor dem Neustart des Buchs. Ab 0.22 Kosten 0, der Erloes zaehlt voll als Gewinn.
         if kind == "sale" and ns.Moves.PreSale(nil, id, inv and inv.item, n, false) then
             r.special = true
             r.label = L.MAIL_K_SPECIAL
-        -- Gewinn eines Verkaufs (ungefaehr): Erloes - Kosten der Stuecke laut Ledger (naechstes Stueck)
+            local dep = inv and type(inv.deposit) == "number" and not Peon.IsSecret(inv.deposit) and inv.deposit or 0
+            if r.money then r.cost, r.profit = 0, r.money - dep end
+        -- Gewinn eines Verkaufs (ungefaehr): Erloes - Kosten der Stuecke laut Ledger
         elseif kind == "sale" and id and r.money and ns.Cost then
-            -- ab 0.15: wie die Kostenrechnung (Reihenfolge, Beuteanteil der Stuecke, Einzahlung zurueck)
+            -- ab 0.15 wie die Kostenrechnung (Einzahlung zurueck), ab 0.22 voller Gewinn: Erloes minus Durchschnitt
+            -- mal Stueck, Beute kostet 0 und zaehlt voll (vorher nur der Handelsteil)
             local c1, m1, loot1, a1 = ns.Cost.Peek(id, n or 1)
             local dep = inv and type(inv.deposit) == "number" and not Peon.IsSecret(inv.deposit) and inv.deposit or 0
             local res = ns.Cost.SaleResult(r.money, n or 1, c1, m1, loot1, a1, 0, dep)
-            r.cost = res.cost
-            if res.sale then r.profit = res.profit else r.special = true; r.label = L.MAIL_K_SPECIAL end
-            r.partSpecial = res.sale and res.special or nil
-            r.lootMoney = res.special   -- ab 0.15: Beuteteil (Verkauf Beute)
+            r.cost, r.profit = res.cost, res.profit
         end
         rows[#rows + 1] = r
     end
@@ -485,10 +485,7 @@ function MA.Facts(r)
     if r.money then Add(L.MAIL_TT_MONEY, ns.Money(r.money)) end
     if r.profit then
         Add(L.MAIL_TT_COST, ns.Money(math.floor((r.cost or 0) + 0.5)))
-        if r.partSpecial then Add(L.MV_SPECIAL, ns.Money(math.floor(r.partSpecial + 0.5))) end
         Add(L.MAIL_TT_PROFIT, W.Signed(r.profit))
-    elseif r.lootMoney then
-        Add(L.MV_SPECIAL, ns.Money(math.floor(r.lootMoney + 0.5)))   -- ab 0.15: reiner Verkauf Beute
     end
     return out
 end

@@ -49,7 +49,6 @@ local mod = Peon:NewModule(ADDON_NAME, {
         stockPlace    = "all",   -- Bestand: Ort (ab 0.14)
         stockCat      = "all",   -- Bestand: Kategorie (ab 0.14.2, bis 0.17, ungenutzt)
         charsChar     = "",      -- Reiter Charaktere: gewaehlter Charakter ("" = eingeloggter, "*" = alle, ab 0.18)
-        costOrder     = "lifo",  -- Kosten: neueste zuerst (lifo) oder aelteste zuerst (fifo), ab 0.14.3
         trendRange    = "d7",    -- Diagramm der Uebersicht: Zeitraum (ab 0.14.5)
         trendOff      = {},      -- Diagramm: ausgeblendete Linien (bis 0.17, Gold zaehlt noch)
         trendLines    = {},      -- Diagramm: Linien an/aus (ab 0.18, gold, ah, trade, char:<Name>)
@@ -62,7 +61,6 @@ local mod = Peon:NewModule(ADDON_NAME, {
     choices  = { windowTab = { overview = true, chars = true, stock = true, history = true, book = true, info = true },
                  bookPeriod = { today = true, d7 = true, d30 = true, all = true },
                  bookView = { kinds = true, items = true },
-                 costOrder = { lifo = true, fifo = true },
                  trendRange = { d1 = true, d7 = true, d30 = true, d90 = true, all = true },
                  stockPlace = { all = true, bags = true, bank = true, mail = true, auctions = true, equip = true, transit = true },
                  stockCat = { all = true, equip = true, trade = true, consum = true, recipe = true, bag = true, quest = true, other = true },
@@ -446,7 +444,7 @@ mod:On("LOGIN", function()
     mod:Call("Verlauf Gold", ns.Trend.OnLogin)
     if ns.Cost and ns.Cost.Soon then ns.Cost.Soon() end   -- ab 0.17.2: erste Rechnung im Hintergrund, nicht im Tooltip
 end)
--- Reihenfolge der Kosten geaendert: neu rechnen (ab 0.14.3)
+-- Einstellung geaendert: neu rechnen (ab 0.14.3 fuer die Reihenfolge der Kosten, die ab 0.22 entfaellt)
 mod:On("CHANGED", function()
     if ns.Cost then ns.Cost.Invalidate() end
     if ns.Last then ns.Last.dirty = true end
