@@ -121,6 +121,18 @@ Fehler und Ideen direkt im Spiel aufschreiben.
 - `/feedback` öffnet das Fenster. Schreib auf, was dir auffällt, und wähle Addon und Art.
 - Der Knopf **An Manager** übergibt die Einträge an den Peon Manager. Dort siehst du sie unter **Rückmeldungen** und sendest sie mit einem Klick.
 
+## Peon_Tribute
+
+Viele Abgaben derselben wiederholbaren Quest an einem NPC hintereinander, für Ruf oder Währung.
+
+- **Merken:** Gib die Quest einmal von Hand ab und klicke in der Schublade am NPC-Fenster „Merken“. Alle anderen Quests fasst Tribute nie an.
+- **Alle abgeben** gibt die Quest so oft ab, wie die Taschen hergeben. Schließt der NPC das Fenster nach jeder Abgabe, sprich ihn erneut an, dann geht es von selbst weiter.
+- Die **Schublade** zeigt mögliche Abgaben, Ruf der Fraktion und die Belohnung je Abgabe. Ein Klick auf das Logo fährt sie aus oder ein.
+- In den Einstellungen stehen alle gemerkten Quests mit **Rufgrenze** je Fraktion und **fester Belohnung**, wenn eine Quest mehrere zur Wahl hat.
+- Shift, Kampf, volle Taschen oder die Rufgrenze halten die Serie an. Danach steht eine Zusammenfassung im Chat.
+- **Taste:** „Nächster Schritt der Abgabe“. Wartet die Serie, spricht diese Taste den NPC an.
+- `/tribute` öffnet die Einstellungen, `/tribute liste` zeigt die gemerkten Quests, `/tribute stopp` hält an.
+
 ## Peon_Bridge
 
 Die Verbindung zwischen Spiel und Peon Manager. Sie wird mit dem Manager installiert und arbeitet unsichtbar.
