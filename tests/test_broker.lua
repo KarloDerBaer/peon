@@ -8504,4 +8504,47 @@ end)()
   B.Refresh()
 end)()
 
+-- ===== 0.186: Auftrag zaehlt beim Herstellen herunter =====
+;(function()
+  local B, O = ns.Buy, ns.Orders
+  local keepCounts, keepOrders, keepWays = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays
+  local keepRec, keepPrice, keepReg, keepPrint = O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print
+  ns.Stock.Counts = function() return 0, 0, 0, 0 end
+  O.Price = function() return 10, false, true end
+  O.RecipeFor = function() return nil end
+  local printed = {}
+  mod.Print = function(_, msg) printed[#printed + 1] = msg end
+  local handler
+  mod.RegisterEvent = function(_, ev, fn) if ev == "UNIT_SPELLCAST_SUCCEEDED" then handler = fn end end
+  O.Init()
+  check(type(handler) == "function", "0.186: Broker hoert auf erfolgreiches Herstellen")
+  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod:AddOrder({ r = 7100, out = 7101, name = "Verband", mats = { { id = 5201, q = 2 } }, count = 2 })
+  mod:AddOrder({ r = 7200, out = 7201, name = "Hose", mats = { { id = 5202, q = 1 } }, count = 1 })
+  handler("UNIT_SPELLCAST_SUCCEEDED", "party1", "g", 7100)
+  handler("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 4242)
+  check(O.List()[1].count == 2 and O.List()[2].count == 1, "0.186: fremde Einheit und fremder Zauber zaehlen nicht")
+  handler("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 7100)
+  check(O.List()[1].count == 1 and #printed == 0, "0.186: ein Herstellen zaehlt eins herunter")
+  local p = O.Plan()
+  check(p.rows[2].wish == 2 and p.total[5201] == 2, "0.186: Bedarf folgt der neuen Anzahl")
+  handler("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 7100)
+  check(O.List()[1].count == 0 and #printed == 1 and printed[1]:find("Verband", 1, true), "0.186: bei 0 Meldung im Chat")
+  check(O.OnCraft(7100) == nil and O.List()[1].count == 0, "0.186: nicht unter 0")
+  p = O.Plan()
+  local head = p.rows[1]
+  check(head.fin and head.done and head.name:find(ns.L.ORD_FIN_MARK, 1, true) and p.rows[2].kind == "order", "0.186: fertig grau, ohne Zutaten")
+  check(p.total[5201] == nil and O.Missing(5201) == nil and p.total[5202] == 1, "0.186: fertiger Auftrag kauft nichts mehr")
+  check(#O.List() == 2, "0.186: fertiger Auftrag bleibt stehen")
+  O.List()[1].t, O.List()[2].t = 1, 2
+  mod:AddOrder({ r = 7100, out = 7101, name = "Verband", mats = { { id = 5201, q = 2 } }, count = 3 })
+  p = O.Plan()
+  check(O.List()[1].count == 3 and not p.rows[1].fin and p.total[5201] == 6, "0.186: neu auf die Liste, wieder aktiv")
+  check(p.rows[1].key == 7201, "0.186: wieder aktiver Auftrag kommt ans Ende")
+  check(O.SetCount(O.List()[2].id, 0) == false, "0.186: Anzahl 0 nur durch Herstellen")
+  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays = keepCounts, keepOrders, keepWays
+  O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print = keepRec, keepPrice, keepReg, keepPrint
+  B.Refresh()
+end)()
+
 print("ALLE TESTS OK")

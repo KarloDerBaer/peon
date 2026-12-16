@@ -744,6 +744,7 @@ mod:On("INIT", function()
     mod:Call("Haendler", ns.Vendors.Init)
     mod:Call("Meine Auktionen", ns.Auctions.Init)
     mod:Call("Einkaufsliste", ns.Buy.Init)
+    if ns.Orders then mod:Call("Auftraege", ns.Orders.Init) end   -- ab 0.186: Herstellen zaehlt Auftraege herunter
     mod:Call("Radar", ns.Radar.Init)
     mod:Call("Chancen", ns.Chances.Init)   -- ab 0.96
     if ns.Trade then mod:Call("Markttausch", ns.Trade.Init) end   -- ab 0.127

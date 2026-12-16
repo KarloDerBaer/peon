@@ -1469,7 +1469,8 @@ function B.RowTooltip(row, r)
     if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags
         W.ShowItemTooltip(row, r.key, function(GT)
             GT:AddLine(L.ORD_TIP_HEAD:format(r.wish or 1), 1, 0.82, 0, true)
-            if r.done then GT:AddLine(L.ORD_TIP_READY, 0.4, 0.9, 0.4, true)
+            if r.fin then GT:AddLine(L.ORD_TIP_FIN, 0.7, 0.7, 0.7, true)   -- ab 0.186
+            elseif r.done then GT:AddLine(L.ORD_TIP_READY, 0.4, 0.9, 0.4, true)
             else GT:AddLine(L.ORD_TIP_MISSING:format(r.need or 0), 0.85, 0.85, 0.85, true) end
             GT:AddLine(L.ORD_TIP_DEL, 0.6, 0.6, 0.6, true)
         end)
@@ -1665,7 +1666,8 @@ function B.Build(c)
             -- ab 0.136: erledigte Zeilen grau (bleiben stehen, bis man sie mit x loescht)
             { key = "name", title = L.COL_ITEM, sort = function(r) return W.Lower(r.name) end,
               color = function(r)
-                  if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags gold, fertig gruen
+                  if r.kind == "order" then   -- ab 0.183: Kopfzeile eines Auftrags gold, bereit gruen, ab 0.186 fertig grau
+                      if r.fin then return 0.5, 0.5, 0.5 end
                       if r.done then return 0.4, 0.9, 0.4 end
                       return 1, 0.82, 0
                   end

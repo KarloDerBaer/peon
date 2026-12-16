@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Auftrag zählt beim Herstellen herunter (Broker 0.186.0)
+
+- **Erkannt am erfolgreichen Herstellen** (`UNIT_SPELLCAST_SUCCEEDED` mit der Rezeptnummer), je Stück eins weniger. Herstellen eines Zwischenprodukts zählt keinen Auftrag herunter, es landet im Vorrat und senkt so den Bedarf (Claude).
+- **Fertig bleibt grau stehen**, wie im Konzept. Ein neues „Auf die Liste“ macht ihn wieder aktiv, dann hinten in der Reihenfolge (Claude).
+
 ## 16.12.2026: Kaufen mit einem Klick in Nach Rezept (Broker 0.185.0)
 
 - **Ein Klick kauft, was allen Aufträgen zusammen fehlt**, nicht nur dem Auftrag der Zeile (Claude, Konzept: gleiche Zutaten nur einmal kaufen).

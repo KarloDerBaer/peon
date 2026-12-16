@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.186.0
+
+Kurz: Stellst du ein Rezept aus „Nach Rezept“ her, zählt der Auftrag mit jedem Stück herunter. Bei 0 steht er grau als „fertig“ da, bis du ihn löschst.
+
+- 0.186.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Bauabschnitt 4, KarloDerBaer):
+  - **Neu, Herunterzählen** (`Orders.OnCraft`, `Orders.Init`): Jedes erfolgreiche Herstellen des Rezepts eines Auftrags zieht eins von der Anzahl ab. Erkannt an `UNIT_SPELLCAST_SUCCEEDED`, die Rezeptnummer ist die Zaubernummer. Das gilt auf jedem eigenen Charakter.
+  - **Neu, fertig:** Bei 0 meldet Broker „Auftrag fertig“ im Chat. Der Auftrag steht grau mit „(fertig)“ ohne Zutaten in der Ansicht und braucht nichts mehr. Er bleibt stehen, bis man ihn mit x löscht.
+  - **Geändert:** Kommt ein fertiger Auftrag über „Auf die Liste“ wieder dazu, ist er wieder aktiv und reiht sich hinten ein, beim Vorrat kommen ältere Aufträge zuerst.
+
 ## 0.185.0
 
 Kurz: In „Nach Rezept“ kaufst du jede Zutat mit einem Klick in die Spalte Kaufen. Unten kauft „Nächstes kaufen“ die Zutaten der Reihe nach, ohne Reiterwechsel.

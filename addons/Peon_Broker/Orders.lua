@@ -85,6 +85,8 @@ function O.Add(x)
         e = { id = ("o%.0f_%d"):format(time(), math.random(1, 1000000)), t = time(), count = 0 }
         list[#list + 1] = e
         isNew = true
+    elseif (tonumber(e.count) or 0) <= 0 then
+        e.t = time()   -- ab 0.186: ein fertiger Auftrag kommt wie neu ans Ende
     end
     e.r, e.out = r, out
     e.name = (type(x.name) == "string" and x.name ~= "" and x.name) or e.name or (out and ns.GetItemInfo(out)) or tostring(r)
@@ -255,18 +257,24 @@ function O.Plan(price)
         local head = { kind = "order", order = e.id, key = e.out, pos = pos, wish = e.count, need = 0,
                        name = (e.name or "?") .. " x" .. tostring(e.count or 1) }
         rows[#rows + 1] = head
-        local cost, noPrice, missing = 0, false, 0
-        for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
-            local q = type(e.m) == "table" and tonumber(e.m[id])
-            if q then
-                local c, np, n = Expand(e, id, q * (tonumber(e.count) or 1), 1, {})
-                cost, noPrice, missing = cost + c, noPrice or np, missing + n
+        -- ab 0.186: fertig hergestellt (Anzahl 0), grau ohne Zutaten, bleibt stehen bis zum Loeschen
+        if (tonumber(e.count) or 0) <= 0 then
+            head.fin, head.done = true, true
+            head.name = (e.name or "?") .. " (" .. L.ORD_FIN_MARK .. ")"
+        else
+            local cost, noPrice, missing = 0, false, 0
+            for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
+                local q = type(e.m) == "table" and tonumber(e.m[id])
+                if q then
+                    local c, np, n = Expand(e, id, q * (tonumber(e.count) or 1), 1, {})
+                    cost, noPrice, missing = cost + c, noPrice or np, missing + n
+                end
             end
+            head.need = missing
+            head.cost = missing > 0 and cost or nil
+            head.costPart = noPrice
+            head.done = missing == 0
         end
-        head.need = missing
-        head.cost = missing > 0 and cost or nil
-        head.costPart = noPrice
-        head.done = missing == 0
     end
     return { rows = rows, buy = buy, total = total }
 end
@@ -296,6 +304,29 @@ function O.OnPurchase(id, qty)
     if w and type(w.way) == "table" then w.way.q, w.way.t = w.way.q + n, time()
     else ways[id] = { way = { q = n, base = O.Stock(id), t = time() } } end
     return n
+end
+
+-- ab 0.186 (Bauabschnitt 4): Herstellen zaehlt den Auftrag herunter. Die Rezeptnummer ist zugleich die Zaubernummer,
+-- die UNIT_SPELLCAST_SUCCEEDED je hergestelltem Stueck meldet. Bei 0 bleibt der Auftrag grau stehen.
+-- Rueckgabe: der Auftrag oder nil
+function O.OnCraft(spellID)
+    if not Num(spellID) then return nil end
+    for _, e in ipairs(O.List()) do
+        local c = tonumber(e.count) or 0
+        if tonumber(e.r) == spellID and c > 0 then
+            e.count = c - 1
+            if e.count == 0 then mod:Print(L.ORD_FINISHED:format(e.name or "?")) end
+            O.Changed()
+            return e
+        end
+    end
+    return nil
+end
+
+function O.Init()
+    pcall(mod.RegisterEvent, mod, "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
+        if unit == "player" then mod:Call("Auftraege", O.OnCraft, spellID) end
+    end)
 end
 
 ---------------------------------------------------------------------------
