@@ -314,7 +314,7 @@ function H.RowTooltip(row, r)
     if r.grp then H.CraftTooltip(r) GameTooltip:Show() return end
     local z = ns.Cost and ns.Cost.Result(r.e)
     if z and z.sale then
-        GameTooltip:AddLine(L.HIST_TT_SALE:format(ns.Money(math.floor((z.cost or 0) + 0.5)), ns.Money(math.floor((z.fee or 0) + 0.5)),
+        GameTooltip:AddLine(L.HIST_TT_SALE:format(ns.Money(math.floor((z.cost or 0) + 0.5)),
             ((z.profit or 0) >= 0 and "|cff40c040+" or "|cffe05050-") .. "|r" .. ns.Money(math.floor(math.abs(z.profit or 0) + 0.5))), 1, 0.82, 0)
         if (z.miss or 0) > 0 then GameTooltip:AddLine(L.HIST_TT_MISS:format(z.miss), 0.6, 0.6, 0.6, true) end
     elseif z and z.use and not z.traded then
@@ -432,11 +432,11 @@ function H.CraftTooltip(r)
             GameTooltip:AddDoubleLine(left, (e.m and e.m ~= 0) and Signed(e.m) or "", 0.9, 0.9, 0.9, 1, 1, 1)
         end
         local z = ns.Cost and ns.Cost.Result(e)
-        if z and z.sale then sale = true; cost = cost + (z.cost or 0); fee = fee + (z.fee or 0); profit = profit + (z.profit or 0) end
+        if z and z.sale then sale = true; cost = cost + (z.cost or 0); profit = profit + (z.profit or 0) end
     end
     if #g.list > H.TT_MAX then GameTooltip:AddLine(L.HIST_TT_MORE:format(#g.list - H.TT_MAX), 0.6, 0.6, 0.6) end
     if r.m and r.m ~= 0 then GameTooltip:AddDoubleLine(L.HIST_TT_SUM, Signed(r.m), 1, 0.82, 0, 1, 1, 1) end
-    if sale then GameTooltip:AddLine(L.HIST_TT_SALE:format(ns.Money(math.floor(cost + 0.5)), ns.Money(math.floor(fee + 0.5)), Signed(profit)), 1, 0.82, 0) end
+    if sale then GameTooltip:AddLine(L.HIST_TT_SALE:format(ns.Money(math.floor(cost + 0.5)), Signed(profit)), 1, 0.82, 0) end
     GameTooltip:AddLine(L.HIST_TT_GROUPN:format(#g.list), 0.6, 0.6, 0.6, true)
 end
 

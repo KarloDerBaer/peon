@@ -237,7 +237,7 @@ L.BK_COL_COST  = "Cost"
 L.BK_COL_PROFIT = "Profit"
 L.BK_USE       = "Consumed: %s"
 L.BK_PROFIT_TT = "Cost of goods sold %s · trading profit %s"
-L.HIST_TT_SALE = "Cost of goods %s · fees %s · profit %s"
+L.HIST_TT_SALE = "Cost of goods %s · profit %s"
 L.HIST_TT_MISS = "%d pieces without known cost (counted as 0)."
 L.HIST_TT_USE  = "Consumed: cost %s"
 L.HIST_TT_UNIT = "Cost per piece: %s"
@@ -402,7 +402,7 @@ L.BK_L_SALES  = "Sales"
 L.BK_L_COGS   = "Cost of goods sold"
 L.BK_L_CUT    = "Auction house cut"
 L.BK_L_USE    = "Consumed (info)"
-L.BK_HINT     = "AH: Trading profit = trading share of auction house sales minus cut, cost of the sold pieces and fees. Loot sold counts towards day to day play."
+L.BK_HINT     = "AH: Trading profit = trading share of auction house sales minus cut and cost of the sold pieces. Lost fees are part of the cost. Loot sold counts towards day to day play."
 L.BK_VIEW_KINDS = "By kind"
 L.BK_VIEW_ITEMS = "By item"
 L.BK_COL_BOUGHT = "Bought"
@@ -536,8 +536,7 @@ L.TT_STOCK_ME = "%d of %d"
 L.TT_STOCK_BB = "bags %d · bank %d"
 L.TT_COST     = "Cost"
 L.TT_LAGER    = "Stock cost"
-L.TT_FEE_OPEN = "Open fees"
-L.TT_FEE_OPEN_TEXT = "%s (%s each)"
+L.TT_FEE_RUN  = "Deposit on auction"
 L.TT_RATE     = "Sell rate"
 L.TT_RATE_TEXT = "%d %% (%d of %d)"
 L.TTO_PRESETS = "Presets"
@@ -605,13 +604,13 @@ L.INFO_TERMS = {
     { "Gold", "Gold of all characters of this realm, as the game reported it last." },
     { "Gold 24 h", "Change of the gold of all characters compared with 24 hours ago. Mouse over shows the highest and lowest state in that time. Each character has its own value in the overview." },
     { "AH revenue today", "Gold from today's auction house invoices (sold auctions, after the cut). It is recorded for sure. The trading profit in the mouse over is an estimate, because it depends on the recorded purchase costs." },
-    { "Cost", "What a piece cost. Bought: the price paid. Crafted: the cost of the materials. Loot and quest rewards: 0. Starting stock: 0." },
+    { "Cost", "What a piece cost on average for this character. Bought: the price paid. Crafted: the cost of the materials. Loot and quest rewards: 0. Starting stock: 0. Deposits and cancel costs of expired or cancelled auctions are added. With no stock left the cost is 0." },
     { "Stock cost", "The cost of all pieces you still have. This much gold is in your stock." },
     { "Reset (book starts anew)", "With version 0.14 the book started anew once. History, profits and costs from before were deleted, the stock at that moment became the starting stock. \"Reset book\" in the options does the same. Gold and items are not changed." },
     { "Starting stock", "Everything that was there at the reset: bags, bank, running auctions and equipment, for other characters their last known state. Also everything Ledger finds without origin (deviation, correction). It costs 0 and counts like loot, because Ledger does not know what it once cost. What you craft only from starting stock stays starting stock." },
     { "Loot share", "How much of a piece is loot. Bought goods 0, loot, quest rewards and starting stock 1. Crafted: market value of the looted materials compared with the cost of the bought ones." },
     { "AH: Loot sale", "The loot share of an auction house sale after the cut. Counts towards day to day play, not towards the trading profit." },
-    { "AH: Trading profit", "Trading share of the auction house sales minus cut, minus the cost of the sold pieces, plus deposits returned, minus deposits and cancel costs. Includes bought goods sold to a vendor. Grey lines below it explain the difference to the gold that flowed in the auction house." },
+    { "AH: Trading profit", "Trading share of the auction house sales minus cut, minus the cost of the sold pieces. Lost fees are part of the cost, a deposit that comes back with the sale counts neither way. Includes bought goods sold to a vendor. Grey lines below it explain the difference to the gold that flowed in the auction house." },
     { "Day to day play", "Everything apart from trading: vendor, loot sold in the auction house, repairs, loot, quests, crafting, player trade, mail, flights, trainers and other." },
     { "Total result", "AH: Trading profit plus day to day play. Gold change is the real change of your gold, including purchases that went into stock." },
     { "Cost of goods sold", "The cost of the sold pieces." },
@@ -634,14 +633,14 @@ L.BK_R_RESULT = "Total result"
 L.BK_R_GOLD   = "Gold change"
 L.BK_B_STOCK  = "of which into stock"
 L.BK_B_AUCTION = "of which on auction"
-L.BK_B_OPEN   = "of which open fees"
+L.BK_B_OPEN   = "of which deposits on auction"
 L.BK_B_LOOT   = "of which fees for loot"
 L.BK_B_FOREIGN = "of which vendor/player goods"
 L.BK_B_USED   = "of which used"
 L.BK_TT_SALES = "Sales (trading share, gross)"
 L.BK_TT_CUT   = "Auction house cut"
 L.BK_TT_DEP   = "Deposits returned"
-L.BK_TT_FEE   = "Deposits and cancel costs"
+L.BK_TT_FEE   = "Fees lost without stock"
 L.BK_TT_VEND  = "Goods to vendor"
 L.BK_TT_COGS  = "Cost of goods sold"
 L.BK_TT_HINT  = "Only goods with a purchase cost. Loot sold counts towards day to day play."
@@ -654,7 +653,7 @@ L.BK_TT_AHVENDOR = "Trading share of vendor sales: goods that had a purchase cos
 L.BK_TT_AHLOOT = "Loot share of auction house sales after the cut (income) and its deposits (expenses)."
 L.BK_TT_HTRADE = "Profit from trading in the auction house. Mouse over the summary on the left for the details."
 L.BK_TT_BRIDGE_STOCK = "Gold that went into goods still in stock (positive: stock from before was sold). The rest of the calculation."
-L.BK_TT_BRIDGE_OPEN = "Deposits of auctions still running or not sold yet. They count towards the profit once the item sells."
+L.BK_TT_BRIDGE_OPEN = "Deposits of auctions still running. They come back with the sale. If the auction expires or is cancelled, they go into the cost of the item."
 L.BK_TT_BRIDGE_FOREIGN = "Cost of sold goods bought from vendors or players. It counts in the profit but is not an auction house expense."
 L.BK_TT_BRIDGE_LOOT = "Deposits paid and returned for the loot share of sales. They count under AH: Loot sale."
 L.BK_TT_BRIDGE_AUCTION = "Gold for goods bought in this period that are on auction right now."
@@ -896,7 +895,7 @@ if GetLocale() == "deDE" then
     L.BK_COL_PROFIT = "Gewinn"
     L.BK_USE       = "Verbrauch: %s"
     L.BK_PROFIT_TT = "Wareneinsatz %s · Handelsgewinn %s"
-    L.HIST_TT_SALE = "Wareneinsatz %s · Gebühren %s · Gewinn %s"
+    L.HIST_TT_SALE = "Wareneinsatz %s · Gewinn %s"
     L.HIST_TT_MISS = "%d Stück ohne bekannte Kosten (mit 0 gerechnet)."
     L.HIST_TT_USE  = "Verbrauch: Kosten %s"
     L.HIST_TT_UNIT = "Kosten je Stück: %s"
@@ -1057,7 +1056,7 @@ if GetLocale() == "deDE" then
     L.BK_L_COGS   = "Wareneinsatz"
     L.BK_L_CUT    = "Anteil Auktionshaus"
     L.BK_L_USE    = "Verbrauch (Info)"
-    L.BK_HINT     = "AH: Handelsgewinn = Handelsteil der Verkäufe im Auktionshaus minus Anteil, Kosten der verkauften Stücke und Gebühren. Verkaufte Beute zählt zum Spielalltag."
+    L.BK_HINT     = "AH: Handelsgewinn = Handelsteil der Verkäufe im Auktionshaus minus Anteil und Kosten der verkauften Stücke. Verlorene Gebühren stecken in den Kosten. Verkaufte Beute zählt zum Spielalltag."
     L.BK_VIEW_KINDS = "Nach Art"
     L.BK_VIEW_ITEMS = "Nach Gegenstand"
     L.BK_COL_BOUGHT = "Gekauft"
@@ -1191,8 +1190,7 @@ if GetLocale() == "deDE" then
     L.TT_STOCK_BB = "Taschen %d · Bank %d"
     L.TT_COST     = "Kosten"
     L.TT_LAGER    = "Lagerkosten"
-    L.TT_FEE_OPEN = "Offene Gebühren"
-    L.TT_FEE_OPEN_TEXT = "%s (%s je Stück)"
+    L.TT_FEE_RUN  = "Einzahlung in Auktionen"
     L.TT_RATE     = "Verkaufsquote"
     L.TT_RATE_TEXT = "%d %% (%d von %d)"
     L.TTO_PRESETS = "Vorlagen"
@@ -1260,13 +1258,13 @@ if GetLocale() == "deDE" then
         { "Gold", "Gold aller Charaktere dieses Realms, so wie es das Spiel zuletzt gemeldet hat." },
         { "Gold 24 Std.", "Änderung des Goldes aller Charaktere gegenüber dem Stand vor 24 Stunden. Mausover zeigt den höchsten und tiefsten Stand in der Zeit. In der Übersicht hat jeder Charakter seinen eigenen Wert." },
         { "AH-Erlös heute", "Gold aus den heutigen Rechnungen des Auktionshauses (verkaufte Auktionen, nach Abzug des Anteils). Er ist sicher erfasst. Der Handelsgewinn im Mausover ist geschätzt, weil er von den erfassten Einkaufskosten abhängt." },
-        { "Kosten", "Was ein Stück gekostet hat. Gekauft: der bezahlte Preis. Hergestellt: die Kosten des Materials. Beute und Questbelohnungen: 0. Startbestand: 0." },
+        { "Kosten", "Was ein Stück diesen Charakter im Durchschnitt gekostet hat. Gekauft: der bezahlte Preis. Hergestellt: die Kosten des Materials. Beute und Questbelohnungen: 0. Startbestand: 0. Einzahlungen und Abbruchkosten abgelaufener oder abgebrochener Auktionen kommen dazu. Ist nichts mehr da, sind die Kosten 0." },
         { "Lagerkosten", "Die Kosten aller Stücke, die du noch hast. So viel Gold steckt in deinem Lager." },
         { "Reset (Neustart des Buchs)", "Mit Version 0.14 hat das Buch einmal neu begonnen. Verlauf, Gewinne und Kosten von vorher wurden gelöscht, der Bestand in diesem Moment wurde zum Startbestand. „Buch zurücksetzen“ in den Optionen macht dasselbe. Gold und Gegenstände ändern sich dabei nicht." },
         { "Startbestand", "Alles, was beim Reset schon da war: Taschen, Bank, laufende Auktionen und Ausrüstung, bei anderen Charakteren ihr letzter bekannter Stand. Dazu alles, was Ledger ohne Herkunft findet (Abweichung, Korrektur). Er kostet 0 und zählt wie Beute, weil Ledger nicht weiß, was er einmal gekostet hat. Was du nur aus Startbestand herstellst, bleibt Startbestand." },
         { "Beuteanteil", "Wie viel von einem Stück Beute ist. Gekaufte Ware 0, Beute, Questbelohnungen und Startbestand 1. Hergestellt: Marktwert des erbeuteten Materials gegen die Kosten des gekauften." },
         { "AH: Verkauf Beute", "Der Beuteanteil eines Verkaufs im Auktionshaus nach Abzug des Anteils. Zählt zum Spielalltag, nicht zum Handelsgewinn." },
-        { "AH: Handelsgewinn", "Handelsteil der Verkäufe im Auktionshaus minus Anteil, minus Kosten der verkauften Stücke, plus zurückgezahlte Einzahlungen, minus Einstellgebühren und Abbruchkosten. Dazu gekaufte Ware, die du an Händler verkaufst. Graue Zeilen darunter erklären den Unterschied zum Gold, das im Auktionshaus geflossen ist." },
+        { "AH: Handelsgewinn", "Handelsteil der Verkäufe im Auktionshaus minus Anteil, minus Kosten der verkauften Stücke. Verlorene Gebühren stecken in den Kosten, eine Einzahlung, die mit dem Verkauf zurückkommt, zählt weder als Kosten noch als Gewinn. Dazu gekaufte Ware, die du an Händler verkaufst. Graue Zeilen darunter erklären den Unterschied zum Gold, das im Auktionshaus geflossen ist." },
         { "Spielalltag", "Alles außer dem Handel: Händler, im Auktionshaus verkaufte Beute, Reparaturen, Beute, Quests, Herstellen, Spielerhandel, Post, Flüge, Lehrer und Sonstiges." },
         { "Gesamtergebnis", "AH: Handelsgewinn plus Spielalltag. Die Goldänderung ist die echte Änderung deines Goldes, mit Einkäufen, die noch im Lager liegen." },
         { "Wareneinsatz", "Die Kosten der verkauften Stücke." },
@@ -1288,14 +1286,14 @@ if GetLocale() == "deDE" then
     L.BK_R_GOLD   = "Goldänderung"
     L.BK_B_STOCK  = "davon ins Lager"
     L.BK_B_AUCTION = "davon in Auktionen"
-    L.BK_B_OPEN   = "davon offene Gebühren"
+    L.BK_B_OPEN   = "davon Einzahlung laufender Auktionen"
     L.BK_B_LOOT   = "davon Gebühren für Beute"
     L.BK_B_FOREIGN = "davon Händler/Spieler"
     L.BK_B_USED   = "davon verbraucht"
     L.BK_TT_SALES = "Verkäufe (Handelsteil, brutto)"
     L.BK_TT_CUT   = "Anteil Auktionshaus"
     L.BK_TT_DEP   = "Einzahlung zurück"
-    L.BK_TT_FEE   = "Einstellgebühren und Abbruchkosten"
+    L.BK_TT_FEE   = "Verlorene Gebühren ohne Bestand"
     L.BK_TT_VEND  = "Ware an Händler"
     L.BK_TT_COGS  = "Wareneinsatz"
     L.BK_TT_HINT  = "Nur Ware mit Einkaufskosten. Verkaufte Beute zählt zum Spielalltag."
@@ -1308,7 +1306,7 @@ if GetLocale() == "deDE" then
     L.BK_TT_AHLOOT = "Beuteteil der Verkäufe im Auktionshaus nach Abzug des Anteils (Einnahme) und seine Einstellgebühren (Ausgabe)."
     L.BK_TT_HTRADE = "Gewinn aus dem Handel im Auktionshaus. Die Einzelheiten zeigt der Tooltip links bei den Summen."
     L.BK_TT_BRIDGE_STOCK = "Gold, das in Ware geflossen ist, die noch im Lager liegt (positiv: Lager von früher wurde verkauft). Der Rest der Rechnung."
-    L.BK_TT_BRIDGE_OPEN = "Einstellgebühren von Auktionen, die noch laufen oder noch nicht verkauft sind. Sie zählen zum Gewinn, sobald der Gegenstand verkauft ist."
+    L.BK_TT_BRIDGE_OPEN = "Einzahlungen von Auktionen, die noch laufen. Sie kommen mit dem Verkauf zurück. Läuft die Auktion ab oder wird sie abgebrochen, gehen sie in die Kosten des Gegenstands."
     L.BK_TT_BRIDGE_FOREIGN = "Kosten verkaufter Ware, die du bei Händlern oder Spielern gekauft hast. Sie zählen im Gewinn, sind aber keine Ausgabe im Auktionshaus."
     L.BK_TT_BRIDGE_LOOT = "Einstellgebühren und zurückgezahlte Einzahlungen für den Beuteteil der Verkäufe. Sie zählen bei AH: Verkauf Beute."
     L.BK_TT_BRIDGE_AUCTION = "Gold für Ware aus Käufen im Zeitraum, die gerade in laufenden Auktionen steht."

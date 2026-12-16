@@ -3,6 +3,15 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Gebühren erst bei Verlust, Bauabschnitt 2 (Ledger 0.21.0)
+
+- **Fehlt die Rechnung eines Verkaufs, gilt die anteilige Einzahlung als zurück** (Claude): Sonst stünde die zurückgezahlte Einzahlung als Gewinn da.
+- **Abbruchkosten mit Gegenstand gehen sofort in die Kosten**, die Einzahlung der abgebrochenen Auktion erst, wenn die Ware zurück ist (Claude).
+- **Einzahlung bleibt beim Absender**, auch wenn er Ware desselben Gegenstands an einen Twink schickt (Claude): Sie gehört zur Auktion, nicht zur Ware.
+- **Verlorene Gebühren zählen auch zu den Kosten aus dem Auktionshaus** (`a`, Claude): Das Gold floss dort, so geht die Überleitung im Buch auf.
+- **Offene Gebühren im gespeicherten Stand älterer Wochen gehen in die Kosten** (Claude), außer es stehen noch Stück dieses Gegenstands im Auktionshaus.
+- **Tooltip zeigt „Einzahlung in Auktionen“**, wenn es eine gibt (Claude, Konzept Abschnitt 6).
+
 ## 16.12.2026: Durchschnittskosten, Bauabschnitt 1 (Ledger 0.20.0)
 
 - **Kosten ohne Bestand gleicht eine eigene Abweichung aus** (Claude, Konzept B): Sie trägt `cz` und zählt in der Kontrollrechnung nicht zum Bestand, in den Wochensummen steht sie unter `diffcz`. Sonst würde die nächste Kontrollrechnung den Ausgleich als neue Abweichung zurückbuchen.

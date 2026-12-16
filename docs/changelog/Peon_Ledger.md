@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.21.0
+
+Kurz: Einstellgebühren zählen jetzt erst als Kosten, wenn sie verloren sind. Läuft eine Auktion ab oder brichst du sie ab, steigen die Kosten des Gegenstands. Wird verkauft, kommt die Einzahlung zurück und zählt nicht. Die Zeile „Offene Gebühren“ im Tooltip entfällt.
+
+- 0.21.0 (16.12.2026, Konzept `Peon_Ledger_Durchschnitt.md` Bauabschnitt 2, KarloDerBaer):
+  - **Geändert, Einzahlung laufender Auktionen** (`Cost.lua`, `fee` je Charakter und Gegenstand): Beim Einstellen gehört die Einzahlung zur Auktion. Wird verkauft, kommt sie mit dem Erlös zurück und ist weder Kosten noch Gewinn (`paid`, `dep`). Fehlt die Rechnung, gilt die anteilige Einzahlung als zurück.
+  - **Geändert, verlorene Gebühren in die Kosten** (`Cost.LoseInto`): Bei Ablauf oder Abbruch (`ahreturn`) gehen die Einzahlung dieser Stück und die Abbruchkosten in die Kosten `k` des Gegenstands, der Durchschnitt steigt. Ohne Bestand sind sie sofort Verlust (`lost`). Abbruchkosten ohne bekannten Gegenstand bleiben eine Ausgabe im Buch.
+  - **Geändert, kein Gebührenanteil mehr** beim Verkauf an Händler und bei Post an Twinks. Die Einzahlung bleibt bei den Auktionen des Absenders. Fällt der Bestand ohne Verkauf auf 0, sind laufende Einzahlungen Verlust.
+  - **Entfernt, Zeile „Offene Gebühren“ im Tooltip.** Neu steht dort „Einzahlung in Auktionen“, nur wenn es eine gibt (`Cost.Running`). `mod:OpenFee` liefert nil.
+  - **Geändert, Buch:** Die Einzahlung zählt nicht mehr im Handelsgewinn, verlorene Gebühren stecken im Wareneinsatz. Die graue Zeile heißt „davon Einzahlung laufender Auktionen“. Im Verlauf zeigt der Tooltip eines Verkaufs Wareneinsatz und Gewinn ohne Gebühren.
+  - **Geändert, gespeicherter Stand älterer Wochen** (`lotBase`, `v = 3`): Offene Gebühren von früher gehen einmal in die Kosten. Nur zu Stück im Auktionshaus bleiben sie Einzahlung.
+  - Tests: Einzahlung im Tooltip, Ablauf und Abbruch in die Kosten, Verkauf mit zurückgezahlter Einzahlung, Bestand 0 mit laufender Einzahlung, Umrechnung von `lotBase` (`tests/test_ledger.lua`).
+
 ## 0.20.0
 
 Kurz: Ledger rechnet die Kosten eines Gegenstands jetzt als Durchschnitt je Charakter. Liegt nichts mehr da, sind auch die Kosten weg. Ältere Tage im Buch werden dabei einmal neu gerechnet.

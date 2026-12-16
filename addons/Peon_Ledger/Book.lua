@@ -91,21 +91,19 @@ function B.Collect(period, onlyMe, now, char)
             res.swap = (res.swap or 0) + (r.swap.profit or 0)
             res.swapN = (res.swapN or 0) + (r.swap.n or 0)
         end
-        if r.lost then   -- ab 0.16.3: offene Gebuehren, deren Bestand ohne Verkauf weg ist
+        if r.lost then   -- ab 0.16.3: Gebuehren, deren Bestand ohne Verkauf weg ist (ab 0.21 auch verlorene ohne Bestand)
             res.tfee = res.tfee + r.lost
             feesUsed = feesUsed + r.lost
             if e.id then Item(e.id).profit = (Item(e.id).profit or 0) - r.lost end
         end
+        if r.gone and e.id then Item(e.id).profit = (Item(e.id).profit or 0) - r.gone end   -- ab 0.20
+        -- ab 0.21: verlorene Gebuehren in den Kosten des Gegenstands. Sie zaehlen erst mit seinem Verkauf.
+        if r.feeK then feesUsed = feesUsed + r.feeK end
         if r.lootShare then
             if r.sale then res.nsales = res.nsales + 1 end
             res.cogs = res.cogs + (r.cost or 0)
-            local lam = r.lootShare
-            res.tfee, res.tdep = res.tfee + (r.fee or 0) * (1 - lam), res.tdep + (r.dep or 0) * (1 - lam)
-            feesUsed = feesUsed + (r.fee or 0)
-            if lam > 0 and ((r.fee or 0) > 0 or (r.dep or 0) > 0) then
-                lootFees = lootFees + ((r.dep or 0) - (r.fee or 0)) * lam
-                Adj("ahloot", (r.dep or 0) * lam, (r.fee or 0) * lam)
-            end
+            -- ab 0.21: Die Einzahlung kommt mit dem Verkauf zurueck, sie ist weder Kosten noch Gewinn
+            feesUsed = feesUsed + (r.paid or 0)
             foreign = foreign + (r.cost or 0) - (r.acost or 0)
             if e.id and (r.sale or p ~= 0) then
                 local it = Item(e.id)
@@ -134,7 +132,7 @@ function B.Collect(period, onlyMe, now, char)
         if e.k == "ahsold" and m and m > 0 then
             -- ab 0.15: brutto, Anteil und Einzahlung zurueck einzeln, Beuteteil im Spielalltag
             local lam = zr and zr.lootShare or 0
-            local dep = ns.Cost and ns.Cost.Deposit(e) or 0
+            local dep = (zr and zr.dep) or (ns.Cost and ns.Cost.Deposit(e)) or 0   -- ab 0.21 wie die Kostenrechnung
             local net, cut = m - dep, e.cut or 0
             Money("ahsold", (net + cut) * (1 - lam))
             Money("ahcut", -cut * (1 - lam))

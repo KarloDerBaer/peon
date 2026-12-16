@@ -152,7 +152,7 @@ function T.Data(id)
     end
     local info = ns.Cost and ns.Cost.Info(id, "*")
     if info then d.next, d.avg, d.value = ns.Cost.Info(id) and ns.Cost.Info(id).next or info.next, info.avg, info.value end
-    if ns.Cost and ns.Cost.OpenFee then d.fee, d.feePer = ns.Cost.OpenFee(id, "*") end   -- ab 0.16
+    if ns.Cost and ns.Cost.Running then d.running = ns.Cost.Running(id, "*") end   -- ab 0.21 (vorher offene Gebuehren)
     d.last = ns.Last and ns.Last.Buy(id)
     d.sale = ns.Last and ns.Last.Sale(id)
     if ns.Book then d.rate, d.sold, d.back = ns.Book.SellRate(id) end
@@ -190,11 +190,9 @@ function T.BlockLines(key, fmt, d)
         end
         return out
     elseif key == "cost" then
-        -- ab 0.16 (Wunsch KarloDerBaer): offene Einstellgebuehren (abgelaufen, abgebrochen) in eigener Zeile
+        -- ab 0.21: Einzahlung laufender Auktionen, nur wenn es eine gibt (0.16 bis 0.20 offene Gebuehren)
         local feeLine
-        if d.fee then
-            feeLine = { L.TT_FEE_OPEN, d.feePer and L.TT_FEE_OPEN_TEXT:format(M(d.fee), M(d.feePer)) or M(d.fee) }
-        end
+        if d.running then feeLine = { L.TT_FEE_RUN, M(d.running) } end
         if not d.next and not d.value then return feeLine and { feeLine } or {} end
         local right
         if fmt == "next" then right = M(d.next)

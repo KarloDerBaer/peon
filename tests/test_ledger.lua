@@ -1003,21 +1003,24 @@ local h = Co.Result(realm.moves[4])
 -- ab 0.20: 10 von 20 Blumen (Ø 1s) = 10s + 5 Phiolen 1s = 11s fuer 5 Traenke
 check(h and math.abs(h.unit - 220) < 0.01, "0.20: Heiltrank 2s 20c je Stueck (Anteil der Blumen zum Durchschnitt 1s, Phiole 20c)")
 local r1 = Co.Result(sold1)
-check(r1.sale and math.abs(r1.cost - 660) < 0.01 and r1.fee == 30 and math.abs(r1.profit - 1050) < 0.01, "Verkauf 3 Traenke: Wareneinsatz 6s 60c, Gebuehr 30c, Gewinn 10s 50c")
-check(math.abs(Co.Result(use1).use - 220) < 0.01, "getrunken: Verbrauch 2s 20c")
+-- ab 0.21: die Einzahlung (30c) kommt mit dem Erloes zurueck, sie ist weder Kosten noch Gewinn
+check(r1.sale and math.abs(r1.cost - 660) < 0.01 and r1.paid == 30 and r1.dep == 30 and math.abs(r1.profit - 1050) < 0.01,
+    "0.21: Verkauf 3 Traenke: Wareneinsatz 6s 60c, Einzahlung zurueck, Gewinn 10s 50c")
+check(math.abs(Co.Result(realm.moves[13]).feeK - 10) < 0.01, "0.21: abgelaufene Auktion: Einzahlung 10c in die Kosten der 2 Traenke")
+check(math.abs(Co.Result(use1).use - 225) < 0.01, "0.21: getrunken: Verbrauch 2s 25c (Durchschnitt mit der verlorenen Einzahlung)")
 local r2 = Co.Result(sold2)
-check(r2.fee == 20 and math.abs(r2.profit - 340) < 0.01, "letzter Trank: offene Gebuehr des abgelaufenen (10c) + neue 10c, Gewinn 3s 40c")
+check(r2.paid == 10 and math.abs(r2.profit - 345) < 0.01, "0.21: letzter Trank: nur die eigene Einzahlung zurueck, Gewinn 5s 70c - 2s 25c")
 local fb = Co.Info(2447)
 check(fb and fb.n == 10 and math.abs(fb.avg - 100) < 0.01 and math.abs(fb.value - 1000) < 0.01 and math.abs(fb.loot - 5) < 0.01,
     "0.20: im Lager 10 Blumen zum Durchschnitt 1s (Lagerwert 10s, davon 5 Beute)")
 check(Co.Info(929) == nil and Co.Info(3371) == nil, "Traenke und Phiolen aufgebraucht")
 check(Co.Text(2447):find("Kosten 1", 1, true) and not Co.Text(2447):find("Ø", 1, true), "Tooltip-Text: Kosten 1s (nur der Durchschnitt)")
 local b = ns.Book.Collect("all", false)
-check(math.abs(b.trade - 1390) < 0.01 and math.abs(b.cogs - 880) < 0.01 and b.tfee == 50 and b.sales == 2320 and math.abs(b.use - 220) < 0.01,
-    "Buch: Handelsgewinn 13s 90c (Erloes 23s 20c - Wareneinsatz 8s 80c - Gebuehren 50c), Verbrauch 2s 20c")
+check(math.abs(b.trade - 1395) < 0.01 and math.abs(b.cogs - 885) < 0.01 and b.tfee == 0 and b.sales == 2280 and math.abs(b.use - 225) < 0.01
+    and math.abs(b.bridge.open) < 0.01, "0.21: Buch: Handelsgewinn 13s 95c (Erloes 22s 80c - Wareneinsatz 8s 85c), Verbrauch 2s 25c, keine offenen Einzahlungen")
 ns.Window.Select("book"); mod.db.bookPeriod = "d7"; ns.Window.Refresh()
 local row for _, x in ipairs(ns.Book.book.items.items) do if x.id == 929 then row = x end end
-check(row and math.abs(row.profit - 1390) < 0.01, "Buch Nach Gegenstand: Gewinn je Gegenstand")
+check(row and math.abs(row.profit - 1395) < 0.01, "Buch Nach Gegenstand: Gewinn je Gegenstand")
 -- ab 0.20: ein Kauf zu anderem Preis aendert den Durchschnitt, der Tooltip zeigt nur ihn
 table.insert(realm.moves, E(130, "ahbuy", 2447, 10, -3000))
 Co.Invalidate()
@@ -1034,22 +1037,28 @@ table.insert(realm.moves, E(160, "trade", 2447, -2))
 table.insert(realm.moves, E(160, "trade", 5001, 4))
 Co.Invalidate()
 check(math.abs(Co.Info(5001).avg - 100) < 0.01, "Handel: Gegenwert der gegebenen Blumen (4s) auf 4 Stueck verteilt")
--- ab 0.16: offene Gebuehren einer abgelaufenen Auktion (18 Blumen, 5 eingestellt, 90c Gebuehr, zurueck)
-check(Co.OpenFee(2447) == nil, "0.16: ohne abgelaufene Auktion keine offenen Gebuehren")
+-- ab 0.21: Einzahlung einer laufenden Auktion steht im Tooltip, bei Ablauf geht sie in die Kosten (18 Blumen, 5 eingestellt)
+check(Co.Running(2447) == nil and mod:OpenFee(2447) == nil, "0.21: ohne Auktion keine Einzahlung, mod:OpenFee liefert nil")
 local avgBefore = Co.Info(2447).avg
 table.insert(realm.moves, E(170, "posted", 2447, -5))
 table.insert(realm.moves, E(170, "ahfee", 2447, nil, -90))
-table.insert(realm.moves, E(180, "ahreturn", 2447, 5))
 Co.Invalidate()
 do
-  local fee, per = Co.OpenFee(2447)
-  check(fee == 90 and per and math.abs(per - 5) < 0.01, "0.16: offene Gebuehren 90c, je Stueck 5c (18 Blumen)")
-  local f2 = mod:OpenFee(2447, "*")
-  check(f2 == 90, "0.16: mod:OpenFee fuer alle Charaktere")
-  check(math.abs(Co.Info(2447).avg - avgBefore) < 0.01, "0.16: Gebuehren stecken nicht in den Kosten je Stueck")
-  local d = ns.Tooltip.Data(2447)
-  local lines = ns.Tooltip.BlockLines("cost", "both", d)
-  check(lines[2] and lines[2][1] == "Offene Gebühren" and lines[2][2]:find("je Stück", 1, true), "0.16: Tooltip zeigt offene Gebuehren unter den Kosten")
+  check(Co.Running(2447) == 90 and Co.Running(2447, "*") == 90 and math.abs(Co.Info(2447).avg - avgBefore) < 0.01,
+    "0.21: laufende Einzahlung 90c, die Kosten je Stueck bleiben")
+  local lines = ns.Tooltip.BlockLines("cost", "both", ns.Tooltip.Data(2447))
+  check(lines[2] and lines[2][1] == "Einzahlung in Auktionen" and lines[2][2]:find("90", 1, true), "0.21: Tooltip zeigt die Einzahlung laufender Auktionen")
+  table.insert(realm.moves, E(180, "ahreturn", 2447, 5))
+  Co.Invalidate()
+  check(Co.Running(2447) == nil and mod:OpenFee(2447, "*") == nil and math.abs(Co.Info(2447).avg - (avgBefore + 90 / 18)) < 0.01,
+    "0.21: abgelaufen: 90c in die Kosten, Durchschnitt steigt um 5c je Stueck")
+  lines = ns.Tooltip.BlockLines("cost", "both", ns.Tooltip.Data(2447))
+  check(#lines == 1, "0.21: keine Zeile Offene Gebuehren mehr")
+  -- Abbruchkosten gehen sofort in die Kosten
+  local avg2 = Co.Info(2447).avg
+  table.insert(realm.moves, E(185, "ahfee", 2447, nil, -36, { x = ns.L.MV_X_CANCEL }))
+  Co.Invalidate()
+  check(math.abs(Co.Info(2447).avg - (avg2 + 2)) < 0.01 and Co.Result(realm.moves[#realm.moves]).feeK == 36, "0.21: Abbruchkosten 36c in die Kosten der 18 Blumen")
 end
 -- Nachnahme
 table.insert(realm.moves, E(170, "mail", 5002, 2, nil, { paid = 300 }))
@@ -1069,7 +1078,7 @@ local before = Co.Info(2447).value
 Co.Absorb(realm.moves, t0 + 1000)
 realm.moves = {}
 Co.Invalidate()
-check(math.abs(Co.Info(2447).value - before) < 0.01 and realm.lotBase.v == 2 and realm.lotBase.chars[C].stock[2447], "nach dem Zusammenfassen bleibt der Bestand (lotBase in neuer Form)")
+check(math.abs(Co.Info(2447).value - before) < 0.01 and realm.lotBase.v == 3 and realm.lotBase.chars[C].stock[2447], "nach dem Zusammenfassen bleibt der Bestand (lotBase in neuer Form)")
 -- Tooltip zeigt die Kosten ohne Umschalt
 tt.lines = {}; tt.link = "|cffffffff|Hitem:2447::::|h[Friedensblume]|h|r"; ttPost(tt, {})
 shift = true; tt.lines = {}; ttPost(tt, {}); shift = false
@@ -1099,7 +1108,7 @@ Co.Invalidate()
 end)()
 
 ;(function()
--- ===== ab 0.16.3: offene Gebuehren bei Haendlerverkauf, Verbrauch und Post an Twinks =====
+-- ===== ab 0.16.3: Gebuehren bei Haendlerverkauf, Verbrauch und Post an Twinks (ab 0.21 in den Kosten) =====
 local Co = ns.Cost
 local T, G = "Mirel Dorna", "Borin Dorna"
 local me = realm.chars[T]
@@ -1115,31 +1124,40 @@ local vend, use, vendAll
 realm.moves = {
   E(0, "ahbuy", 6001, 6, -600),                 -- 6 Stueck zu 1s
   E(10, "posted", 6001, -6), E(10, "ahfee", 6001, nil, -120),
-  E(20, "ahreturn", 6001, 6),                   -- abgelaufen: 1s 20c offen
-  E(30, "vendor", 6001, -2, 50),                -- 2 an den Haendler: 40c der Gebuehren
-  E(40, "use", 6001, -4),                       -- Rest verbraucht: 80c verloren
+  E(20, "ahreturn", 6001, 6),                   -- abgelaufen: 1s 20c in die Kosten (Ø 1s 20c)
+  E(30, "vendor", 6001, -2, 50),                -- 2 an den Haendler zum Durchschnitt
+  E(40, "use", 6001, -4),                       -- Rest verbraucht
   E(50, "ahbuy", 6002, 1, -1000),
   E(60, "posted", 6002, -1), E(60, "ahfee", 6002, nil, -96),
   E(70, "ahreturn", 6002, 1),
-  E(80, "vendor", 6002, -1, 120),               -- letztes Stueck an den Haendler: alle Gebuehren
+  E(80, "vendor", 6002, -1, 120),               -- letztes Stueck an den Haendler: Kosten mit Gebuehr
   E(90, "ahbuy", 6003, 4, -400),
   E(100, "posted", 6003, -4), E(100, "ahfee", 6003, nil, -80),
   E(110, "ahreturn", 6003, 4),
-  E(120, "twink", 6003, -1, nil, { x = G }),    -- 1 von 4 an den Twink: 20c wandern mit
+  E(120, "twink", 6003, -1, nil, { x = G }),    -- 1 von 4 an den Twink: Kosten mit Gebuehr wandern mit
 }
 vend, use, vendAll = realm.moves[5], realm.moves[6], realm.moves[11]
 Co.Invalidate()
 local r = Co.Result(vend)
-check(r and math.abs(r.fee - 40) < 0.01 and math.abs(r.profit - (50 - 40 - 200)) < 0.01, "0.16.3: Haendlerverkauf zieht offene Gebuehren anteilig ab")
+check(r and r.fee == 0 and math.abs(r.cost - 240) < 0.01 and math.abs(r.profit - (50 - 240)) < 0.01, "0.21: Haendlerverkauf zum Durchschnitt mit der verlorenen Einzahlung")
 local u = Co.Result(use)
-check(u and math.abs(u.lost - 80) < 0.01 and math.abs(Co.TradeProfit(u) + 80) < 0.01, "0.16.3: letzter Bestand verbraucht: Restgebuehren mindern den Handelsgewinn")
-check(Co.OpenFee(6001) == nil, "0.16.3: danach keine offenen Gebuehren mehr")
+check(u and not u.lost and math.abs(u.use - 480) < 0.01, "0.21: Rest verbraucht: Kosten mit Gebuehr als Verbrauch, kein eigener Verlust")
 local r2 = Co.Result(vendAll)
-check(r2 and math.abs(r2.fee - 96) < 0.01 and math.abs(r2.profit - (120 - 96 - 1000)) < 0.01 and Co.OpenFee(6002) == nil,
-    "0.16.3: letztes Stueck an den Haendler nimmt alle offenen Gebuehren")
-check(math.abs(Co.OpenFee(6003, T) - 60) < 0.01 and math.abs(Co.OpenFee(6003, G) - 20) < 0.01, "0.16.3: Post an Twink nimmt Gebuehren anteilig mit")
+check(r2 and math.abs(r2.cost - 1096) < 0.01 and math.abs(r2.profit - (120 - 1096)) < 0.01 and Co.Running(6002) == nil,
+    "0.21: letztes Stueck an den Haendler: Kosten 10s 96c")
+check(math.abs(Co.Info(6003, T).avg - 120) < 0.01 and math.abs(Co.Info(6003, G).avg - 120) < 0.01 and Co.Running(6003, G) == nil,
+    "0.21: Post an Twink nimmt die Kosten mit der Gebuehr mit")
 local b = ns.Book.Collect("all", false)
-check(math.abs(b.tfee - (40 + 80 + 96)) < 0.01 and math.abs(b.bridge.open + 80) < 0.01, "0.16.3: Buch zaehlt die Gebuehren, offen bleiben nur die 80c von 6003")
+check(math.abs(b.tfee) < 0.01 and math.abs(b.bridge.open) < 0.01 and math.abs(b.cogs - (240 + 1096)) < 0.01, "0.21: Buch: Gebuehren stecken im Wareneinsatz, keine offenen")
+-- Einzahlung laufender Auktionen, waehrend der Bestand ohne Verkauf auf 0 faellt: Verlust
+realm.moves = {
+  E(0, "ahbuy", 6004, 3, -300),
+  E(10, "posted", 6004, -1), E(10, "ahfee", 6004, nil, -30),
+  E(20, "use", 6004, -3),
+}
+Co.Invalidate()
+local lu = Co.Result(realm.moves[4])
+check(lu and math.abs(lu.lost - 30) < 0.01 and Co.Running(6004) == nil and math.abs(Co.TradeProfit(lu) + 30) < 0.01, "0.21: Bestand 0: Einzahlung ist Verlust")
 realm.lotBase = nil
 for name in pairs(realm.chars) do realm.chars[name] = nil end
 for name, c in pairs(savedChars) do realm.chars[name] = c end
@@ -2015,7 +2033,7 @@ do
     { t = t0 + 5, c = C, k = "ahfee", id = 2841, m = -100 },
     { t = t0 + 6, c = C, k = "ahreturn", id = 2841, n = 1 },
     { t = t0 + 7, c = C, k = "posted", id = 2841, n = -1 },
-    { t = t0 + 7, c = C, k = "ahfee", id = 2841, m = -50 },
+    { t = t0 + 7, c = C, k = "ahfee", id = 2841, m = -100 },
     { t = t0 + 8, c = C, k = "ahsold", id = 2841, n = -1, m = 3900, q = 1, gross = 4000, cut = 200 },   -- 1s Einzahlung zurueck
     { t = t0 + 9, c = C, k = "ahfee", m = -30, x = ns.L.MV_X_CANCEL },                     -- Abbruch ohne Gegenstand
     { t = t0 + 10, c = C, k = "ahbuy", id = 4306, n = 3, m = -300 },
@@ -2025,20 +2043,20 @@ do
   local mats = ns.Cost.Info(2841, C)
   check(true, "Vorbereitung")
   local sale = ns.Cost.Result(realm.moves[10])
-  check(sale.sale and math.abs(sale.lootShare - 0.5) < 0.001 and sale.dep == 100 and sale.fee == 150,
-    "0.15: Hergestelltes halb aus Beute (Marktwert 2 x 5s gegen 10s Kosten), Einzahlung zurueck 1s, Gebuehren 1s 50c")
-  check(math.abs(sale.profit - 875) < 0.01 and math.abs(sale.loot - 1875) < 0.01, "0.15: Handelsteil 8s 75c, Beuteteil 18s 75c")
+  check(sale.sale and math.abs(sale.lootShare - 0.5) < 0.001 and sale.dep == 100 and sale.paid == 100 and math.abs(sale.cost - 1100) < 0.01,
+    "0.21: Hergestelltes halb aus Beute (Marktwert 2 x 5s gegen 10s Kosten), abgelaufene Einzahlung 1s in den Kosten, Einzahlung zurueck 1s")
+  check(math.abs(sale.profit - 800) < 0.01 and math.abs(sale.loot - 1900) < 0.01, "0.21: Handelsteil 19s - 11s = 8s, Beuteteil 19s")
   local fl = ns.Cost.Result(realm.moves[13])
   check(fl.vendor and fl.lootShare == 0 and math.abs(ns.Cost.TradeProfit(fl) + 240) < 0.01, "0.15: gekaufte Ware an Haendler zaehlt zum Handelsgewinn (-2s 40c)")
   local bk = ns.Book.Collect("all", false)
-  check(math.abs(bk.trade - 605) < 0.01, "0.15: AH: Handelsgewinn 875 - 30 Abbruch - 240 Haendler = 605")
-  check(bk.kinds.ahsold.inc == 2000 and bk.kinds.ahcut.exp == 100 and bk.kinds.ahfee.exp == 150 and bk.kinds.ahfee.inc == 100
+  check(math.abs(bk.trade - 530) < 0.01, "0.21: AH: Handelsgewinn 800 - 30 Abbruch - 240 Haendler = 530")
+  check(bk.kinds.ahsold.inc == 2000 and bk.kinds.ahcut.exp == 100 and bk.kinds.ahfee.exp == 200 and bk.kinds.ahfee.inc == 100
     and bk.kinds.ahcancel.exp == 30 and bk.kinds.ahvendor.inc == 60 and not bk.kinds.vendor, "0.15: Zeilen im Auktionshaus (brutto, Anteil, Einzahlung zurueck, Abbruch, Ware an Haendler)")
-  check(math.abs(bk.kinds.ahloot.inc - bk.kinds.ahloot.exp - 1875) < 0.01 and math.abs(bk.daily - 1875) < 0.01, "0.15: AH: Verkauf Beute im Spielalltag mit seinen Gebuehren")
+  check(math.abs(bk.kinds.ahloot.inc - 1900) < 0.01 and bk.kinds.ahloot.exp == 0 and math.abs(bk.daily - 1900) < 0.01, "0.21: AH: Verkauf Beute im Spielalltag ohne Gebuehren")
   local b = bk.bridge
-  check(math.abs(bk.ahflow - (bk.trade + b.stock + b.open + b.loot + b.foreign + b.used)) < 0.01 and math.abs(b.loot + 25) < 0.01
-    and math.abs(b.open) < 0.01 and math.abs(b.stock) < 0.01, "0.15: davon-Zeilen erklaeren den Geldfluss genau")
-  check(math.abs(bk.result - (bk.trade + bk.daily)) < 0.01 and bk.profit == 2480 and math.abs(bk.result - 2480) < 0.01,
+  check(math.abs(bk.ahflow - (bk.trade + b.stock + b.open + b.loot + b.foreign + b.used)) < 0.01 and math.abs(b.loot) < 0.01
+    and math.abs(b.open) < 0.01 and math.abs(b.stock) < 0.01 and math.abs(b.foreign) < 0.01, "0.21: davon-Zeilen erklaeren den Geldfluss genau")
+  check(math.abs(bk.result - (bk.trade + bk.daily)) < 0.01 and bk.profit == 2430 and math.abs(bk.result - 2430) < 0.01,
     "0.15: Gesamtergebnis = Handelsgewinn + Spielalltag, hier gleich der Goldaenderung (nichts im Lager)")
   local rows = ns.Book.BookRows(bk)
   local labels = {}
@@ -2055,7 +2073,7 @@ do
   check(Peon.API >= 21 and kinds.o.rowLine and kinds.list.rows[1] and kinds.list.rows[1].line and kinds.o.columns[1].nosort and ns.Book.book.lines.trade.label.text == "AH: Handelsgewinn", "0.15: Tabelle ohne Sortierung, mit Trennstrich")
   ns.Book.TradeTooltip(ns.Book.book.tradeHover)
   local tt = table.concat(GameTooltip.lines, "\n")
-  check(tt:find("Wareneinsatz", 1, true) and tt:find("Einzahlung zurück", 1, true) and tt:find("Ware an Händler", 1, true), "0.15: Tooltip des Handelsgewinns")
+  check(tt:find("Wareneinsatz", 1, true) and not tt:find("Einzahlung zurück", 1, true) and tt:find("Ware an Händler", 1, true), "0.21: Tooltip des Handelsgewinns ohne Einzahlung")
   -- Gebuehren anteilig je Stueck, mehrere Kaeufe aus einem Schwung Post
   realm.moves = {
     { t = t0 + 1, c = C, k = "ahbuy", id = 7777, m = -210, q = 21 },
@@ -2068,7 +2086,8 @@ do
   ns.Cost.Invalidate()
   local s2 = ns.Cost.Result(realm.moves[6])
   check(math.abs(ns.Cost.Info(7777, C).avg - 10) < 0.01, "0.15: zwei Kaeufe (21 + 85) aus einem Schwung Post: 10c je Stueck")
-  check(math.abs(s2.fee - 20) < 0.01 and math.abs(s2.cost - 20) < 0.01, "0.15: Gebuehr anteilig: 2 von 10 eingestellten Stueck tragen 20c")
+  check(math.abs(s2.paid - 20) < 0.01 and math.abs(s2.dep - 20) < 0.01 and math.abs(s2.cost - 20) < 0.01 and math.abs(s2.profit - 340) < 0.01,
+    "0.21: Einzahlung anteilig: 2 von 10 eingestellten Stueck, 20c kommen mit dem Erloes zurueck")
   -- 0.17.3: Schnellkauf, Zahlungen mit der Menge des naechsten Kaufs (echte Daten Magiestoff). 30 Stueck fuer 9900c
   realm.moves = {
     { t = t0 + 1, c = C, k = "ahbuy", id = 7777, m = -9000, q = 2 },
@@ -2625,17 +2644,24 @@ end)()
   realm.moves = {}
   realm.lotBase = { untilT = time() + 1000, chars = { [T] = {
       lots = { [8174] = { { t = 1, n = 4, c = 100, b = 0, a = 100, h = "f" }, { t = 2, n = 2, c = 150, b = 0, a = 150, h = "n" },
-                          { t = 3, n = 3, c = 80, s = true } } },
-      fee = { [8174] = 20 } } },
+                          { t = 3, n = 3, c = 80, s = true } }, [8176] = { { t = 1, n = 2, c = 10 } } },
+      fee = { [8174] = 20, [8176] = 6 }, listed = { [8176] = 2 } } },
     transit = { [G] = { [8174] = { { t = 1, n = 1, c = 50 } } } } }
   Co.Invalidate()
   local i2 = Co.Info(8174, T)
-  check(realm.lotBase.v == 2 and realm.lotBase.chars[T].stock[8174] and i2.n == 9 and math.abs(i2.value - 700) < 0.01
-    and math.abs(i2.loot - 3) < 0.01 and i2.sn == 3 and math.abs(i2.acost - 700) < 0.01, "0.20: lotBase umgerechnet: Posten zusammengezaehlt, Startbestand kostet 0")
+  check(realm.lotBase.v == 3 and realm.lotBase.chars[T].stock[8174] and i2.n == 9 and math.abs(i2.value - 720) < 0.01
+    and math.abs(i2.loot - 3) < 0.01 and i2.sn == 3 and math.abs(i2.acost - 720) < 0.01, "0.21: lotBase umgerechnet: Posten zusammengezaehlt, Startbestand kostet 0, offene Gebuehren in den Kosten")
   local hl = mod:HouseLots(T)
-  check(hl[8174] and hl[8174].f == 4 and hl[8174].n == 2 and Co.OpenFee(8174, T) == 20, "0.20: Haus und offene Gebuehren bleiben")
+  check(hl[8174] and hl[8174].f == 4 and hl[8174].n == 2 and Co.Running(8174, T) == nil and Co.Running(8176, T) == 6,
+    "0.21: Haus bleibt, Gebuehren mit Stueck im Auktionshaus bleiben Einzahlung")
   local ig = Co.Info(8174, G)
   check(ig and ig.n == 1 and math.abs(ig.avg - 50) < 0.01, "0.20: unterwegs umgerechnet")
+  -- Stand von 0.20.0 (v = 2): nur die offenen Gebuehren wandern in die Kosten
+  realm.lotBase = { v = 2, untilT = time() + 1000, chars = { [T] = { stock = { [8177] = { n = 2, k = 100, b = 0, a = 100, hf = 0, hn = 0, s = 0 } },
+    fee = { [8177] = 10 }, listed = {} } }, transit = {} }
+  Co.Invalidate()
+  local v2 = Co.Info(8177, T)
+  check(realm.lotBase.v == 3 and math.abs(v2.value - 110) < 0.01 and Co.Running(8177, T) == nil, "0.21: Stand von 0.20.0: offene Gebuehren in die Kosten")
   realm.lotBase = nil
   for name in pairs(realm.chars) do realm.chars[name] = nil end
   for name, c in pairs(keepChars) do realm.chars[name] = c end

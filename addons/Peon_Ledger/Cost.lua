@@ -10,7 +10,9 @@
 -- Bewegung verworfen (ns.Cost.dirty). Werden Bewegungen nach 90 Tagen zu Wochensummen, uebernimmt Absorb ihren Stand
 -- vorher in realms[Realm].lotBase (ab 0.20 in der Form C.BASE_V, aeltere Staende rechnet C.ConvertBase einmal um).
 --
--- fee[itemID] = offene Gebuehren (Einstellgebuehren, Abbruchkosten), mindern den Gewinn des naechsten Verkaufs.
+-- fee[itemID] = Einzahlung laufender Auktionen (ab 0.21, Konzept D). Verkauft: Sie kommt mit dem Erloes zurueck und ist
+-- weder Kosten noch Gewinn. Abgelaufen oder abgebrochen: Sie ist verloren und kommt mit den Abbruchkosten in die Kosten
+-- k des Gegenstands, ohne Bestand ist sie sofort Verlust (r.lost). Bis 0.20 offene Gebuehren fuer den naechsten Verkauf.
 -- res[Eintrag] = Ergebnis je Bewegung: { sale, cost, fee, profit, miss, special } | { use } | { unit } | { general } | { mat } | { gone }
 --
 -- Ab 0.15 (Konzept Peon_Ledger_Buch_AH.md): b = Beute in Stueck, a = Kosten aus Kaeufen im Auktionshaus. Hergestelltes
@@ -172,29 +174,20 @@ local function Take(st, id, n)
 end
 C.Take = Take
 
--- Anteil der offenen Gebuehren fuer q Stueck, die nicht ueber das Auktionshaus gehen (ab 0.16.3): nach dem Bestand
--- vor dem Abgang, beim letzten Bestand alles. Rueckgabe Betrag (aus st.fee entnommen), 0 ohne Gebuehren.
-local function FeeShare(st, id, q, stock)
-    local open = id and st.fee[id] or 0
-    if open <= 0 then return 0 end
-    q = math.max(q or 1, 1)
-    local part = (stock > q) and open * q / stock or open
-    st.fee[id] = (open - part > 0.5) and (open - part) or nil
-    return part
-end
-
 -- Bestand weg ohne Verkauf (ab 0.16.3): verbraucht, hergestellt, zerstoert, gehandelt, an andere verschickt. Ist
--- danach kein Stueck mehr da, sind die offenen Gebuehren verloren und mindern den Handelsgewinn (r.lost).
+-- danach kein Stueck mehr da, kann auch keins mehr im Auktionshaus stehen: Die Einzahlungen sind verloren und mindern
+-- den Handelsgewinn (r.lost).
 local function LoseFee(st, id, r)
     if not id or Stock(st, id) > 0 then return end
     local open = st.fee[id]
     if not Num(open) or open < 0.5 then return end
     st.fee[id] = nil
+    st.listed[id] = nil
     r.lost = (r.lost or 0) + open
 end
 
--- Offene Gebuehren fuer q verkaufte Stueck (ab 0.15): anteilig nach den Stueck, die im Auktionshaus stehen
--- (eingestellt minus zurueck minus verkauft). Vorher nahm der erste Verkauf alle Gebuehren des Gegenstands.
+-- Einzahlung fuer q Stueck, die das Auktionshaus verlassen (verkauft, abgelaufen, abgebrochen, ab 0.15): anteilig nach
+-- den Stueck, die dort stehen (eingestellt minus zurueck minus verkauft). Rueckgabe Betrag (aus st.fee entnommen).
 local function TakeFee(st, id, q)
     local open = st.fee[id] or 0
     local listed = st.listed[id] or 0
@@ -203,6 +196,19 @@ local function TakeFee(st, id, q)
     st.fee[id] = (open - part > 0.5) and (open - part) or nil
     st.listed[id] = math.max(0, listed - q)
     return part
+end
+
+-- Verlorene Gebuehren (ab 0.21, Konzept D): in die Kosten k des Gegenstands, der Durchschnitt steigt. Ohne Bestand sind
+-- sie sofort Verlust. Rueckgabe Ergebnis fuer die Bewegung: { feeK } oder { lost }
+local function LoseInto(st, id, amount)
+    if not Num(amount) or amount < 0.5 then return nil end
+    local rec = id and st.stock[id]
+    if rec and rec.n > 0 then
+        rec.k = rec.k + amount
+        rec.a = (rec.a or 0) + amount   -- das Gold floss im Auktionshaus (Ueberleitung im Buch)
+        return { feeK = amount }
+    end
+    return { lost = amount }
 end
 
 -- Beuteanteil und AH-Kosten eines Postens bis 0.19 (nur noch fuer den Uebergang von lotBase). Alte Posten ohne b:
@@ -217,20 +223,22 @@ function C.Deposit(e)
     return math.max(0, e.m - e.gross + (Num(e.cut) and e.cut or 0))
 end
 
--- Ergebnis eines Verkaufs (ab 0.15): cnt = verkaufte Stueck, cost/miss/loot/acost aus Take, fee = offene Gebuehren
--- des Gegenstands, dep = Einzahlung zurueck (im Betrag m enthalten). Stueck ohne Posten zaehlen als Beute.
---   Beuteanteil lam = Beute in Stueck / Stueck. Erloes, Einzahlung und Gebuehren teilen sich nach lam:
---   Handelsteil (m - fee) * (1 - lam) - cost = profit, Beuteteil (m - fee) * lam = loot. Die Kosten gehoeren ganz
+-- Ergebnis eines Verkaufs (ab 0.15): cnt = verkaufte Stueck, cost/miss/loot/acost aus Take. Stueck ohne Bestand
+-- zaehlen als Beute. Beuteanteil lam = Beute in Stueck / Stueck. Der Erloes teilt sich nach lam:
+--   Handelsteil (m - dep) * (1 - lam) - cost = profit, Beuteteil (m - dep) * lam = loot. Die Kosten gehoeren ganz
 --   zum Handel. sale = true, wenn es einen Handelsteil gibt.
-local function SaleResult(m, cnt, cost, miss, loot, acost, fee, dep)
+-- Ab 0.21 (Konzept D): paid = Einzahlung dieser Auktion (aus fee entnommen), dep = Einzahlung zurueck. Die Einzahlung
+-- ist weder Kosten noch Gewinn: Erloes ist m - dep. Ohne Rechnung (dep 0) gilt die entnommene Einzahlung als zurueck.
+local function SaleResult(m, cnt, cost, miss, loot, acost, paid, dep)
     cnt = math.max(cnt or 1, 1)
-    cost, miss, fee, dep = cost or 0, miss or 0, fee or 0, dep or 0
+    cost, miss, paid, dep = cost or 0, miss or 0, paid or 0, dep or 0
+    if dep <= 0 then dep = math.min(paid, math.max(0, m)) end
     local lam = math.min(1, math.max(0, ((loot or 0) + miss) / cnt))
     if lam > 0.999 and cost < 0.5 then lam = 1 end
     if lam < 0.001 then lam = 0 end
     local rev = m - dep
-    local r = { cost = cost, acost = acost or 0, fee = fee, dep = dep, miss = miss, lootShare = lam,
-                loot = (m - fee) * lam, profit = (m - fee) * (1 - lam) - cost }
+    local r = { cost = cost, acost = acost or 0, fee = 0, paid = paid, dep = dep, miss = miss, lootShare = lam,
+                loot = rev * lam, profit = rev * (1 - lam) - cost }
     if lam < 1 then r.sale = true end
     if lam > 0 then r.special = rev * lam end   -- (bis 0.14 Sondereinnahme) fuer das Postfenster
     return r
@@ -252,7 +260,7 @@ function C.TradeProfit(r)
     if type(r) ~= "table" then return 0 end
     if r.general then return -r.general end
     if r.lootShare then return r.profit or 0 end
-    -- ab 0.16.3: offene Gebuehren ohne Bestand (lost), ab 0.20 Kosten, deren Bestand ohne Abgang weg ist (gone)
+    -- ab 0.16.3: Gebuehren ohne Bestand (lost), ab 0.20 Kosten, deren Bestand ohne Abgang weg ist (gone)
     if r.lost or r.gone then return -(r.lost or 0) - (r.gone or 0) end
     return 0
 end
@@ -474,17 +482,11 @@ end
 local function Twink(st, e, id, n)
     if not id or n == 0 then return end
     if n < 0 then
-        local stock = Stock(st, id)
         local part, left = Split(st.stock, id, -n)
         if left > 0 then part.n, part.b = part.n + left, part.b + left end   -- ohne Bestand: Kosten 0 (wie beim Verkauf)
         local to = e.x
         if type(to) ~= "string" or to == "" then return end
-        -- ab 0.16.3: offene Gebuehren wandern anteilig mit zum Empfaenger
-        local fee = FeeShare(st, id, -n, stock)
-        if fee > 0 then
-            local rx = Char(st, to)
-            rx.fee[id] = (rx.fee[id] or 0) + fee
-        end
+        -- ab 0.21: Einzahlungen bleiben bei den Auktionen des Absenders (0.16.3 bis 0.20 wanderten offene Gebuehren mit)
         local tr = st.transit[to]
         if not tr then tr = {}; st.transit[to] = tr end
         Merge(tr, id, part)
@@ -511,9 +513,12 @@ function C.Apply(st, e, groups)
     if k == "twink" then Twink(st, e, id, n); return end
     if k == "aucfix" then return end   -- ab 0.15: gepaarte Abweichung durch Einstellen, aendert keinen Bestand
     if k == "posted" or k == "ahback" or k == "ahreturn" then   -- Umbuchung
-        -- ab 0.15: Stueck im Auktionshaus zaehlen (Gebuehren anteilig je Stueck)
+        -- ab 0.15: Stueck im Auktionshaus zaehlen (Einzahlung anteilig je Stueck)
         if id and k == "posted" and n < 0 then st.listed[id] = (st.listed[id] or 0) - n
-        elseif id and n > 0 then st.listed[id] = math.max(0, (st.listed[id] or 0) - n) end
+        elseif id and n > 0 then
+            -- ab 0.21: abgelaufen oder abgebrochen, die Einzahlung dieser Stueck ist verloren und geht in die Kosten
+            st.res[e] = LoseInto(st, id, TakeFee(st, id, n))
+        end
         return
     end
     if k == "diff" or k == "fix" then
@@ -527,7 +532,10 @@ function C.Apply(st, e, groups)
         return
     end
     if k == "ahfee" then
-        if id then st.fee[id] = (st.fee[id] or 0) - m
+        -- Einzahlung: laeuft mit der Auktion (ab 0.21). Abbruchkosten sind sofort verloren und gehen in die Kosten,
+        -- ohne Gegenstand bleiben sie eine Ausgabe (general).
+        if id and e.x == L.MV_X_CANCEL then st.res[e] = LoseInto(st, id, -m)
+        elseif id then st.fee[id] = (st.fee[id] or 0) - m
         else st.res[e] = { general = -m } end
         return
     end
@@ -560,12 +568,12 @@ function C.Apply(st, e, groups)
             st.res[e] = { unit = unit }
         elseif id and n < 0 then
             -- ab 0.15: Handelsteil zaehlt als "Ware an Haendler" zum Handelsgewinn, Beuteteil zum Haendler
-            -- ab 0.16.3: offene Gebuehren anteilig nach dem Bestand (vorher blieben sie beim Gegenstand liegen)
-            local fee = FeeShare(st, id, -n, Stock(st, id))
+            -- ab 0.21 ohne Gebuehren (verlorene stecken in den Kosten, laufende gehoeren zur Auktion)
             local cost, miss, loot, acost = Take(st, id, -n)
             local got = m > 0 and m or 0
-            st.res[e] = SaleResult(got, -n, cost, miss, loot, acost, fee, 0)
+            st.res[e] = SaleResult(got, -n, cost, miss, loot, acost, 0, 0)
             st.res[e].vendor = true
+            LoseFee(st, id, st.res[e])
         end
         return
     end
@@ -742,9 +750,34 @@ end
 -- lotBase einmal in die neue Form umrechnen (ab 0.20): { v = 2, untilT, chars = { [Name] = { stock, fee, listed } },
 -- transit = { [Empfaenger] = { [itemID] = Bestand } } }. Altes Format bis 0.8 (accountweit: lots, fee) geht an den
 -- eingeloggten Charakter.
-C.BASE_V = 2
+-- Ab 0.21 (v = 3): Offene Gebuehren bis 0.20 gehen in die Kosten des Gegenstands. Nur was zu Stueck im Auktionshaus
+-- gehoeren kann (listed), bleibt Einzahlung laufender Auktionen.
+C.BASE_V = 3
+local function FeesIntoCost(x)
+    local keep = {}
+    for id, f in pairs(type(x.fee) == "table" and x.fee or {}) do
+        if Num(f) and f >= 0.5 then
+            local rec = x.stock[id]
+            if Num(x.listed[id]) and x.listed[id] > 0 then keep[id] = f
+            elseif rec and Num(rec.n) and rec.n > 0 then rec.k, rec.a = (rec.k or 0) + f, (rec.a or 0) + f end
+        end
+    end
+    x.fee = keep
+end
+
 function C.ConvertBase(base)
     if type(base) ~= "table" or base.v == C.BASE_V then return base end
+    if base.v == 2 then
+        for _, x in pairs(type(base.chars) == "table" and base.chars or {}) do
+            if type(x) == "table" then
+                x.stock = type(x.stock) == "table" and x.stock or {}
+                x.listed = type(x.listed) == "table" and x.listed or {}
+                FeesIntoCost(x)
+            end
+        end
+        base.v = C.BASE_V
+        return base
+    end
     local out = { v = C.BASE_V, untilT = base.untilT, chars = {}, transit = {} }
     if type(base.chars) == "table" then
         for c, x in pairs(base.chars) do
@@ -757,6 +790,7 @@ function C.ConvertBase(base)
     elseif type(base.lots) == "table" then
         out.chars[ns.CharName()] = { stock = StockFromLots(base.lots), fee = type(base.fee) == "table" and base.fee or {}, listed = {} }
     end
+    for _, x in pairs(out.chars) do FeesIntoCost(x) end
     return out
 end
 
@@ -1093,11 +1127,9 @@ function C.ByChar(id)
     return list
 end
 
--- Offene Gebuehren (ab 0.16, Wunsch KarloDerBaer): Einstellgebuehren und Abbruchkosten, die noch keinem Verkauf
--- angerechnet sind (z. B. abgelaufene Auktionen). char wie bei C.Info ("*" = alle Charaktere).
--- Rueckgabe gesamt, je Stueck des Bestands (oder nil ohne Bestand); nil ohne offene Gebuehren.
--- Die Gebuehren stecken nicht in den Kosten je Stueck, Ledger zieht sie beim naechsten Verkauf vom Gewinn ab.
-function C.OpenFee(id, char)
+-- Einzahlung laufender Auktionen (ab 0.21, ersetzt die offenen Gebuehren von 0.16): char wie bei C.Info ("*" = alle
+-- Charaktere). Rueckgabe Betrag oder nil ohne Einzahlung. Verlorene Gebuehren stecken in den Kosten je Stueck.
+function C.Running(id, char)
     char = char or ns.CharName()
     local st, sum = C.State(), 0
     for c, x in pairs(st.chars) do
@@ -1107,9 +1139,7 @@ function C.OpenFee(id, char)
         end
     end
     if sum < 0.5 then return nil end
-    local info = C.Info(id, char)
-    local per = info and info.n > 0 and sum / info.n or nil
-    return sum, per
+    return sum
 end
 
 function C.Result(e) return C.State().res[e] end
