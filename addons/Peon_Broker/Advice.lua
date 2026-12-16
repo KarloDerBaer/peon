@@ -272,9 +272,10 @@ function A.ShowButtons(b, prices)
 end
 
 -- Moeglicher Gewinn (ab 0.99.1): Erloes nach Gebuehr minus Einkauf. Einkauf je Stueck aus dem Posten, sonst aus
--- Peon_Ledger. Ohne Einkauf zaehlt der Erloes ganz. Ab 0.100 (Wunsch KarloDerBaer) zaehlen offene
--- Einstellgebuehren laut Peon_Ledger (abgelaufene oder abgebrochene Auktionen) je Stueck mit.
--- Rueckgabe { gain, cost, fee } oder nil (ohne Erloes)
+-- Peon_Ledger. Ohne Einkauf zaehlt der Erloes ganz. 0.100 bis 0.187 zaehlten offene Einstellgebuehren laut
+-- Peon_Ledger je Stueck mit. Ab 0.188 (Konzept Peon_Ledger_Durchschnitt.md) stecken verlorene Gebuehren schon im
+-- Durchschnitt aus Ledger, so rechnet der Gewinn wie Ledger: Erloes nach Anteil minus Ø mal Stueck.
+-- Rueckgabe { gain, cost } oder nil (ohne Erloes)
 function A.Profit(r, lot)
     if not (r and Num(r.net)) then return nil end
     local qty = r.qty or 1
@@ -283,10 +284,7 @@ function A.Profit(r, lot)
     -- ab 0.140: Durchschnitt des Bestands statt Kosten des naechsten Stuecks (Board KarloDerBaer 26.11.2026)
     if not Num(unit) and id and ns.Item and ns.Item.AvgCost then unit = ns.Item.AvgCost(id) end
     local cost = Num(unit) and math.floor(unit * qty + 0.5) or nil
-    local per = id and ns.Item and ns.Item.OpenFee and ns.Item.OpenFee(id) or nil
-    local fee = Num(per) and math.floor(per * qty + 0.5) or nil
-    if fee and fee <= 0 then fee = nil end
-    return { gain = math.floor(r.net + 0.5) - (cost or 0) - (fee or 0), cost = cost, fee = fee }
+    return { gain = math.floor(r.net + 0.5) - (cost or 0), cost = cost }
 end
 
 function A.Show(sf, r, isNeutral)
@@ -312,7 +310,6 @@ function A.Show(sf, r, isNeutral)
         local v = col .. Money(math.abs(g.gain)) .. "|r"
         if g.cost then v = v .. "  |cff999999" .. L.ADV_PROFIT_COST:format(Money(g.cost)) .. "|r"
         else v = v .. "  |cff999999" .. L.ADV_PROFIT_NOCOST .. "|r" end
-        if g.fee then v = v .. " |cff999999" .. L.ADV_PROFIT_FEE:format(Money(g.fee)) .. "|r" end
         Row(L.ADV_ROW_PROFIT, v)
     end
     -- ab 0.67 (H3): Posten zum Gegenstand: Einsatz, Ziel, Warnung (ab 0.99 Knopf "Ziel" rechts)

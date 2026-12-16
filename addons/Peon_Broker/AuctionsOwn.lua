@@ -366,7 +366,35 @@ function O.SideValues(rows)
     end
     local d = O.Day() or {}
     return { n = n, under = under, value = value, sold = sold, soldValue = math.floor(soldValue + 0.5),
-             dayPosted = d.posted or 0, daySold = d.sold or 0, dayCancelled = d.cancelled or 0, dayGain = d.gain or 0 }
+             dayPosted = d.posted or 0, daySold = d.sold or 0, dayCancelled = d.cancelled or 0, dayGain = O.DayGain(rows, d) }
+end
+
+-- Beginn des heutigen Tags (Mitternacht)
+function O.DayStart(t)
+    local x = date("*t", t or time())
+    return time({ year = x.year, month = x.month, day = x.day, hour = 0 })
+end
+
+-- Gewinn heute (ab 0.188, Konzept Peon_Ledger_Durchschnitt.md): mit Peon_Ledger die Gewinne der heute abgeholten
+-- Verkaeufe aus Ledger (Erloes minus Kosten, wie im Buch), dazu fuer heute verkaufte Auktionen, deren Gold noch
+-- unterwegs ist, die Schaetzung wie bisher (Advice.Profit). Ohne Ledger die eigene Summe beim Verkauf.
+function O.DayGain(rows, d)
+    d = d or O.Day() or {}
+    local from = O.DayStart()
+    local led = ns.Item and ns.Item.SaleProfit and ns.Item.SaleProfit(from) or nil
+    if not led then return d.gain or 0 end
+    local way, cut = 0, ns.Data.Cut()
+    for _, r in ipairs(rows or {}) do
+        local seen = r.sold and r.id ~= nil and type(d.seen) == "table" and d.seen[r.id]
+        local gross = seen and Num(seen) and seen >= from and O.SoldGross(r) or nil
+        if gross then
+            local net = gross * (1 - cut)
+            local lot = ns.Lots and ns.Lots.ForKey(r.key) or nil
+            local g = ns.Advice and ns.Advice.Profit({ net = net, qty = r.qty or 1, key = r.key }, lot) or nil
+            way = way + ((g and Num(g.gain)) and g.gain or math.floor(net + 0.5))
+        end
+    end
+    return math.floor(led + way + 0.5)
 end
 
 function O.UpdateSide(rows, s)

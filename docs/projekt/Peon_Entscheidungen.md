@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Broker mit dem Gewinn aus Ledger, Bauabschnitt 4 (Broker 0.188.0, Ledger 0.23.0)
+
+- **Neue Schnittstelle `mod:SaleProfit`** in Ledger statt Rechnung in Broker (Claude): So kommt der Gewinn unter „Heute“ aus derselben Rechnung wie das Buch.
+- **„Heute“ zählt Ledger ab dem Abholen**, heute verkaufte Auktionen mit Gold unterwegs als Schätzung dazu (Claude): Ledger bucht einen Verkauf erst mit dem Gold aus der Post. Gestern verkauft und heute abgeholt zählt heute.
+
 ## 16.12.2026: Gewinn überall Erlös minus Kosten, Bauabschnitt 3 (Ledger 0.22.0)
 
 - **Auktionen von vor dem Neustart des Buchs zählen mit Kosten 0** voll als Gewinn, davon Beute (Claude): Wie Beute ist ihr Einkauf unbekannt.

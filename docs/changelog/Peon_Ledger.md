@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.23.0
+
+Kurz: Peon Broker kann jetzt den Gewinn deiner heutigen Verkäufe aus Ledger lesen.
+
+- 0.23.0 (16.12.2026, Konzept `Peon_Ledger_Durchschnitt.md` Bauabschnitt 4, KarloDerBaer):
+  - **Neu, Schnittstelle `mod:SaleProfit(from, char)`**: Gewinn und Anzahl der Verkäufe im Auktionshaus seit `from`, Erlös minus Kosten wie im Buch. Ohne Charakter der eingeloggte, mit `"*"` alle. Broker nutzt sie für den Gewinn unter Auktionen „Heute“.
+  - Tests: Gewinn seit einem Zeitpunkt je Charakter und für alle (`tests/test_ledger.lua`).
+
 ## 0.22.0
 
 Kurz: Gewinn heißt jetzt überall Erlös minus Kosten. Beute kostet nichts und zählt beim Verkauf voll als Gewinn. Im Buch steht „AH: Gewinn“ mit den grauen Zeilen „davon Handel“ und „davon Beute“. Die Einstellung zur Reihenfolge der Kosten entfällt.

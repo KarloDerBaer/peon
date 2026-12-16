@@ -1856,6 +1856,9 @@ do
   check(math.abs(bk.trade - 3600) < 0.01 and math.abs(bk.ploot - 3200) < 0.01 and math.abs(bk.ptrade - 400) < 0.01
     and not bk.kinds.ahloot and math.abs(bk.kinds.ahsold.inc - 4800) < 0.01 and not bk.kinds.special,
     "0.22: Buch: AH-Gewinn 36s, davon Beute 32s und Handel 4s")
+  local sg, sn = mod:SaleProfit(t0, "Mirel Dorna")
+  check(math.abs(sg - 3600) < 0.01 and sn == 2 and math.abs(mod:SaleProfit(t0 + 25, "*") - 2100) < 0.01 and mod:SaleProfit(t0, "Niemand") == 0,
+    "0.23: mod:SaleProfit: Gewinn der Verkaeufe seit einem Zeitpunkt, je Charakter oder alle")
   check(select(2, ns.Cost.Peek(7001, 3)) == 0, "Vorschau ohne Entnahme")
   Peon.modules.broker = nil
   me.start, realm.moves, realm.lotBase = keepS, keepM, keepB

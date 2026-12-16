@@ -1,6 +1,6 @@
 # Peon_Ledger: Durchschnittskosten statt Posten
 
-Abgestimmt mit KarloDerBaer am 16.12.2026 nach der Besprechung der Zahlen in Broker und Ledger (Obsidian-Canvas Broker und Ledger). Umgesetzt: Bauabschnitt 1 in Ledger 0.20.0, Bauabschnitt 2 in Ledger 0.21.0, Bauabschnitt 3 in Ledger 0.22.0.
+Abgestimmt mit KarloDerBaer am 16.12.2026 nach der Besprechung der Zahlen in Broker und Ledger (Obsidian-Canvas Broker und Ledger). Umgesetzt: Bauabschnitt 1 in Ledger 0.20.0, Bauabschnitt 2 in Ledger 0.21.0, Bauabschnitt 3 in Ledger 0.22.0, Bauabschnitt 4 in Broker 0.188.0 mit Ledger 0.23.0.
 
 ## 1. Ziel
 

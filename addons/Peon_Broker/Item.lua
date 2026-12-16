@@ -99,12 +99,13 @@ function P.AvgCost(id)
     return nil
 end
 
--- Offene Einstellgebuehren je Stueck laut Peon_Ledger (ab 0.100, Ledger 0.16) oder nil
-function P.OpenFee(id)
+-- ab 0.188: Gewinn der Verkaeufe im Auktionshaus seit from laut Peon_Ledger (mod:SaleProfit, Ledger 0.23) des
+-- eingeloggten Charakters, oder nil ohne Ledger. 0.100 bis 0.187 stand hier P.OpenFee (Ledger liefert ab 0.21 nil).
+function P.SaleProfit(from)
     local led = P.Ledger()
-    if not led or type(led.OpenFee) ~= "function" then return nil end
-    local ok, _, per = pcall(led.OpenFee, led, id)
-    if ok and Num(per) and per > 0 then return per end
+    if not led or type(led.SaleProfit) ~= "function" then return nil end
+    local ok, gain = pcall(led.SaleProfit, led, from)
+    if ok and Num(gain) then return gain end
     return nil
 end
 

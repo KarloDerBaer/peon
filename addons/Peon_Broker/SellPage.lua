@@ -781,7 +781,6 @@ function S.GainTip()
         local per = (g.qty and g.qty > 0) and Money(math.floor(g.cost / g.qty + 0.5)) or "-"
         lines[#lines + 1] = L.SELL_PAGE_TIP_COST:format(per, Money(g.cost))
     else lines[#lines + 1] = GREY .. L.ADV_PROFIT_NOCOST .. "|r" end
-    if g.fee then lines[#lines + 1] = L.SELL_PAGE_TIP_FEE:format(Money(g.fee)) end
     lines[#lines + 1] = L.SELL_PAGE_TIP_GAIN:format(ns.Radar.SignedMoney(g.gain))
     lines[#lines + 1] = GREY .. L.SELL_PAGE_TIP_DEPOSIT .. "|r"
     return lines

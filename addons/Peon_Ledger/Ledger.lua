@@ -160,6 +160,21 @@ function mod:SalesSince(id, from)
     return ns.Last.Sales(id, from)
 end
 
+-- ab 0.23: Gewinn der Verkaeufe im Auktionshaus seit from (time()), Erloes minus Kosten wie im Buch (Beute zaehlt
+-- voll). char: Name, nil = eingeloggter Charakter, "*" = alle. Rueckgabe: Gewinn, Anzahl Verkaeufe
+function mod:SaleProfit(from, char)
+    if not (ns.Cost and ns.Moves) then return nil end
+    char = char or ns.CharName()
+    local gain, n = 0, 0
+    for _, e in ipairs(ns.Moves.List() or {}) do
+        if e.k == "ahsold" and (e.t or 0) >= (from or 0) and (char == "*" or e.c == char) then
+            local r = ns.Cost.Result(e)
+            if r and r.sale and type(r.profit) == "number" then gain, n = gain + r.profit, n + 1 end
+        end
+    end
+    return gain, n
+end
+
 -- Gegenstand zeigen (ab 0.14): Seite Gegenstand in Broker, ohne Broker der Reiter Charaktere mit Suche (ab 0.18)
 function mod:ShowItem(id)
     if type(id) ~= "number" then return end

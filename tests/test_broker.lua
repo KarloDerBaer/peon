@@ -1768,27 +1768,19 @@ end)()
       g = A.Profit({ net = 950.4, qty = 1 }, nil)
       check(g and g.cost == nil and g.gain == 950, "0.99.1: ohne Einkauf zaehlt der Erloes ganz")
       check(A.Profit({ qty = 1 }, nil) == nil, "0.99.1: ohne Erloes kein Gewinn")
-      do   -- ab 0.100: offene Einstellgebuehren je Stueck aus Peon_Ledger
-        local saved = ns.Item.OpenFee
-        ns.Item.OpenFee = function() return 15 end
+      do   -- ab 0.188: keine eigenen Gebuehren mehr, verlorene Gebuehren stecken im Durchschnitt aus Ledger
         g = A.Profit({ net = 2850, qty = 2, key = 2589 }, { cost = 2076, qty = 2 })
-        check(g and g.fee == 30 and g.gain == 744, "0.100: Gewinn minus offene Gebuehren (2 x 15c)")
-        ns.Item.OpenFee = function() return nil end
-        g = A.Profit({ net = 2850, qty = 2, key = 2589 }, { cost = 2076, qty = 2 })
-        check(g and g.fee == nil and g.gain == 774, "0.100: ohne offene Gebuehren wie bisher")
-        ns.Item.OpenFee = saved
+        check(g and g.fee == nil and g.gain == 774 and ns.Item.OpenFee == nil, "0.188: Gewinn = Erloes nach Anteil minus Kosten, ohne offene Gebuehren")
       end
       do   -- ab 0.140: ohne Posten der Durchschnitt des Bestands aus Ledger, nicht das naechste Stueck
         local keepL = Peon.modules.ledger
         Peon.modules.ledger = { Cost = function() return 313, 511, 586 end }
-        local savedFee = ns.Item.OpenFee
-        ns.Item.OpenFee = function() return nil end
         g = A.Profit({ net = 1500, qty = 2, key = 4304 }, nil)
         check(g and g.cost == 1022 and g.gain == 478, "0.140: Gewinn mit dem Durchschnitt (2 x 5s 11c)")
         Peon.modules.ledger = { Cost = function() return 313 end }
         g = A.Profit({ net = 1500, qty = 2, key = 4304 }, nil)
         check(g and g.cost == 626, "0.140: ohne Durchschnitt das naechste Stueck")
-        Peon.modules.ledger, ns.Item.OpenFee = keepL, savedFee
+        Peon.modules.ledger = keepL
       end
     end
     GetTime = function() return now end
@@ -3868,6 +3860,17 @@ end)()
   local dv = O.SideValues(ns.Auctions.rows)
   check(dv.dayPosted == 2 and dv.dayCancelled == 1 and dv.daySold == 1 and dv.dayGain > 0,
     "0.145: Heute zaehlt Auktionen, Abgebrochen und jede verkaufte Auktion einmal: " .. dv.daySold .. ", Gewinn " .. tostring(dv.dayGain))
+  do   -- ab 0.188: mit Peon_Ledger die abgeholten Gewinne aus Ledger, dazu die Schaetzung fuer heute Verkauftes unterwegs
+    local keepL, asked = Peon.modules.ledger, nil
+    Peon.modules.ledger = { SaleProfit = function(_, from) asked = from; return 1234, 2 end }
+    local lv = O.SideValues(ns.Auctions.rows)
+    check(asked == O.DayStart() and lv.dayGain == 1234 + dv.dayGain, "0.188: Heute = Gewinn aus Ledger seit Mitternacht plus Verkauftes unterwegs: " .. tostring(lv.dayGain))
+    local seenT = O.Day().seen[33]
+    O.Day().seen[33] = O.DayStart() - 60
+    check(O.SideValues(ns.Auctions.rows).dayGain == 1234, "0.188: gestern Verkauftes zaehlt erst mit dem Abholen in Ledger")
+    O.Day().seen[33] = seenT
+    Peon.modules.ledger = keepL
+  end
   mod.char.aucDay.day = mod.char.aucDay.day - 1
   check(O.SideValues(ns.Auctions.rows).dayPosted == 0 and O.Day().seen[33], "0.145: neuer Tag beginnt bei 0, gezaehlte Verkaeufe bleiben gemerkt")
   O.UpdateSide(ns.Auctions.rows)

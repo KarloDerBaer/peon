@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.188.0
+
+Kurz: Der mögliche Gewinn im Verkaufen rechnet jetzt wie Ledger: Erlös nach Anteil minus Durchschnittskosten, ohne eigene Gebühren. Der Gewinn unter „Heute“ bei den Auktionen kommt aus Ledger.
+
+- 0.188.0 (16.12.2026, Konzept `Peon_Ledger_Durchschnitt.md` Bauabschnitt 4, KarloDerBaer):
+  - **Entfernt, offene Gebühren je Stück** im möglichen Gewinn (`Advice.Profit`), in der Empfehlung und im Tooltip des Gewinns im Verkaufen (`Item.OpenFee`). Verlorene Gebühren stecken ab Ledger 0.21 schon im Durchschnitt.
+  - **Geändert, Auktionen „Heute“** (`AuctionsOwn.DayGain`): Mit Peon_Ledger 0.23 zählt der Gewinn der heute abgeholten Verkäufe aus Ledger (`mod:SaleProfit`, Erlös minus Kosten wie im Buch). Für heute verkaufte Auktionen, deren Gold noch unterwegs ist, bleibt die Schätzung wie bisher. Ohne Ledger wie bisher.
+  - Geprüft: Markttausch liest `mod:HouseLots` weiter mit Stück je Haus (`f`, `n`), die Kosten aus `mod:Cost` (erster Wert jetzt der Durchschnitt).
+  - Tests: Gewinn ohne Gebühren, Heute mit Gewinn aus Ledger und Verkauftem unterwegs, gestern Verkauftes erst mit dem Abholen (`tests/test_broker.lua`).
+
 ## 0.187.0
 
 Kurz: Die Einkaufsliste „Nach Rezept“ gehört jetzt zu jedem Charakter einzeln. Jeder Charakter sieht und füllt nur seine eigenen Aufträge.
