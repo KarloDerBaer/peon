@@ -119,21 +119,6 @@ function O.Changed()
     if B and B.view then B.Refresh() elseif B then B.UpdateBadge() end
 end
 
--- Bedarf aller Auftraege: { [id] = Stueck }, Reihenfolge der ersten Nennung
-function O.Need()
-    local need, order = {}, {}
-    for _, e in ipairs(O.List()) do
-        for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
-            local q = type(e.m) == "table" and tonumber(e.m[id])
-            if q then
-                if not need[id] then order[#order + 1] = id end
-                need[id] = (need[id] or 0) + q * (tonumber(e.count) or 1)
-            end
-        end
-    end
-    return need, order
-end
-
 function O.Stock(id) return ns.Buy.Stock(id) end
 
 function O.Way(id, stock)
@@ -144,13 +129,160 @@ function O.Way(id, stock)
     return left
 end
 
--- Was fuer alle Auftraege zusammen noch fehlt (nil, wenn kein Auftrag den Gegenstand braucht)
+-- Preis je Stueck fuer die Rechnung: guenstigstes Angebot (live oder Scan), Haendler wenn guenstiger.
+-- Rueckgabe: Preis, vom Haendler (true), live abgefragt (true)
+function O.Price(id)
+    local B = ns.Buy
+    local e = ns.Data.Lookup(id)
+    local live = B and B.live and B.live[id]
+    local levels = live and live.rows or ns.Data.ParseLevels(type(e) == "table" and e.lv)
+    local cheapest
+    for _, r in ipairs(levels or {}) do
+        if (r.qty - math.min(r.own or 0, r.qty)) > 0 and (not cheapest or r.price < cheapest) then cheapest = r.price end
+    end
+    local vp = ns.Merchant and ns.Merchant.Price(id)
+    if vp and (not cheapest or vp < cheapest) then return vp, true, live ~= nil end
+    return cheapest, false, live ~= nil
+end
+
+-- ab 0.184 (Bauabschnitt 2): Rezept fuer einen Gegenstand aus Peon_Profession (mod:RecipeFor, ab Profession 0.10.0),
+-- Rezepte aller eigenen Charaktere. nil ohne Profession oder ohne Rezept.
+O.MAX_DEPTH = 3   -- so viele Stufen Zutaten stehen hoechstens unter dem Auftrag
+function O.RecipeFor(id)
+    local p = Peon.GetModule and Peon:GetModule("profession")
+    if type(p) ~= "table" or type(p.RecipeFor) ~= "function" then return nil end
+    local ok, rec = pcall(p.RecipeFor, p, id)
+    if ok and type(rec) == "table" and type(rec.m) == "table" and type(rec.o) == "table" then return rec end
+    return nil
+end
+
+-- Kaufen oder Herstellen: gespeichert je Auftrag in e.how[id] ("buy" oder "craft"). Ohne Wahl der guenstigere Weg:
+-- Herstellen, wenn die Zutaten zu Kaufpreisen je Stueck weniger kosten als der Kauf (oder es nichts zu kaufen gibt).
+function O.SetHow(orderId, id, how)
+    local e = O.Find(orderId)
+    id = tonumber(id)
+    if not (e and id) or (how ~= "buy" and how ~= "craft" and how ~= nil) then return false end
+    if type(e.how) ~= "table" then e.how = {} end
+    if e.how[id] == how then return false end
+    e.how[id] = how
+    if not next(e.how) then e.how = nil end
+    O.Changed()
+    return true
+end
+
+function O.CraftUnit(rec, price)
+    local sum = 0
+    for _, sid in ipairs(rec.o) do
+        local p = price(sid)
+        if not p then return nil end
+        sum = sum + p * rec.m[sid]
+    end
+    return sum / (tonumber(rec.n) or 1)
+end
+
+-- Plan aller Auftraege. Zeilen: je Auftrag eine Kopfzeile, darunter seine Zutaten (depth 1), bei Herstellen deren
+-- Zutaten eine Stufe tiefer. pos haelt die Reihenfolge. Der aeltere Auftrag bekommt Vorrat und unterwegs zuerst.
+--   Kopfzeile: kind "order", wish = Anzahl, need = Zahl der Zeilen zum Kaufen, die noch fehlen, cost = etwa die Kosten
+--   Zutat:     kind "mat", wish = Bedarf, need = was nach Vorrat fehlt, how = "buy" oder "craft", canCraft, by,
+--              crafts = so oft herstellen, auto = ohne eigene Wahl
+-- buy[id] = was zu kaufen ist (Summe der Zeilen zum Kaufen), total[id] = Bedarf dieser Zeilen
+function O.Plan(price)
+    price = price or function(id) return (O.Price(id)) end
+    local rows, pool, pos, recs = {}, {}, 0, {}
+    local buy, total = {}, {}
+    local function Rec(id)
+        if recs[id] == nil then recs[id] = O.RecipeFor(id) or false end
+        return recs[id] or nil
+    end
+    local function Pool(id)
+        if pool[id] == nil then
+            local stock = O.Stock(id)
+            pool[id] = stock + O.Way(id, stock)
+        end
+        return pool[id]
+    end
+    local list = {}
+    for _, e in ipairs(O.List()) do list[#list + 1] = e end
+    table.sort(list, function(a, b) return (tonumber(a.t) or 0) < (tonumber(b.t) or 0) end)
+
+    -- eine Zutat mit Bedarf want. Rueckgabe: Kosten, Preis fehlt, Zahl der Zeilen zum Kaufen mit Fehlt
+    local function Expand(e, id, want, depth, seen)
+        pos = pos + 1
+        local have = Pool(id)
+        local take = math.min(have, want)
+        pool[id] = have - take
+        local r = { kind = "mat", order = e.id, key = id, pos = pos, depth = depth, wish = want, need = want - take }
+        rows[#rows + 1] = r
+        local rec = depth < O.MAX_DEPTH and not seen[id] and id ~= e.out and Rec(id) or nil
+        local how = "buy"
+        if rec then
+            r.canCraft, r.by, r.recipe = true, rec.by, rec.r
+            local own = type(e.how) == "table" and e.how[id] or nil
+            if own then how = own
+            else
+                r.auto = true
+                local cu, bp = O.CraftUnit(rec, price), price(id)
+                if cu and (not bp or cu < bp) then how = "craft" end
+            end
+        end
+        r.how = how
+        r.done = r.need == 0
+        if how == "craft" then
+            if r.need <= 0 then return 0, false, 0 end
+            local crafts = math.ceil(r.need / (tonumber(rec.n) or 1))
+            r.crafts = crafts
+            local sub = {}
+            for k, v in pairs(seen) do sub[k] = v end
+            sub[id] = true
+            local cost, noPrice, n = 0, false, 0
+            for _, sid in ipairs(rec.o) do
+                local c, np, k = Expand(e, sid, rec.m[sid] * crafts, depth + 1, sub)
+                cost, noPrice, n = cost + c, noPrice or np, n + k
+            end
+            r.cost = cost
+            return cost, noPrice, n
+        end
+        buy[id] = (buy[id] or 0) + r.need
+        total[id] = (total[id] or 0) + want
+        if r.need <= 0 then return 0, false, 0 end
+        local p = price(id)
+        if p then return p * r.need, false, 1 end
+        return 0, true, 1
+    end
+
+    for _, e in ipairs(list) do
+        pos = pos + 1
+        local head = { kind = "order", order = e.id, key = e.out, pos = pos, wish = e.count, need = 0,
+                       name = (e.name or "?") .. " x" .. tostring(e.count or 1) }
+        rows[#rows + 1] = head
+        local cost, noPrice, missing = 0, false, 0
+        for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
+            local q = type(e.m) == "table" and tonumber(e.m[id])
+            if q then
+                local c, np, n = Expand(e, id, q * (tonumber(e.count) or 1), 1, {})
+                cost, noPrice, missing = cost + c, noPrice or np, missing + n
+            end
+        end
+        head.need = missing
+        head.cost = missing > 0 and cost or nil
+        head.costPart = noPrice
+        head.done = missing == 0
+    end
+    return { rows = rows, buy = buy, total = total }
+end
+
+function O.Rows(price) return O.Plan(price).rows end
+
+-- Bedarf aller Zeilen zum Kaufen: { [id] = Stueck }
+function O.Need() return O.Plan().total end
+
+-- Was fuer alle Auftraege zusammen noch zu kaufen ist (nil, wenn kein Auftrag den Gegenstand kaufen muss)
 function O.Missing(key)
     local id = ns.Data.ItemID(key)
-    local need = id and O.Need()[id]
-    if not need then return nil end
-    local stock = O.Stock(id)
-    return math.max(0, need - stock - O.Way(id, stock))
+    if not id then return nil end
+    local p = O.Plan()
+    if p.total[id] == nil then return nil end
+    return p.buy[id] or 0
 end
 
 -- Kauf verbuchen (aus Buy.OnPurchase): hoechstens was den Auftraegen fehlt. Rueckgabe: verbuchte Menge
@@ -164,53 +296,6 @@ function O.OnPurchase(id, qty)
     if w and type(w.way) == "table" then w.way.q, w.way.t = w.way.q + n, time()
     else ways[id] = { way = { q = n, base = O.Stock(id), t = time() } } end
     return n
-end
-
--- Zeilen der Ansicht: je Auftrag eine Kopfzeile, darunter seine Zutaten. pos haelt die Reihenfolge.
--- Kopfzeile: kind "order", wish = Anzahl, need = Zahl der Zutaten, die noch fehlen, cost = etwa die Kosten dafuer.
--- Zutat: kind "mat", wish = Bedarf dieses Auftrags, need = was ihm nach Vorrat und unterwegs noch fehlt.
-function O.Rows(price)
-    local rows, pool, pos = {}, {}, 0
-    local list = {}
-    for _, e in ipairs(O.List()) do list[#list + 1] = e end
-    table.sort(list, function(a, b) return (tonumber(a.t) or 0) < (tonumber(b.t) or 0) end)
-    local function Pool(id)
-        if pool[id] == nil then
-            local stock = O.Stock(id)
-            pool[id] = stock + O.Way(id, stock)
-        end
-        return pool[id]
-    end
-    for _, e in ipairs(list) do
-        pos = pos + 1
-        local head = { kind = "order", order = e.id, key = e.out, pos = pos, wish = e.count, need = 0,
-                       name = (e.name or "?") .. " x" .. tostring(e.count or 1) }
-        rows[#rows + 1] = head
-        local missing, cost, noPrice = 0, 0, false
-        for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
-            local q = type(e.m) == "table" and tonumber(e.m[id])
-            if q then
-                pos = pos + 1
-                local want = q * (tonumber(e.count) or 1)
-                local have = Pool(id)
-                local take = math.min(have, want)
-                pool[id] = have - take
-                local r = { kind = "mat", order = e.id, key = id, pos = pos, wish = want, need = want - take }
-                r.done = r.need == 0
-                if r.need > 0 then
-                    missing = missing + 1
-                    local p = price and price(id)
-                    if p then cost = cost + p * r.need else noPrice = true end
-                end
-                rows[#rows + 1] = r
-            end
-        end
-        head.need = missing
-        head.cost = missing > 0 and cost or nil
-        head.costPart = noPrice
-        head.done = missing == 0
-    end
-    return rows
 end
 
 ---------------------------------------------------------------------------

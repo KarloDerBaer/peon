@@ -9,6 +9,7 @@
 --   mod:Professions()      -> { { key, name, icon, skill, max } } Berufe des eingeloggten Charakters
 --   mod:Step(key, skill)   -> Schritt der Route fuer diese Stufe (Tabelle aus Routes.lua) oder nil
 --   mod:CraftTooltip(id)   -> Text Material und Gewinn fuer ein erlerntes Rezept (ab 0.2.0, fuer Brokers Tooltip)
+--   mod:RecipeFor(id)      -> Rezept fuer einen Gegenstand aus den Rezepten aller eigenen Charaktere (ab 0.10.0, Broker)
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -188,6 +189,9 @@ function mod:Professions() return ns.ReadProfessions() end
 function mod:Step(key, skill) return ns.Guide and ns.Guide.StepAt(key, skill) end
 -- Ab 0.2.0 (fuer den Tooltip von Peon_Broker): "Material 1g 20s · Gewinn +35s" fuer ein erlerntes Rezept, sonst nil
 function mod:CraftTooltip(itemID) return ns.Craft and ns.Craft.TooltipText(itemID) end
+-- Ab 0.10.0 (fuer Peon_Broker, Auftraege): Rezept fuer einen Gegenstand aus den Rezepten aller eigenen Charaktere
+-- { r, out, n, m = { [id] = Menge }, o, by = { Namen }, prof, mine } oder nil (Codex.lua)
+function mod:RecipeFor(itemID) return ns.Codex and ns.Codex.RecipeFor(itemID) end
 
 -- Geld: "1g 20s 5c" (mit Muenzbildern, wenn das Spiel sie kennt)
 function ns.Money(c)

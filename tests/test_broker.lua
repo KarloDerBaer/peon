@@ -8370,4 +8370,67 @@ end)()
   B.Refresh()
 end)()
 
+-- ===== 0.184: Auftraege, Zutaten selbst herstellen (Rezepte aus Peon_Profession) =====
+;(function()
+  local B, O = ns.Buy, ns.Orders
+  local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders
+  local keepRec, keepPrice, keepSel = O.RecipeFor, O.Price, B.selected
+  local STOCK = { [5001] = 0, [5002] = 4, [5003] = 0, [5004] = 0 }
+  ns.Stock.Counts = function(id) local n = STOCK[id] or 0 return n, 0, n, 0 end
+  local PRICE = { [5001] = 1000, [5002] = 100, [5003] = 50, [5004] = 10 }
+  O.Price = function(id) return PRICE[id], false, true end
+  -- 5001 (Zwischenstufe) aus 2 x 5002 und 1 x 5003, ergibt 1. 5003 aus 5004 (zweite Stufe), 5004 aus 5003 (Kreis)
+  local REC = {
+    [5001] = { r = 9001, out = 5001, n = 1, m = { [5002] = 2, [5003] = 1 }, o = { 5002, 5003 }, by = { "Twink-Welt" } },
+    [5003] = { r = 9003, out = 5003, n = 5, m = { [5004] = 2 }, o = { 5004 }, by = { "Ich-Welt" } },
+    [5004] = { r = 9004, out = 5004, n = 1, m = { [5003] = 1 }, o = { 5003 }, by = { "Ich-Welt" } },
+  }
+  O.RecipeFor = function(id) return REC[id] end
+  mod.acc.orders, mod.acc.orderWays = {}, {}
+  mod:AddOrder({ r = 7000, out = 7001, name = "Ruestung", mats = { { id = 5001, q = 3 } }, count = 1 })
+  local p = O.Plan()
+  local r1 = p.rows[2]
+  check(r1.key == 5001 and r1.canCraft and r1.auto and r1.how == "craft" and r1.crafts == 3, "0.184: guenstiger selbst herstellen (2x100+1x... statt 1000)")
+  check(p.rows[3].key == 5002 and p.rows[3].depth == 2 and p.rows[3].wish == 6 and p.rows[3].need == 2, "0.184: Zutaten der Zwischenstufe eine Stufe tiefer, Vorrat zaehlt")
+  local r3 = p.rows[4]
+  check(r3.key == 5003 and r3.wish == 3 and r3.how == "craft" and r3.crafts == 1, "0.184: zweite Stufe, 5 je Herstellung: einmal herstellen")
+  check(p.rows[5].key == 5004 and p.rows[5].depth == 3 and p.rows[5].wish == 2 and not p.rows[5].canCraft, "0.184: hoechstens drei Stufen, kein Kreis")
+  check(p.buy[5001] == nil and p.buy[5002] == 2 and p.buy[5004] == 2, "0.184: gekauft werden nur die Zeilen zum Kaufen")
+  check(p.rows[1].need == 2 and p.rows[1].cost == 2 * 100 + 2 * 10, "0.184: Kopfzeile zaehlt nur zu Kaufendes")
+  check(O.Missing(5001) == nil and O.Missing(5002) == 2, "0.184: Herstellen ist nichts fuer das Einkaufen")
+  -- eigene Wahl: kaufen
+  local id = O.List()[1].id
+  check(O.SetHow(id, 5001, "buy") and O.List()[1].how[5001] == "buy", "0.184: Wahl je Auftrag gespeichert")
+  p = O.Plan()
+  check(#p.rows == 2 and p.rows[2].how == "buy" and not p.rows[2].auto and p.buy[5001] == 3, "0.184: Kaufen statt Herstellen")
+  O.SetHow(id, 5001, nil)
+  check(O.List()[1].how == nil and O.Plan().rows[2].how == "craft", "0.184: ohne Wahl wieder der guenstigere Weg")
+  PRICE[5001] = 150
+  check(O.Plan().rows[2].how == "buy", "0.184: Kaufen, wenn es guenstiger ist")
+  PRICE[5001] = nil
+  check(O.Plan().rows[2].how == "craft", "0.184: nichts zu kaufen: herstellen")
+  PRICE[5001], PRICE[5003] = 1000, nil
+  check(O.Plan().rows[2].how == "buy", "0.184: Preis einer Zutat fehlt: kaufen")
+  PRICE[5003] = 50
+  STOCK[5001] = 3
+  p = O.Plan()
+  check(#p.rows == 2 and p.rows[2].how == "craft" and p.rows[2].done, "0.184: Zwischenstufe im Vorrat: nichts herzustellen")
+  STOCK[5001] = 0
+  -- Ansicht: Haken Selbst herstellen
+  mod.char.listOrders = true
+  B.Refresh()
+  local items = B.itemList:GetItems()
+  check(items[2].name:find(ns.L.ORD_CRAFT_MARK, 1, true) and items[3].name:find("^      "), "0.184: Herstellen markiert, Zutaten tiefer eingerueckt")
+  check(B.ToShop(items[2]) == false, "0.184: Herstellen oeffnet kein Einkaufen")
+  B.Select(items[2])
+  check(B.craftCheck.shown and B.craftCheck:GetChecked() and B.craftBy.text:find("Twink-Welt", 1, true), "0.184: Haken Selbst herstellen mit Rezept bei")
+  B.craftCheck:SetChecked(false)
+  B.craftCheck.scripts.OnClick(B.craftCheck)
+  check(O.List()[1].how and O.List()[1].how[5001] == "buy" and #B.itemList:GetItems() == 2, "0.184: Haken aus kauft die Zwischenstufe")
+  check(B.craftCheck.shown and not B.craftCheck:GetChecked(), "0.184: Zeile bleibt gewaehlt")
+  ns.Stock.Counts, mod.acc.orders, mod.acc.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
+  O.RecipeFor, O.Price, B.selected = keepRec, keepPrice, keepSel
+  B.Refresh()
+end)()
+
 print("ALLE TESTS OK")

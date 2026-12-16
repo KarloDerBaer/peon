@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.10.0
+
+Kurz: Peon Broker erfährt jetzt, welche Zutaten deine Charaktere selbst herstellen können.
+
+- 0.10.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Bauabschnitt 2, KarloDerBaer):
+  - **Neu, `mod:RecipeFor(itemID)` (`Codex.RecipeFor`):** Rezept für einen Gegenstand aus den erlernten Rezepten aller eigenen Charaktere (Codex), mit Zutaten, Menge je Herstellung und „Rezept bei“. Ein Rezept des eingeloggten Charakters geht vor. Verzeichnis nach Ergebnis (`Codex.byOut`), neu gebaut nach dem Lesen der Rezepte und nach `/prof vergessen`.
+  - Tests: Rezept des Charakters, eines Twinks, ohne Zutaten (`test_profession.lua`).
+
 ## 0.9.0
 
 Kurz: „Auf Einkaufsliste“ im Berufsfenster legt jetzt einen Auftrag in Peon Broker an. Du findest ihn dort im Reiter Listen unter „Nach Rezept“.

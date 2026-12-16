@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 16.12.2026: Selbst herstellen in Nach Rezept (Broker 0.184.0, Profession 0.10.0)
+
+- **Günstigerer Weg** (Claude, im Rahmen der Freigabe): Herstellen, wenn die Zutaten zu Kaufpreisen je Stück weniger kosten als der Kauf oder es den Gegenstand nicht zu kaufen gibt. Fehlt der Preis einer Zutat, wird gekauft. Verglichen wird nur eine Stufe, die Zutaten zählen mit ihrem Kaufpreis.
+- **Mehrere Rezepte für denselben Gegenstand:** Ein Rezept des eingeloggten Charakters geht vor, sonst das mit der kleinsten Nummer (Claude).
+- **Wahl je Auftrag**, nicht für alle Aufträge zugleich, wie im Konzept „je Zeile“ (Claude).
+
 ## 16.12.2026: Einkaufsliste nach Rezept (Broker 0.183.0, Profession 0.9.0)
 
 - **Konzept `Peon_Broker_Einkaufsliste_Rezept.md` freigegeben** (KarloDerBaer): Aufträge in einer eigenen Ansicht „Nach Rezept“ im Reiter Listen. Selbst herstellen nimmt zuerst den günstigeren Weg, je Zeile umschaltbar, mit den Rezepten aller eigenen Charaktere. „Auf die Liste“ im Berufsfenster legt einen Auftrag an. Beim Kaufen gelten die bestehenden Preisgrenzen. Der Manager bleibt vorerst außen vor.

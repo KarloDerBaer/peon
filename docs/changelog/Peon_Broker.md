@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.184.0
+
+Kurz: In „Nach Rezept“ erkennt Broker Zutaten, die einer deiner Charaktere selbst herstellen kann. Er nimmt den günstigeren Weg und listet bei Herstellen deren Zutaten darunter. Anklicken und „Selbst herstellen“ ändert die Wahl.
+
+- 0.184.0 (16.12.2026, Konzept `Peon_Broker_Einkaufsliste_Rezept.md` Bauabschnitt 2, KarloDerBaer):
+  - **Neu, selbst herstellen (`Orders.Plan`, `Orders.RecipeFor`):** Rezepte aller eigenen Charaktere kommen aus Peon_Profession (`mod:RecipeFor`, ab Profession 0.10.0). Ohne eigene Wahl stellt Broker her, wenn die Zutaten zu Kaufpreisen je Stück weniger kosten als der Kauf oder es nichts zu kaufen gibt. Fehlt der Preis einer Zutat, wird gekauft. Höchstens drei Stufen Zutaten, Kreise werden erkannt.
+  - Zeilen zum Herstellen sind grün markiert („herstellen“), ihre Zutaten stehen eine Stufe tiefer eingerückt. Gezählt wird mit dem Vorrat der Zwischenstufe und der Menge je Herstellung. Spalte Günstigstes: Kosten der Zutaten. Kopfzeile und Einkaufen zählen nur, was zu kaufen ist.
+  - Zeile wählen: Haken „Selbst herstellen“ mit „Rezept bei“, gespeichert je Auftrag (`how`). Der Tooltip sagt, ob Broker gewählt hat oder du.
+  - Tests: Plan mit Herstellen, Stufen, Kreis, Wahl, Preise, Vorrat, Haken (`test_broker.lua`).
+
 ## 0.183.0
 
 Kurz: Neu im Reiter Listen ist die Ansicht „Nach Rezept“. Dort steht jedes Rezept, das du im Berufsfenster auf die Liste gesetzt hast, mit seinen Zutaten und dem, was noch fehlt.

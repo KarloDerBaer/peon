@@ -469,24 +469,13 @@ function B.OrdersOn()
     return ns.Orders ~= nil and type(mod.char) == "table" and mod.char.listOrders == true
 end
 
--- ab 0.183: Zeilen der Ansicht Nach Rezept mit Name, Symbol, Hoechstpreis und Guenstigstem wie in den Listen
+-- ab 0.183: Zeilen der Ansicht Nach Rezept mit Name, Symbol, Hoechstpreis und Guenstigstem wie in den Listen.
+-- ab 0.184: Zutaten zum Herstellen gruen markiert, ihre Zutaten eine Stufe tiefer eingerueckt, Preis = Kosten der Zutaten.
+B.ORD_INDENT = "   "
 function B.OrderRows()
     local O = ns.Orders
-    local need = O.Need()
-    local function Best(id)
-        local e = ns.Data.Lookup(id)
-        local live = B.live[id]
-        local levels = live and live.rows or ns.Data.ParseLevels(type(e) == "table" and e.lv)
-        local cheapest
-        for _, r in ipairs(levels) do
-            if (r.qty - math.min(r.own or 0, r.qty)) > 0 and (not cheapest or r.price < cheapest) then cheapest = r.price end
-        end
-        local vp = ns.Merchant and ns.Merchant.Price(id)
-        if vp and (not cheapest or vp < cheapest) then return vp, true, live ~= nil end
-        return cheapest, false, live ~= nil
-    end
-    local rows = O.Rows(function(id) return (Best(id)) end)
-    for _, r in ipairs(rows) do
+    local plan = O.Plan()
+    for _, r in ipairs(plan.rows) do
         local e = r.key and ns.Data.Lookup(r.key)
         r.icon = B.Icon(r.key)
         if r.kind == "order" then
@@ -494,18 +483,23 @@ function B.OrderRows()
             r.live = true
         else
             local nm = ns.Data.ItemName(r.key, e) or ns.GetItemInfo(r.key) or ("#" .. tostring(r.key))
-            r.name = "   " .. nm
             r.lname = W.Lower(nm)
-            r.limit = B.LimitOf(r.key, nil)
-            r.best, r.bestVendor, r.live = Best(r.key)
-            r.total = need[r.key]
             r.stock = B.Stock(r.key)
             local w = O.Ways()[r.key]
             r.way = w and B.Way(w, r.key, r.stock) or 0
-            if r.bestVendor then r.vendorP = r.best end
+            if r.how == "craft" then
+                r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. nm .. " " .. GREEN .. L.ORD_CRAFT_MARK .. "|r"
+                r.best, r.bestVendor, r.live = r.cost, false, true
+            else
+                r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. nm
+                r.limit = B.LimitOf(r.key, nil)
+                r.best, r.bestVendor, r.live = O.Price(r.key)
+                r.total = plan.total[r.key]
+                if r.bestVendor then r.vendorP = r.best end
+            end
         end
     end
-    return rows
+    return plan.rows
 end
 
 function B.ListRows(list)
@@ -1146,7 +1140,20 @@ function B.UpdateView()
     -- ab 0.183: in Nach Rezept nur die Anzahl eines Auftrags (Kopfzeile), Zutaten ohne Einstellungen
     local orders = B.OrdersOn()
     if B.countRow then B.countRow:SetShown(false); B.countBox:SetShown(false) end
-    if orders and row and row.kind == "order" then
+    if B.craftCheck then B.craftCheck:SetShown(false); B.craftBy:SetShown(false) end
+    if orders and row and row.kind == "mat" and row.canCraft then
+        -- ab 0.184: Zutat, die ein eigener Charakter herstellen kann: Haken Herstellen
+        B.itemBar:Show()
+        if B.wishRow then B.wishRow:SetShown(false) end
+        B.wishBox:SetShown(false)
+        if B.upRow then B.upRow:SetShown(false) end
+        if B.upBox then B.upBox:SetShown(false) end
+        B.SyncWishSlider(nil)
+        B.craftCheck:SetShown(true)
+        B.craftCheck:SetChecked(row.how == "craft")
+        B.craftBy:SetShown(true)
+        B.craftBy:SetText(GREY .. L.ORD_BY:format(table.concat(row.by or {}, ", ")) .. "|r")
+    elseif orders and row and row.kind == "order" then
         B.itemBar:Show()
         B.filling = true
         local o = ns.Orders.Find(row.order)
@@ -1320,8 +1327,9 @@ end
 -- ab 0.136: Doppelklick: im Einkaufen oeffnen, die Menge steht auf dem, was in dieser Liste noch fehlt
 function B.ToShop(r)
     if B.OrdersOn() then   -- ab 0.183: Zutat eines Auftrags, Menge = was allen Auftraegen fehlt
-        if not (r and r.kind == "mat") then return false end
-        return ns.Go.Focus({ key = r.key, name = r.name, from = "list", list = "orders" })
+        if not (r and r.kind == "mat" and r.how ~= "craft") then return false end   -- ab 0.184: Herstellen kauft nicht
+        local nm = ns.Data.ItemName(r.key, ns.Data.Lookup(r.key)) or ns.GetItemInfo(r.key)
+        return ns.Go.Focus({ key = r.key, name = nm or r.name, from = "list", list = "orders" })
     end
     local cur = B.CurrentList()
     if not (r and cur) then return false end
@@ -1358,6 +1366,17 @@ function B.RowTooltip(row, r)
         if r.vendorP then GT:AddLine(L.BUY_TIP_VENDOR:format(Money(r.vendorP)), 0.4, 0.73, 1) end
         if r.done then GT:AddLine(L.BUY_TIP_DONE, 0.7, 0.7, 0.7, true) end
         if r.kind == "mat" and Num(r.total) and r.total ~= r.wish then GT:AddLine(L.ORD_TIP_TOTAL:format(r.total), 0.85, 0.85, 0.85, true) end
+        -- ab 0.184: Herstellen oder herstellbar
+        if r.how == "craft" then
+            if Num(r.crafts) then GT:AddLine(L.ORD_TIP_CRAFT:format(r.crafts), 0.4, 0.9, 0.4, true) end
+            GT:AddLine(L.ORD_BY:format(table.concat(r.by or {}, ", ")), 0.7, 0.7, 0.7, true)
+            GT:AddLine(r.auto and L.ORD_TIP_AUTO or L.ORD_TIP_OWN, 0.6, 0.6, 0.6, true)
+            return
+        end
+        if r.canCraft then
+            GT:AddLine(L.ORD_TIP_CAN:format(table.concat(r.by or {}, ", ")), 0.4, 0.9, 0.4, true)
+            GT:AddLine(r.auto and L.ORD_TIP_AUTO or L.ORD_TIP_OWN, 0.6, 0.6, 0.6, true)
+        end
         GT:AddLine(L.BUY_TIP_DOUBLE, 0.6, 0.6, 0.6, true)
     end)
 end
@@ -1473,6 +1492,17 @@ function B.Build(c)
     B.countRow = UI.FormRow(ib, L.ORD_F_COUNT, B.countBox, B.FORM_X, -34, L.ORD_F_COUNT_SUB)
     B.countBox:SetScript("OnEditFocusLost", function(self) B.SetWish(self:GetText() or "") end)
     B.countRow:SetShown(false); B.countBox:SetShown(false)
+    -- ab 0.184: Zutat selbst herstellen statt kaufen (je Auftrag)
+    B.craftCheck = UI.Check(ib, L.ORD_F_CRAFT, false, function(on)
+        local r = B.selected
+        if not (B.OrdersOn() and r and r.kind == "mat" and r.canCraft) then return end
+        mod:Call("Einkaufsliste", ns.Orders.SetHow, r.order, r.key, on and "craft" or "buy")
+    end, { L.ORD_F_CRAFT, L.ORD_F_CRAFT_TIP })
+    B.craftCheck:SetPoint("TOPLEFT", 20, -32)
+    B.craftBy = UI.Text(ib, "small", "")
+    B.craftBy:SetPoint("TOPLEFT", 26, -64)
+    B.craftBy:SetWidth(B.LEFT_W - 40)
+    B.craftCheck:SetShown(false); B.craftBy:SetShown(false)
     -- ab 0.68 (H4, Konzept 6.6): Beobachtung mit Grenze nach oben ("verkaufen ab"), an der Stelle des Ziels
     B.upBox = UI.Input(ib, 80)
     B.upRow = UI.FormRow(ib, L.BUY_F_UP, B.upBox, B.FORM_X, -34, L.BUY_F_UP_SUB)

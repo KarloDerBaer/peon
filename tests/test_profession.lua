@@ -917,6 +917,16 @@ end)()
   check(mod.db.recipes[171][101] == nil and mod.db.recipes[171][777], "0.5.0: vergessen nimmt nur diesen Charakter heraus")
   fire("TRADE_SKILL_SHOW")
   check(mod.db.recipes[171][101].by["Testchar-Welt"], "0.5.0: danach neu gemerkt")
+  -- 0.10.0: Rezept fuer einen Gegenstand (fuer Brokers Auftraege), alle eigenen Charaktere
+  local r101 = mod:RecipeFor(5997)
+  check(r101 and r101.r == 101 and r101.mine == true and r101.out == 5997 and next(r101.m) and #r101.o > 0, "0.10.0: Rezept des eingeloggten Charakters")
+  check(mod:RecipeFor(7777) == nil and mod:RecipeFor(424242) == nil, "0.10.0: ohne Zutaten oder ohne Rezept nil")
+  mod.db.recipes[171][778] = { out = 7778, n = 2, m = { 2449, 3, 2447, 1 }, by = { ["Twink-Welt"] = true } }
+  ns.Codex.byOut = nil
+  local r778 = mod:RecipeFor(7778)
+  check(r778 and r778.mine == false and r778.n == 2 and r778.m[2449] == 3 and r778.o[1] == 2449 and r778.by[1] == "Twink-Welt", "0.10.0: Rezept eines Twinks mit Menge je Herstellung")
+  mod.db.recipes[171][778] = nil
+  ns.Codex.byOut = nil
   mod.db.codexMode = "recipes"
   ns.Window.Select("guide")
 end)()

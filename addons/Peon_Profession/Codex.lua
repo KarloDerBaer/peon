@@ -65,6 +65,7 @@ function C.Learned(key, list)
         e.out, e.n, e.m, e.name = rec.out, rec.n, rec.m, rec.name or e.name
         Tbl(e, "by")[me] = true
     end
+    C.byOut = nil   -- ab 0.10.0: Verzeichnis nach Ergebnis neu bauen
     for id, e in pairs(all) do   -- nicht mehr erlernt (oder frueher falsch gemerkt)
         if type(e) == "table" and type(e.by) == "table" and e.by[me] and not list[id] then
             e.by[me] = nil
@@ -77,6 +78,7 @@ end
 function C.ForgetMe()
     local me = C.Me()
     if not me then return end
+    C.byOut = nil
     for _, all in pairs(DB("recipes")) do
         if type(all) == "table" then
             for id, e in pairs(all) do
@@ -87,6 +89,64 @@ function C.ForgetMe()
             end
         end
     end
+end
+
+---------------------------------------------------------------------------
+-- ab 0.10.0 (Broker 0.184, Einkaufsliste nach Rezept Bauabschnitt 2): Rezept fuer einen Gegenstand aus den erlernten
+-- Rezepten aller eigenen Charaktere. Verzeichnis byOut[Ergebnis] = { { key, id }, ... }, gebaut beim ersten Fragen.
+---------------------------------------------------------------------------
+function C.ByOut()
+    if C.byOut then return C.byOut end
+    local idx = {}
+    for key, all in pairs(DB("recipes")) do
+        if type(all) == "table" then
+            for id, e in pairs(all) do
+                if type(e) == "table" and Num(e.out) and type(e.m) == "table" and type(e.by) == "table" and next(e.by) then
+                    local l = idx[e.out]
+                    if not l then l = {}; idx[e.out] = l end
+                    l[#l + 1] = { key = key, id = id }
+                end
+            end
+        end
+    end
+    C.byOut = idx
+    return idx
+end
+
+-- { r, out, n, m = { [id] = Menge }, o = Reihenfolge, by = { Namen }, prof, mine } oder nil.
+-- Bevorzugt ein Rezept des eingeloggten Charakters, sonst die kleinste Rezeptnummer.
+function C.RecipeFor(itemID)
+    itemID = tonumber(itemID)
+    local l = itemID and C.ByOut()[itemID]
+    if not l then return nil end
+    local me = C.Me()
+    local best, bestMine, bestId
+    for _, x in ipairs(l) do
+        local e = DB("recipes")[x.key] and DB("recipes")[x.key][x.id]
+        if type(e) == "table" and type(e.by) == "table" and next(e.by) then
+            local mine = me and e.by[me] and true or false
+            local nid = tonumber(x.id) or 0
+            if not best or (mine and not bestMine) or (mine == bestMine and nid < bestId) then
+                best, bestMine, bestId = { x = x, e = e }, mine, nid
+            end
+        end
+    end
+    if not best then return nil end
+    local e = best.e
+    local m, o = {}, {}
+    for i = 1, #e.m - 1, 2 do
+        local rid, q = e.m[i], e.m[i + 1]
+        if Num(rid) and Num(q) and q > 0 then
+            if not m[rid] then o[#o + 1] = rid end
+            m[rid] = (m[rid] or 0) + q
+        end
+    end
+    if not next(m) then return nil end
+    local by = {}
+    for name in pairs(e.by) do by[#by + 1] = name end
+    table.sort(by)
+    return { r = tonumber(best.x.id) or best.x.id, out = e.out, n = Num(e.n) and e.n > 0 and e.n or 1, m = m, o = o,
+             by = by, prof = best.x.key, mine = bestMine, name = e.name }
 end
 
 -- NPC unter der Maus oder im Gespraech: Nummer aus der GUID, Name, Ort des Spielers
