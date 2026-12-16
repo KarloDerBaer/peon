@@ -8,6 +8,8 @@
 -- Eine Serie laeuft, bis eine Stopp-Regel greift. Schliesst der NPC nach der Abgabe das Fenster (Marcy Baker),
 -- geht es beim naechsten Ansprechen von selbst weiter. Die Tribute-Taste spricht dann das Ziel an.
 -- Shift haelt immer an. Einstellungen und gemerkte Quests in PeonTributeDB.
+-- Ab 0.4.0 (T3, T4): Ruf der Fraktion und Belohnung (Waehrung oder Gegenstand) je Quest, Rufgrenze je Fraktion,
+-- feste Belohnung je Quest bei mehreren zur Wahl.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -25,9 +27,11 @@ local mod = Peon:NewModule(ADDON_NAME, {
         chat      = true,   -- Zusammenfassung im Chat
         panel     = true,   -- Schublade am NPC-Fenster
         open      = false,  -- Schublade ausgefahren (Standard: eingefahren, nur das Logo)
-        quests    = {},     -- [questID] = { title, npc, items = { { id, need, name } }, n, faction, choice }
+        quests    = {},     -- [questID] = { title, npc, items = { { id, need, name } }, n, faction, factionID,
+                            --   choice, choices = { name, ... }, rewards = { { kind, id, name, amount, icon } } }
+        repLimit  = {},     -- [Fraktion] = Rufstufe (5 Freundlich bis 8 Ehrfuerchtig), bei der die Serie anhaelt
     },
-    keepOnReset = { quests = true, open = true },
+    keepOnReset = { quests = true, open = true, repLimit = true },
     -- bis 0.2.0 hiess der Wert "collapsed" (Standard ausgefahren). Ab 0.3.0 startet die Schublade eingefahren.
     migrate  = function(m, acc) acc.collapsed = nil end,
     slash    = { "/tribute" },
@@ -53,6 +57,7 @@ ns.ctx = nil            -- "gossip", "greeting", "detail", "progress", "complete
 local run = nil         -- laufende Serie: { gen, count, rep, last, npc, waiting, wait, hinted }
 local gen = 0
 local lastProgress = nil   -- { id, items } aus dem letzten QUEST_PROGRESS (fuer "Merken" im Belohnungsfenster)
+local lastComplete = nil   -- { id, t } aus dem letzten QUEST_COMPLETE (Fraktion lernen, auch bei Abgabe von Hand)
 
 local function Known(id)
     local db = mod.db
@@ -64,7 +69,12 @@ function ns.IsRunning() return run ~= nil end
 function ns.RunCount() return run and run.count or 0 end
 function ns.IsWaiting() return run ~= nil and run.waiting == true end
 
-local function Refresh() if ns.RefreshPanel then ns.RefreshPanel() end end
+local function Refresh()
+    if ns.RefreshPanel then ns.RefreshPanel() end
+    local page = mod.page
+    if page and page.panel and page.panel:IsShown() then page:Refresh() end
+end
+ns.Refresh = Refresh
 
 local function NpcName() return UnitName and UnitName("npc") or nil end
 
@@ -110,6 +120,129 @@ local function FreeSlots()
         if (family or 0) == 0 then free = free + (n or 0) end
     end
     return free
+end
+
+---------------------------------------------------------------------------
+-- Ruf der Fraktion (T3). Die Fraktion kennt das Modul aus der Rufmeldung im Chat (Name),
+-- die ID sucht es einmal in der Ruf-Liste und merkt sie an der Quest.
+---------------------------------------------------------------------------
+local function RepData(id)
+    local R = rawget(_G, "C_Reputation")
+    if R and R.GetFactionDataByID then
+        local ok, d = pcall(R.GetFactionDataByID, id)
+        if ok and type(d) == "table" and d.name then return d end
+    end
+    local GetInfo = rawget(_G, "GetFactionInfoByID")
+    if GetInfo then
+        local name, _, reaction, low, high, cur = GetInfo(id)
+        if name then
+            return { name = name, factionID = id, reaction = reaction, currentReactionThreshold = low,
+                     nextReactionThreshold = high, currentStanding = cur }
+        end
+    end
+    return nil
+end
+
+local function FindFactionID(name)
+    local R = rawget(_G, "C_Reputation")
+    if R and R.GetWatchedFactionData then
+        local ok, d = pcall(R.GetWatchedFactionData)
+        if ok and type(d) == "table" and d.name == name and d.factionID then return d.factionID end
+    end
+    local n = (R and R.GetNumFactions and R.GetNumFactions()) or (GetNumFactions and GetNumFactions()) or 0
+    for i = 1, n do
+        local fname, id
+        if R and R.GetFactionDataByIndex then
+            local ok, d = pcall(R.GetFactionDataByIndex, i)
+            if ok and type(d) == "table" then fname, id = d.name, d.factionID end
+        elseif GetFactionInfo then
+            local r = { GetFactionInfo(i) }
+            fname, id = r[1], r[14]
+        end
+        if fname == name and id then return id end
+    end
+    return nil
+end
+
+function ns.StandingLabel(reaction)
+    if not reaction then return "?" end
+    return rawget(_G, "FACTION_STANDING_LABEL" .. reaction) or L["STANDING_" .. reaction] or tostring(reaction)
+end
+
+-- Ruf zu einer gemerkten Quest: { name, reaction, label, value, span } oder nil (Fraktion noch unbekannt)
+-- value/span: Stand innerhalb der Stufe, span 0 = hoechste Stufe
+function ns.RepInfo(q)
+    if not (q and q.faction) then return nil end
+    if not q.factionID then q.factionID = FindFactionID(q.faction) end
+    local d = q.factionID and RepData(q.factionID)
+    if not d then return nil end
+    local low, high, cur = tonumber(d.currentReactionThreshold), tonumber(d.nextReactionThreshold), tonumber(d.currentStanding)
+    local info = { name = d.name, reaction = d.reaction, label = ns.StandingLabel(d.reaction), value = 0, span = 0 }
+    if low and high and cur and high > low then info.value, info.span = cur - low, high - low end
+    return info
+end
+
+-- Rufgrenze der Fraktion erreicht? (Grenze in db.repLimit, 0 oder nil = keine)
+function ns.RepReached(q)
+    local limit = q and q.faction and mod.db.repLimit[q.faction]
+    if not limit or limit == 0 then return false end
+    local info = ns.RepInfo(q)
+    return info ~= nil and (info.reaction or 0) >= limit
+end
+
+---------------------------------------------------------------------------
+-- Belohnung (T3): Waehrung oder feste Gegenstaende aus dem Fenster QUEST_COMPLETE.
+-- Bei mehreren Belohnungen zur Wahl merkt sich das Modul die Namen fuer die Einstellungen.
+---------------------------------------------------------------------------
+local function ReadRewards()
+    local list = {}
+    local nCur = GetNumRewardCurrencies and GetNumRewardCurrencies() or 0
+    local QO = rawget(_G, "C_QuestOffer")
+    for i = 1, nCur do
+        local e
+        if QO and QO.GetQuestRewardCurrencyInfo then
+            local ok, info = pcall(QO.GetQuestRewardCurrencyInfo, "reward", i)
+            if ok and type(info) == "table" and info.name then
+                e = { kind = "currency", id = info.currencyID, name = info.name, icon = info.texture,
+                      amount = info.totalRewardAmount or info.baseRewardAmount or 0 }
+            end
+        end
+        if not e and GetQuestCurrencyInfo then
+            local name, icon, amount = GetQuestCurrencyInfo("reward", i)
+            if name then
+                local id = GetQuestCurrencyID and GetQuestCurrencyID("reward", i)
+                e = { kind = "currency", id = id, name = name, icon = icon, amount = amount or 0 }
+            end
+        end
+        if e then list[#list + 1] = e end
+    end
+    for i = 1, (GetNumQuestRewards and GetNumQuestRewards() or 0) do
+        local name, icon, amount = GetQuestItemInfo("reward", i)
+        local link = GetQuestItemLink and GetQuestItemLink("reward", i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        if name then list[#list + 1] = { kind = "item", id = id, name = name, icon = icon, amount = amount or 1 } end
+    end
+    return list
+end
+
+local function ReadChoices()
+    local list = {}
+    for i = 1, (GetNumQuestChoices and GetNumQuestChoices() or 0) do
+        list[i] = (GetQuestItemInfo("choice", i)) or ("#" .. i)
+    end
+    return list
+end
+
+-- Wie viel hat der Charakter von dieser Belohnung? nil = unbekannt
+function ns.Owned(r)
+    if not (r and r.id) then return nil end
+    if r.kind == "currency" then
+        local CI = rawget(_G, "C_CurrencyInfo")
+        if not (CI and CI.GetCurrencyInfo) then return nil end
+        local ok, info = pcall(CI.GetCurrencyInfo, r.id)
+        return ok and type(info) == "table" and info.quantity or nil
+    end
+    return ItemCount(r.id)
 end
 
 ---------------------------------------------------------------------------
@@ -178,6 +311,10 @@ function ns.Remember()
     local cur = ns.Current()
     if not cur or cur.known then return false end
     local q = { title = cur.title, npc = NpcName() or "?", n = 0, items = {} }
+    if ns.ctx == "complete" then
+        q.rewards = ReadRewards()
+        if (GetNumQuestChoices and GetNumQuestChoices() or 0) > 1 then q.choices = ReadChoices() end
+    end
     if ns.ctx == "progress" then
         q.items = ReadRequired()
     elseif lastProgress and lastProgress.id == cur.id then
@@ -262,6 +399,7 @@ local function Finish(reason)
     if mod.db.chat and r.count > 0 then
         local parts = { r.count == 1 and L.MSG_DONE1 or L.MSG_DONE:format(r.count) }
         for faction, amount in pairs(r.rep) do parts[#parts + 1] = L.MSG_REP:format(amount, faction) end
+        for _, g in ipairs(r.got) do parts[#parts + 1] = L.MSG_GOT:format(g.amount, g.name) end
         if reason and not QUIET[reason] then parts[#parts + 1] = StopText(reason) end
         mod:Print(table.concat(parts, ", "))
     elseif reason and not QUIET[reason] then
@@ -279,7 +417,7 @@ function ns.Start()
     if run then return true end
     if not ns.ctx then mod:Print(L.MSG_NO_NPC) return false end
     gen = gen + 1
-    run = { gen = gen, count = 0, rep = {}, npc = NpcName(), wait = 0 }
+    run = { gen = gen, count = 0, rep = {}, got = {}, npc = NpcName(), wait = 0 }
     mod:Dbg("Start bei " .. tostring(run.npc))
     Refresh()
     ns.Step()
@@ -309,6 +447,7 @@ function ns.Step(fromKey)
         local e = FindKnown()
         if not e then return Halt("none") end
         if (e.active and not e.complete) or ns.Possible(e.id) == 0 then return Halt("items") end
+        if ns.RepReached(Known(e.id)) then return Halt("rep") end
         Select(e)
         return true
     end
@@ -319,11 +458,13 @@ function ns.Step(fromKey)
 
     if ctx == "detail" then
         if ns.Possible(id) == 0 then return Halt("items") end
+        if ns.RepReached(q) then return Halt("rep") end
         mod:Dbg("Annehmen " .. id)
         AcceptQuest()
         return true
     elseif ctx == "progress" then
         if not IsQuestCompletable() then return Halt("items") end
+        if ns.RepReached(q) then return Halt("rep") end
         mod:Dbg("Abgeben " .. id)
         CompleteQuest()
         return true
@@ -341,7 +482,20 @@ function ns.Step(fromKey)
         mod:Dbg(("Belohnung %d, Wahl %d"):format(id, choice))
         -- erst zaehlen, dann abgeben: die naechsten Ereignisse koennen schon waehrend GetQuestReward kommen
         q.n = (q.n or 0) + 1
-        if run then run.count = run.count + 1; run.last = id end
+        if run then
+            run.count = run.count + 1; run.last = id
+            local got = {}
+            for _, r in ipairs(q.rewards or {}) do
+                if r.kind == "currency" or (r.kind == "item" and choices <= 1) then got[#got + 1] = r end
+            end
+            if choices > 1 and q.choices and q.choices[choice] then got[#got + 1] = { name = q.choices[choice], amount = 1 } end
+            for _, r in ipairs(got) do
+                local e
+                for _, x in ipairs(run.got) do if x.name == r.name then e = x end end
+                if not e then e = { name = r.name, amount = 0 }; run.got[#run.got + 1] = e end
+                e.amount = e.amount + (r.amount or 0)
+            end
+        end
         lastProgress = nil
         GetQuestReward(choice)
         return true
@@ -366,6 +520,14 @@ local function OnDialog(ctx)
         lastProgress = { id = id, items = items }
         local q = Known(id)
         if q and #items > 0 then q.items = items end      -- Anforderungen immer frisch halten
+    elseif ctx == "complete" then
+        local id = GetQuestID and GetQuestID()
+        lastComplete = { id = id, t = GetTime() }
+        local q = Known(id)
+        if q then
+            q.rewards = ReadRewards()
+            if (GetNumQuestChoices and GetNumQuestChoices() or 0) > 1 then q.choices = ReadChoices() end
+        end
     end
     -- anderer NPC: die Serie gehoert zum ersten NPC und endet still
     if run and run.npc and NpcName() and NpcName() ~= run.npc then Finish("none") end
@@ -422,15 +584,17 @@ local function RepPattern()
 end
 
 function ns.OnFactionMsg(msg)
-    if not run or type(msg) ~= "string" then return end
+    if type(msg) ~= "string" then return end
     local p = RepPattern()
     if not p then return end
     local faction, amount = msg:match(p)
     if not faction then return end
     amount = tonumber(amount) or 0
-    run.rep[faction] = (run.rep[faction] or 0) + amount
-    local q = Known(run.last)
-    if q then q.faction = faction end
+    if run then run.rep[faction] = (run.rep[faction] or 0) + amount end
+    -- Rufmeldung kurz nach einer Abgabe gehoert zu dieser Quest (spaetere Meldungen, z. B. aus Kaempfen, nicht)
+    local recent = lastComplete and GetTime() - lastComplete.t < 5 and lastComplete.id
+    local q = Known(run and run.last or recent)
+    if q and q.faction ~= faction then q.faction, q.factionID = faction, nil; Refresh() end
 end
 
 mod:On("INIT", function()
@@ -454,3 +618,5 @@ mod:RegisterEvent("GOSSIP_CLOSED", function() OnClosed(GOSSIP_KINDS) end)
 mod:RegisterEvent("QUEST_FINISHED", function() OnClosed(QUEST_KINDS) end)
 mod:RegisterEvent("CHAT_MSG_COMBAT_FACTION_CHANGE", function(_, msg) ns.OnFactionMsg(msg) end)
 mod:RegisterEvent("BAG_UPDATE_DELAYED", function() if ns.ctx then Refresh() end end)
+mod:RegisterEvent("UPDATE_FACTION", function() if ns.ctx then Refresh() end end)
+mod:RegisterEvent("CURRENCY_DISPLAY_UPDATE", function() if ns.ctx then Refresh() end end)

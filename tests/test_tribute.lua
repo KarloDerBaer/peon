@@ -358,6 +358,85 @@ check(PeonTributeDB.open == true, "Standardwerte behalten den Zustand der Schubl
 close()
 state14 = false
 
+-- 15. T3 und T4: Ruf und Waehrung in der Schublade, Rufgrenze, feste Belohnung, Liste in den Einstellungen
+local FAC = "Azeroth Commerce Authority"
+local repSt = { id = 2600, reaction = 5, low = 3000, high = 9000, cur = 8800 }
+C_Reputation = {
+  GetNumFactions = function() return 2 end,
+  GetFactionDataByIndex = function(i) if i == 1 then return { name = "Allianz", isHeader = true } end return { name = FAC, factionID = repSt.id } end,
+  GetFactionDataByID = function(id)
+    if id ~= repSt.id then return nil end
+    return { name = FAC, factionID = id, reaction = repSt.reaction, currentReactionThreshold = repSt.low,
+             nextReactionThreshold = repSt.high, currentStanding = repSt.cur }
+  end,
+}
+local favor = 40
+C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3001 then return { quantity = favor } end end }
+function GetNumRewardCurrencies() return 1 end
+function GetQuestCurrencyInfo() return "Merchant's Favor", 123, 5 end
+function GetQuestCurrencyID() return 3001 end
+local baseReward = GetQuestReward
+GetQuestReward = function(c)
+  favor = favor + 5
+  repSt.cur = repSt.cur + 250
+  if repSt.cur >= repSt.high then repSt.reaction, repSt.low, repSt.high = repSt.reaction + 1, repSt.high, repSt.high + 12000 end
+  baseReward(c)
+end
+npcOpen = true; bag[ITEM] = 5; calls = {}; pending = {}
+PeonTributeDB.quests[QID] = { title = "Kiste abgeben", npc = "Marcy", items = { { id = ITEM, need = 1, name = "Versiegelte Kiste" } }, n = 0 }
+talk()
+check(drawer.shown and drawer.info.text == "Möglich: 5", "Schublade: ohne bekannte Fraktion nur die moeglichen Abgaben")
+check(drawer.h == 102, "Schublade mit einer Zeile so hoch wie bisher")
+PeonTributeDB.repLimit[FAC] = 6
+ns.Start()
+local q15 = PeonTributeDB.quests[QID]
+check(count("reward") == 1 and not ns.IsRunning(), "Rufgrenze Wohlwollend: Serie haelt nach dem Aufstieg an")
+check(q15.faction == FAC and q15.factionID == 2600, "Fraktion und ID gelernt")
+check(q15.rewards and q15.rewards[1].name == "Merchant's Favor" and q15.rewards[1].amount == 5, "Waehrung als Belohnung gelernt")
+local sum15 = lastOut("Tribute|r: 1 Abgabe")
+check(sum15 and sum15:find("+5 Merchant's Favor", 1, true) and sum15:find("Halt: Rufgrenze erreicht", 1, true), "Zusammenfassung mit Waehrung und Halt an der Rufgrenze")
+talk()   -- im nachgestellten NPC schliesst das alte Gespraech erst nach dem neuen Gruss
+check(drawer.info.text:find("Ruf: Wohlwollend 50/12000", 1, true) and drawer.info.text:find("(Grenze)", 1, true), "Schublade zeigt Ruf mit Grenze")
+check(drawer.info.text:find("Lohn: |T123:12:12:0:0|t 45 (+5 je Abgabe)", 1, true), "Schublade zeigt Waehrung")
+check(drawer.h == 130, "Schublade waechst mit den Zeilen")
+local tip = ns.DrawerTip()
+check(tip[2] == FAC .. ": Wohlwollend" and tip[3] == "Noch 11950 bis Respektvoll" and tip[4] == "Hält an bei Wohlwollend", "Tooltip mit Fraktion, Rest und Grenze")
+calls = {}
+ns.Start()
+check(count("reward") == 0 and lastOut("Halt: Rufgrenze erreicht"), "an der Grenze keine weitere Abgabe")
+close()
+
+-- Einstellungen: Liste, Rufgrenze, feste Belohnung
+local ctl = ns.optionsCtl
+ctl.select(QID)
+check(#ctl.list.data == 1 and ctl.list.data[1].title == "Kiste abgeben" and ctl.list.data[1].n == 1, "Liste der gemerkten Quests")
+check(ctl.list:GetSelected() == ctl.list.data[1], "gewaehlte Quest markiert")
+ctl.limit.Select(7)
+check(PeonTributeDB.repLimit[FAC] == 7, "Rufgrenze in den Einstellungen geaendert")
+-- mehrere Belohnungen: Namen lernen, dann fest einstellen
+choicesN = 2; calls = {}
+talk(); ns.Start()
+check(count("reward") == 0 and lastOut("Halt: Belohnung w"), "mehrere Belohnungen ohne Wahl: Halt")
+check(q15.choices and #q15.choices == 2 and q15.choices[1] == "Versiegelte Kiste", "Belohnungen zur Wahl gelernt")
+close()
+ctl.select(QID)
+ctl.choice.Select(2)
+check(q15.choice == 2, "feste Belohnung in den Einstellungen gewaehlt")
+calls = {}
+talk(); ns.Start()
+check(count("reward2") == 4 and bag[ITEM] == 0, "mit fester Wahl alle Abgaben bis zur Grenze Respektvoll")
+check(lastOut("+4 Versiegelte Kiste") and lastOut("+20 Merchant's Favor"), "Zusammenfassung mit gewaehlter Belohnung")
+close()
+ctl.choice.Select(0)
+check(q15.choice == nil, "feste Belohnung wieder aus")
+choicesN = 0
+mod:ResetDefaults()
+check(PeonTributeDB.repLimit[FAC] == 7, "Standardwerte behalten die Rufgrenzen")
+ctl.select(QID)
+ctl.forget.button.scripts.OnClick(ctl.forget.button)
+check(PeonTributeDB.quests[QID] == nil and #ctl.list.data == 0, "Vergessen in den Einstellungen")
+GetQuestReward = baseReward
+
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")

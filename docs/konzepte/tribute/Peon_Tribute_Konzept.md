@@ -1,6 +1,6 @@
 # Peon_Tribute: Konzept (abgestimmt)
 
-Stand: 02.12.2026, abgestimmt mit KarloDerBaer, T1 und T2 umgesetzt in Peon_Tribute 0.3.0. Neues Modul, das viele Abgaben derselben wiederholbaren Quest an einem NPC schnell hintereinander erledigt, zum Beispiel für Ruf oder Währung. Beispiel: Marcy Baker (Warenaufnahme) der Azeroth Commerce Authority in Drei Ecken, Währung Merchant's Favor. Bei der Horde heißt die Fraktion Durotar Supply and Logistics.
+Stand: 16.12.2026, abgestimmt mit KarloDerBaer, T1 und T2 umgesetzt in Peon_Tribute 0.3.0, T3 und T4 in 0.4.0. Neues Modul, das viele Abgaben derselben wiederholbaren Quest an einem NPC schnell hintereinander erledigt, zum Beispiel für Ruf oder Währung. Beispiel: Marcy Baker (Warenaufnahme) der Azeroth Commerce Authority in Drei Ecken, Währung Merchant's Favor. Bei der Horde heißt die Fraktion Durotar Supply and Logistics.
 
 ## 1. Abgestimmt
 
@@ -79,6 +79,8 @@ Am Ende steht eine Zeile im Chat, z. B. „Tribute: 14 Abgaben, +3.500 Ruf, +70 
 - **T2 Reihe und Stopp-Regeln:** Knopf Alle abgeben, Stopp, Chatzeile am Ende.
 - **T3 Peon-Feld am Gesprächsfenster:** mögliche Abgaben, Ruf, Währung.
 - **T4 Einstellungen:** Liste der Quests, Rufgrenze je Fraktion, feste Belohnung, Automatisch beim Ansprechen.
+
+Umsetzung T3 und T4 (0.4.0): Die Fraktion kommt aus der Rufmeldung im Chat nach der ersten Abgabe, die ID dazu sucht Tribute einmal in der Ruf-Liste. Die Belohnung (Währung oder Gegenstand) liest es im Belohnungsfenster. Belohnungen zur Wahl kennt es erst nach dem ersten Halt „Belohnung wählen“, danach lassen sie sich in den Einstellungen fest einstellen. Die Rufgrenze gilt je Fraktion für alle ihre Quests. Die optionale Stopp-Regel „gewünschte Menge Abgaben“ aus Abschnitt 5 ist noch nicht gebaut.
 
 ## 9. Offene Fragen an KarloDerBaer
 

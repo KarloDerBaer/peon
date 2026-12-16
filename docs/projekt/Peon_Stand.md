@@ -1,6 +1,6 @@
 # Peon: Stand je Modul
 
-Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.6.1 / Tribute 0.3.0 (nur Entwicklung).
+Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.6.1 / Tribute 0.4.0 (nur Entwicklung).
 
 Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und was wirklich noch offen ist. Kurz halten, höchstens etwa 15 Zeilen je Modul.
 
@@ -208,15 +208,15 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Offen: `/warhorn` im Chat und „Gruppensuche öffnen“ auf der Optionsseite rufen `LFGVanilla_ToggleFrame` weiter direkt auf und berühren `LFGParentFrame.selectedTab`.
 - Weitere Ideen zu Dungeons und Raids gibt KarloDerBaer einzeln vor.
 
-## Peon_Tribute – 0.3.0 (Abgaben an NPC, nur Entwicklung)
+## Peon_Tribute – 0.4.0 (Abgaben an NPC, nur Entwicklung)
 
 - Dateien: Locales.lua, Tribute.lua, Panel.lua, Options.lua, Bindings.xml. Konzept `docs\konzepte\tribute\Peon_Tribute_Konzept.md`.
 - In `scripts
 elease.json` als `local`: kommt in kein Release, bis KarloDerBaer es freigibt. Testen über die Junction (Entwicklung).
-- SavedVariables `PeonTributeDB` (Konto): `enabled`, `auto`, `chat`, `panel`, `open` (Schublade ausgefahren, Standard aus), `quests[questID] = { title, npc, items = { { id, need, name } }, n, faction, choice }` (`quests` und `open` bleiben bei „Standardwerte“).
+- SavedVariables `PeonTributeDB` (Konto): `enabled`, `auto`, `chat`, `panel`, `open` (Schublade ausgefahren, Standard aus), `quests[questID] = { title, npc, items = { { id, need, name } }, n, faction, factionID, choice, choices, rewards }`, `repLimit[Fraktion] = Stufe` (5 bis 8). `quests`, `open` und `repLimit` bleiben bei „Standardwerte“.
 - Braucht Peon API 18 (`Peon.UI`). Tastenbelegung „Nächster Schritt der Abgabe“ unter Peon Tribute. Wartet eine Serie, liegt auf dieser Taste „Mit Ziel interagieren“ (`SetOverrideBinding`, nie im Kampf).
 - Befehle: `/tribute`, `/tribute liste`, `/tribute vergessen <ID>`, `/tribute stopp`, `/peon tribute`, `/peon debug tribute`.
-- Stand: T1 und T2, erster Test bei Marcy Baker (02.12.2026): Abgabe ohne Tastendruck geht, das Fenster schließt nach jeder Abgabe, die Quest steht im Gruß als verfügbar. Offen: T3 (Ruf und Währung im Feld) und T4 (Liste der Quests, Rufgrenze, feste Belohnung in den Einstellungen).
+- Stand: T1 bis T4 umgesetzt. Schublade mit möglichen Abgaben, Ruf (Stufe, Stand, Grenze) und Belohnung. Einstellungen mit Liste der gemerkten Quests, Rufgrenze je Fraktion und fester Belohnung. Erster Test bei Marcy Baker (02.12.2026): Abgabe ohne Tastendruck geht, das Fenster schließt nach jeder Abgabe. Offen: Freigabe für Releases (`local` in `scripts/release.json`).
 
 ## Projektordner <Repo>
 

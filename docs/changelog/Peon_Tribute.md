@@ -2,6 +2,18 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.4.0
+
+Kurz: Die Schublade am NPC zeigt jetzt Ruf und Belohnung. In den Einstellungen stehen alle gemerkten Quests mit Rufgrenze und fester Belohnung.
+
+- 0.4.0 (16.12.2026, Bauabschnitte T3 und T4):
+  - **Ruf in der Schublade:** Stufe und Stand in der Stufe, z. B. „Ruf: Wohlwollend 2.300/12.000“. Der Tooltip über der Schublade nennt die Fraktion, was bis zur nächsten Stufe fehlt und die Rufgrenze. Die Fraktion lernt Tribute bei der ersten Abgabe, auch bei einer Abgabe von Hand.
+  - **Belohnung in der Schublade:** Währung oder Gegenstand, den die Quest gibt, mit dem aktuellen Bestand und der Menge je Abgabe.
+  - **Zusammenfassung:** Die Chatzeile am Ende nennt auch die erhaltene Währung oder Belohnung.
+  - **Liste in den Einstellungen:** alle gemerkten Quests mit NPC und Zahl der Abgaben. Für die gewählte Quest: verlangte Ware, Fraktion, feste Belohnung, Rufgrenze und Knopf „Vergessen“.
+  - **Rufgrenze je Fraktion:** Freundlich bis Ehrfürchtig oder keine Grenze. Die Serie hält an, sobald die Stufe erreicht ist. „Standardwerte“ behält die Grenzen.
+  - **Feste Belohnung:** Hat eine Quest mehrere Belohnungen zur Wahl, merkt sich Tribute die Namen beim ersten Halt. Danach lässt sich eine davon fest einstellen.
+
 ## 0.3.0
 
 Kurz: Die Schublade am NPC-Fenster ist anfangs eingefahren, sichtbar ist nur das Logo.

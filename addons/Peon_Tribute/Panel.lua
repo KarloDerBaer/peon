@@ -1,14 +1,16 @@
 -- Peon_Tribute - Panel.lua
 -- Schublade am rechten Rand des NPC-Fensters (GossipFrame oder QuestFrame):
---   eingefahren nur das Logo, ausgefahren Titel der Quest, moegliche Abgaben,
---   Knopf "Alle abgeben" / "Stopp" und Knopf "Merken" / "Vergessen".
+--   eingefahren nur das Logo, ausgefahren Titel der Quest, moegliche Abgaben, Ruf der Fraktion und
+--   Belohnung (ab 0.4.0), Knopf "Alle abgeben" / "Stopp" und Knopf "Merken" / "Vergessen".
+-- Die Hoehe waechst mit der Zahl der Zeilen. Tooltip ueber der Schublade: Fraktion, Rest bis zur naechsten Stufe.
 -- Klick auf das Logo faehrt die Schublade ein oder aus (gemerkt in db.open, Standard eingefahren).
 -- Gebaut mit den Bausteinen aus Peon.UI.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
 
-local W, H = 186, 102          -- Groesse der ausgefahrenen Schublade
+local W = 186                  -- Breite der ausgefahrenen Schublade
+local LINE = 14                -- Hoehe einer Infozeile
 local TAB = 40                 -- Logo
 local TOP = -58                -- Abstand zur Oberkante des NPC-Fensters (unter Titel und Bild)
 local TUCK = 3                 -- so weit steckt die Schublade unter dem Rand des NPC-Fensters
@@ -44,7 +46,8 @@ local function Create()
     if not UI then return false end
 
     drawer = UI.Panel(UIParent, "left")
-    drawer:SetSize(W, H)
+    drawer:SetSize(W, 102)
+    drawer:EnableMouse(true)
     if drawer.SetClipsChildren then drawer:SetClipsChildren(true) end
     drawer:Hide()
 
@@ -58,7 +61,7 @@ local function Create()
     drawer.all = UI.Button(drawer, L.BTN_ALL, W - 24, function()
         if ns.IsRunning() then ns.Stop("user") else ns.Start() end
     end)
-    drawer.all:SetPoint("TOPLEFT", 12, -50)
+    drawer.all:SetPoint("TOPLEFT", 12, -50)   -- endgueltig in Place()
     UI.SetTooltip(drawer.all, { L.TIP_ALL })
 
     drawer.mark = UI.Button(drawer, L.BTN_REMEMBER, W - 24, function()
@@ -71,6 +74,7 @@ local function Create()
         local cur = ns.Current()
         return { (cur and cur.known) and L.TIP_FORGET or L.TIP_REMEMBER }
     end)
+    UI.SetTooltip(drawer, function() return ns.DrawerTip() end)
 
     -- Logo: Rahmen wie die Schublade, Bild der Kiste, Leuchten beim Ueberfahren
     tab = UI.Panel(UIParent, "left")
@@ -90,6 +94,66 @@ local function Create()
     tab:SetScript("OnMouseUp", function() ns.ToggleDrawer() end)
     UI.SetTooltip(tab, { L.TIP_TAB, L.TIP_TAB2 })
     return true
+end
+
+-- Zahl mit Tausenderpunkt (Spiel-Funktion, sonst schlicht)
+local function Num(n)
+    n = math.floor(tonumber(n) or 0)
+    if BreakUpLargeNumbers then return BreakUpLargeNumbers(n) end
+    return tostring(n)
+end
+
+-- Zeilen der Schublade fuer eine gemerkte Quest
+function ns.InfoLines(id)
+    local q = ns.Known(id)
+    local lines = {}
+    if ns.IsRunning() then
+        lines[1] = L.RUNNING:format(ns.RunCount())
+    else
+        local n = ns.Possible(id)
+        lines[1] = n and L.POSSIBLE:format(n) or L.POSSIBLE_UNK
+    end
+    local rep = ns.RepInfo(q)
+    if rep then
+        local text = rep.span > 0 and L.REP_LINE:format(rep.label, Num(rep.value), Num(rep.span)) or L.REP_LINE_MAX:format(rep.label)
+        if ns.RepReached(q) then text = text .. L.REP_LIMIT_MARK end
+        lines[#lines + 1] = text
+    end
+    local r = q and q.rewards and q.rewards[1]
+    if r then
+        local icon = r.icon and ("|T" .. tostring(r.icon) .. ":12:12:0:0|t ") or ""
+        local owned = ns.Owned(r)
+        lines[#lines + 1] = owned and L.REWARD_LINE:format(icon, Num(owned), Num(r.amount)) or L.REWARD_LINE_UNK:format(icon, Num(r.amount))
+    end
+    return lines
+end
+
+function ns.DrawerTip()
+    local cur = ns.ctx and ns.Current()
+    local q = cur and ns.Known(cur.id)
+    if not q then return nil end
+    local tip = { q.title or cur.title or "" }
+    local rep = ns.RepInfo(q)
+    if rep then
+        tip[#tip + 1] = L.TIP_REP:format(rep.name, rep.label)
+        if rep.span > 0 then tip[#tip + 1] = L.TIP_REP_LEFT:format(Num(rep.span - rep.value), ns.StandingLabel((rep.reaction or 0) + 1)) end
+    elseif q.faction then
+        tip[#tip + 1] = L.TIP_REP:format(q.faction, "?")
+    else
+        tip[#tip + 1] = L.TIP_REP_UNK
+    end
+    local limit = q.faction and ns.mod.db.repLimit[q.faction]
+    if limit and limit > 0 then tip[#tip + 1] = L.TIP_LIMIT:format(ns.StandingLabel(limit)) end
+    for _, r in ipairs(q.rewards or {}) do tip[#tip + 1] = L.TIP_REWARD:format(r.name or "?", Num(r.amount)) end
+    return tip
+end
+
+-- Knoepfe unter die Infozeilen setzen, Hoehe anpassen
+local function Place(nLines)
+    local y = -30 - nLines * LINE - 6
+    drawer.all:ClearAllPoints(); drawer.all:SetPoint("TOPLEFT", 12, y)
+    drawer.mark:ClearAllPoints(); drawer.mark:SetPoint("TOPLEFT", 12, y - 24)
+    drawer:SetHeight(-(y - 24) + 28)
 end
 
 function ns.ToggleDrawer()
@@ -129,18 +193,22 @@ function ns.RefreshPanel(slide)
 
     drawer.title:SetText(cur.title or "")
     if cur.known then
-        local n = ns.Possible(cur.id)
+        local lines = ns.InfoLines(cur.id)
+        drawer.info:SetText(table.concat(lines, "\n"))
+        drawer.lines = lines
+        Place(#lines)
         if ns.IsRunning() then
-            drawer.info:SetText(L.RUNNING:format(ns.RunCount()))
             drawer.all:SetText(L.BTN_STOP)
         else
-            drawer.info:SetText(n and L.POSSIBLE:format(n) or L.POSSIBLE_UNK)
+            local n = ns.Possible(cur.id)
             drawer.all:SetText(n and L.BTN_ALL_N:format(n) or L.BTN_ALL)
         end
         drawer.all:Show()
         drawer.mark:SetText(L.BTN_FORGET)
     else
         drawer.info:SetText("")
+        drawer.lines = {}
+        Place(1)
         drawer.all:Hide()
         drawer.mark:SetText(L.BTN_REMEMBER)
     end
