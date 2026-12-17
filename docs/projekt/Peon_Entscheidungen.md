@@ -3,6 +3,11 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 17.12.2026: Sprachen beim Flüstern in Warhorn (Konzept `Peon_Warhorn_Sprachen.md`)
+
+- **Variante A: Sprache beim Flüstern wählen** (KarloDerBaer). Je eingeschalteter Sprache ein Eintrag „Schnell anflüstern (Sprache)“ im Rechtsklick, Auswahl der Sprache im Flüsterfenster, Shift+Doppelklick in der Standardsprache. Sprache je Empfänger merken (B) und ein Umschalter für alles (C) entfallen vorerst.
+- **Namen in fremder Sprache bringt Warhorn selbst mit** (Claude): Das Spiel liefert Klassen und Aktivitäten nur in seiner eigenen Sprache. Englische Aktivitäten entstehen aus einer einmal gesammelten Liste der IDs (S0).
+
 ## 16.12.2026: Peon_Tribute ins Release (0.4.0)
 
 - **Tribute kommt mit der nächsten Vorabversion in den Kanal Test** (KarloDerBaer). `local` in `scripts/release.json` entfällt, T1 bis T4 sind umgesetzt.

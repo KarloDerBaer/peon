@@ -1,6 +1,6 @@
 # Peon_Warhorn: Konzept Sprachen beim Flüstern
 
-Stand: 17.12.2026, Entwurf von Claude, noch nicht abgestimmt. Grundlage ist Warhorn 0.6.4.
+Stand: 17.12.2026, Entwurf von Claude. **KarloDerBaer hat Variante A gewählt** (17.12.2026), die Fragen 2 bis 5 in Abschnitt 7 sind noch offen. Grundlage ist Warhorn 0.6.4.
 
 Wunsch von KarloDerBaer: Flüstertexte auch auf Englisch, weitere Sprachen einstellbar. Klassennamen und Aktivitäten (Dungeons, Raids) sollen in der jeweiligen Sprache erscheinen und anpassbar sein. Deutsch und Englisch sind schon vorbereitet. Beim Schnell-Flüstern wählt man Deutsch oder Englisch.
 
@@ -150,7 +150,7 @@ Die Wahl der Sprache im Flüsterfenster gehört bei jeder Variante dazu.
 
 ## 7. Fragen an KarloDerBaer
 
-1. Welche Variante: A (empfohlen), B oder C?
+1. Welche Variante: A (empfohlen), B oder C? **Antwort: A** (17.12.2026).
 2. Shift+Doppelklick in der zweiten Sprache mit Alt+Shift+Doppelklick, oder reicht dafür das Menü?
 3. Sollen auf Englisch gängige Kürzel als Name der Aktivität voreingestellt sein (etwa „WC“ statt „Wailing Caverns“), oder die vollen Namen?
 4. Soll `{klasse}` auf Deutsch die weibliche Form nehmen, wenn der eigene Charakter weiblich ist (Kriegerin statt Krieger)? Das Spiel liefert beide Formen.
@@ -160,7 +160,7 @@ Die Wahl der Sprache im Flüsterfenster gehört bei jeder Variante dazu.
 
 - **S0: Aktivitäten sammeln.** Befehl `/warhorn aktivitaeten` schreibt alle Kategorien und Aktivitäten mit ID, vollem und kurzem Namen in `PeonWarhornDB.acts` (nur auf Befehl, wie `/peon warhorn pruefen`). KarloDerBaer führt ihn einmal aus, danach entsteht daraus die englische Liste in `Languages.lua`.
 - **S1: Sprachen im Kern von Warhorn.** `Languages.lua` mit Deutsch und Englisch (Klassen, Rollen, Füllwörter, Vorlagen, Aktivitäten aus S0), Datenmodell und Übernahme aus Abschnitt 4, `Whisper.Fill` mit Sprache, Text je Sprache im Vorlagen-Editor und im Fenster „Platzhalter“. Tests für Übernahme, Reihenfolge der Werte und Platzhalter je Sprache.
-- **S2: Bedienung nach der gewählten Variante.** Bei A: ein Eintrag „Schnell anflüstern“ je Sprache in allen Rechtsklick-Menüs (Gruppen, Mitspieler, Wer-Liste), Sprache im Flüsterfenster, Standardsprache, gegebenenfalls Alt+Shift+Doppelklick.
+- **S2: Bedienung nach Variante A.** ein Eintrag „Schnell anflüstern“ je Sprache in allen Rechtsklick-Menüs (Gruppen, Mitspieler, Wer-Liste), Sprache im Flüsterfenster, Standardsprache, gegebenenfalls Alt+Shift+Doppelklick.
 - **S3: Fenster „Sprachen“** mit den Reitern Sprachen, Klassen und Aktivitäten, eigene Sprachen nach Antwort auf Frage 5.
 
 S1 und S2 können zusammen in eine Version, S3 danach. Ohne S3 sind Deutsch und Englisch voll nutzbar, nur die Namen lassen sich noch nicht ändern.
