@@ -206,7 +206,7 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - „Kommentar bei Blizzard“ (ab 0.6.3, Fehlerbericht 87): Ein sicherer Knopf (`PeonWarhornCommentClick`) klickt Blizzards Kategorieknopf, Warhorn ruft `SetCategorySelection` nie selbst auf. Die Messung `/warhorn taint` bleibt für die Fehlersuche.
 - Öffnen über Peon_Panel (ab 0.6.4): Der Starter gibt `secureClick` an, Panel klickt Blizzards `LFDMicroButton` sicher. Die Gruppensuche öffnet sich auf Blizzards zuletzt gewähltem Reiter.
 - Offen: `/warhorn` im Chat und „Gruppensuche öffnen“ auf der Optionsseite rufen `LFGVanilla_ToggleFrame` weiter direkt auf und berühren `LFGParentFrame.selectedTab`.
-- Offen: Sprachen beim Flüstern (Deutsch, Englisch, weitere einstellbar), Konzept `docs\konzepte\warhorn\Peon_Warhorn_Sprachen.md`, Variante A gewählt (17.12.2026). Bau in S0 (Aktivitäten sammeln) bis S3 (Fenster „Sprachen“). Fragen 2 bis 5 aus Abschnitt 7 klären vor dem Bau von S1.
+- Offen: Sprachen beim Flüstern (Deutsch, Englisch, weitere einstellbar), Konzept `docs\konzepte\warhorn\Peon_Warhorn_Sprachen.md`, abgestimmt am 17.12.2026 (Variante A, `{kuerzel}` neu, alle Platzhalter je Sprache einstellbar, Klassen männlich und weiblich, eigene Sprachen). Bau in S0 (Aktivitäten sammeln) bis S3 (Fenster „Platzhalter und Sprachen“).
 - Weitere Ideen zu Dungeons und Raids gibt KarloDerBaer einzeln vor.
 
 ## Peon_Tribute – 0.4.0 (Abgaben an NPC)
