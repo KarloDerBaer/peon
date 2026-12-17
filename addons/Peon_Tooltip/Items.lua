@@ -33,7 +33,8 @@
 --     anders als danach (alte Breite des vorigen Tooltips, Vergleiche erst rechts, ein bis zwei Bilder spaeter
 --     links). Wird der Tooltip in jedem Bild neu aufgebaut, sieht man das als Sprung. Peon_Tooltip laesst Tooltip
 --     und Vergleiche nach dem Oeffnen unsichtbar (Alpha 0), bis ihre Lage zwei Bilder lang gleich bleibt,
---     hoechstens 8 Bilder. 0.8.5 verbarg nur bei anderer Breite, das reichte nicht.
+--     hoechstens 8 Bilder. 0.8.5 verbarg nur bei anderer Breite, das reichte nicht. Show setzt die Alpha
+--     eines Tooltips wieder auf 1, darum wird sie nach jedem Show und SetShown neu auf 0 gesetzt (ab 0.8.7).
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -430,6 +431,11 @@ local function Veil(tt)
     end
 end
 
+-- Show und SetShown setzen die Alpha zurueck: waehrend des Wartens wieder auf 0
+local function Reveil(f)
+    if settle and veiled[f] ~= nil then f:SetAlpha(0) end
+end
+
 local function Where(tt)
     local out = {}
     for _, f in ipairs(Frames(tt)) do
@@ -485,6 +491,10 @@ function ns.HookCompareAnchor()
         if tt and type(tt.SetAnchorType) == "function" and type(tt.SetOwner) == "function" then
             hooksecurefunc(tt, "SetOwner", OnSetOwner)
             hooksecurefunc(tt, "SetAnchorType", OnSetAnchorType)
+            for _, f in ipairs(Frames(tt)) do
+                if type(f.Show) == "function" then hooksecurefunc(f, "Show", Reveil) end
+                if type(f.SetShown) == "function" then hooksecurefunc(f, "SetShown", Reveil) end
+            end
         end
     end
 end

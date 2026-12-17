@@ -704,6 +704,9 @@ do
   end
   frame(true)
   check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.6: neu geoeffnet - unsichtbar")
+  GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1   -- wie im Spiel: Show setzt die Alpha zurueck
+  GameTooltip:Show(); ShoppingTooltip1:SetShown(true)
+  check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.7: nach Show und SetShown wieder unsichtbar")
   frame()                                        -- Bild 1 war rechts
   spos = 1082
   frame()                                        -- Bild 2 links: Seite gewechselt
