@@ -2,6 +2,13 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.4
+
+Kurz: Die Aufnahme /ttp vergleich läuft jetzt 10 Sekunden und speichert nur Bilder, in denen sich etwas ändert.
+
+- 0.8.4 (17.12.2026): Mit 0.8.3 springt der Tooltip im Berufsfenster nur noch selten einmal kurz. Die Aufnahme dazu war nach etwa 3 Sekunden mit 600 Einträgen voll, bevor es sprang.
+  - **Geändert, `/ttp vergleich`** (`Debug.lua`): 10 Sekunden statt 3, höchstens 1500 statt 600 Einträge. Je Bild wird gesammelt und nur gespeichert, wenn es sich vom vorigen unterscheidet, gleiche Bilder ergeben eine Zeile „gleich wie vorher“. Jedes Bild enthält jetzt auch die Lage der beiden Vergleichs-Tooltips.
+
 ## 0.8.3
 
 Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster nicht mehr hin und her, wenn daneben Vergleichs-Tooltips offen sind.
