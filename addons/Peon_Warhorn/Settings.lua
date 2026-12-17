@@ -105,19 +105,36 @@ end
 ---------------------------------------------------------------------------
 function St.Templates() return ns.Whisper.Templates() end
 
+-- ab 0.8.0: Sprache des Textes, der gerade bearbeitet wird
+function St.Lang()
+    if not (St.lang and ns.Lang.Has(St.lang)) then St.lang = ns.Lang.Default() end
+    return St.lang
+end
+
+function St.SetLang(lang)
+    St.lang = lang
+    St.SelectTemplate(St.tpl or 1)
+end
+
+local function LangItems()
+    local out = {}
+    for _, k in ipairs(ns.Lang.List()) do out[#out + 1] = { k, ns.Lang.Name(k) } end
+    return out
+end
+
 function St.SelectTemplate(i)
     local list = St.Templates()
     if #list == 0 then i = 0 else i = math.max(1, math.min(#list, i or 1)) end
     St.tpl = i
     local t = list[i]
     if St.nameInput then St.nameInput:SetText(t and t.name or "") end
-    if St.textInput then St.textInput:SetText(t and t.text or "") end
+    if St.textInput then St.textInput:SetText(t and ns.Whisper.TextOf(t, St.Lang()) or "") end
     St.SyncTemplateControls()
 end
 
 function St.NewTemplate()
     local list = St.Templates()
-    list[#list + 1] = { name = L.TPL_NEW_NAME:format(#list + 1), text = "" }
+    list[#list + 1] = { name = L.TPL_NEW_NAME:format(#list + 1), texts = {} }
     St.SelectTemplate(#list)
 end
 
@@ -136,13 +153,15 @@ end
 local function SaveField(field, value)
     local t = St.Templates()[St.tpl or 0]
     if not t then return end
+    -- ab 0.8.0: Text je Sprache
+    if field == "text" then ns.Whisper.SetText(t, St.Lang(), value or "") return end
     t[field] = value or ""
     if field == "name" then St.SyncTemplateControls() end
 end
 St.SaveField = SaveField
 
 function St.SyncTemplateControls()
-    for _, dd in ipairs({ St.tplDD, St.groupDD, St.playerDD }) do
+    for _, dd in ipairs({ St.tplDD, St.groupDD, St.playerDD, St.langDD, St.defLangDD }) do
         if dd and dd.GenerateMenu then pcall(dd.GenerateMenu, dd) end
     end
     local has = St.Templates()[St.tpl or 0] ~= nil
@@ -227,6 +246,15 @@ function St.Create(page)
     -- Fluestervorlagen
     local h4 = UI.Text(page, "heading", L.SET_WHISPER)
     h4:SetPoint("TOPLEFT", X1, -262)
+    -- ab 0.8.0: Standardsprache
+    local dl = UI.Text(page, "label", L.SET_LANG_DEFAULT)
+    dl:SetPoint("LEFT", h4, "RIGHT", 24, 0)
+    local ddl = UI.Dropdown(page, 110, LangItems, function() return ns.Lang.Default() end, function(v)
+        mod.db.whisper.lang = v
+    end)
+    ddl:SetPoint("LEFT", dl, "RIGHT", 10, 0)
+    UI.SetTooltip(ddl, { L.SET_LANG_DEFAULT, L.SET_LANG_DEFAULT_TIP })
+    St.defLangDD = ddl
     local dd = UI.Dropdown(page, 200, TemplateItems(false), function() return St.tpl end, function(v) St.SelectTemplate(v) end)
     dd:SetPoint("TOPLEFT", X1, -282)
     St.tplDD = dd
@@ -247,6 +275,13 @@ function St.Create(page)
     name:SetPoint("LEFT", nl, "RIGHT", 12, 0)
     name:HookScript("OnTextChanged", function(self, user) if user then SaveField("name", self:GetText()) end end)
     St.nameInput = name
+    -- ab 0.8.0: Sprache des Textes
+    local ll = UI.Text(page, "label", L.SET_TPL_LANG)
+    ll:SetPoint("LEFT", name, "RIGHT", 24, 0)
+    local ldd = UI.Dropdown(page, 110, LangItems, function() return St.Lang() end, function(v) St.SetLang(v) end)
+    ldd:SetPoint("LEFT", ll, "RIGHT", 10, 0)
+    UI.SetTooltip(ldd, { L.SET_TPL_LANG, L.SET_TPL_LANG_TIP })
+    St.langDD = ldd
 
     local box = UI.TryFrame("ScrollFrame", nil, page, "InputScrollFrameTemplate")
     local text

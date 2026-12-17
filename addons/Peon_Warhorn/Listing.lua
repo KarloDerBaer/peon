@@ -121,13 +121,16 @@ function Lst.ActivityText()
     return L.ACT_SOME:format(#acts)
 end
 
+-- ab 0.8.0: IDs der Aktivitaeten fuer Platzhalter (eigener Eintrag, sonst die Auswahl zum Eintragen)
+function Lst.ActivityIDs()
+    local info = Lst.Active()
+    if info and type(info.activityIDs) == "table" and not Secret(info.activityIDs) then return info.activityIDs end
+    return mod.db and mod.db.lActivities or {}
+end
+
 -- ab 0.5.1: fuer Platzhalter alle Namen als Aufzaehlung
 function Lst.ActivityListText()
-    local info = Lst.Active()
-    local acts
-    if info and type(info.activityIDs) == "table" and not Secret(info.activityIDs) then acts = info.activityIDs
-    else acts = mod.db and mod.db.lActivities or {} end
-    return S.ActivityList(acts)
+    return S.ActivityList(Lst.ActivityIDs())
 end
 
 -- Spielstile wie in Blizzards Auswahl

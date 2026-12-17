@@ -123,13 +123,18 @@ end
 
 function Who.Whisper(e)
     if not (e and e.name) then return end
-    ns.Whisper.Open(e.name, { activity = ns.Listing.ActivityListText() }, "player")
+    ns.Whisper.Open(e.name, Who.WhisperCtx(), "player")
+end
+
+-- Werte fuer die Platzhalter: eigener Eintrag, sonst die Auswahl zum Eintragen (ab 0.8.0 mit IDs)
+function Who.WhisperCtx()
+    return { activity = ns.Listing.ActivityListText(), activityIDs = ns.Listing.ActivityIDs() }
 end
 
 -- ab 0.5.0: Standardvorlage fuer Spieler sofort senden oder eine Vorlage aus dem Untermenue
-function Who.QuickWhisper(e, tpl)
+function Who.QuickWhisper(e, tpl, lang)
     if not (e and e.name) or IsMe(e) then return false end
-    return ns.Whisper.QuickSend(e.name, { activity = ns.Listing.ActivityListText() }, "player", tpl)
+    return ns.Whisper.QuickSend(e.name, Who.WhisperCtx(), "player", tpl, lang)
 end
 
 function Who.Menu(e)
@@ -138,7 +143,7 @@ function Who.Menu(e)
         root:CreateTitle(e.name or "?")
         local w = root:CreateButton(L.MENU_WHISPER, function() Who.Whisper(e) end)
         if w.SetEnabled then w:SetEnabled(e.name ~= nil and not IsMe(e)) end
-        ns.Whisper.AddQuickMenu(root, e.name, { activity = ns.Listing.ActivityListText() }, "player", e.name ~= nil and not IsMe(e))
+        ns.Whisper.AddQuickMenu(root, e.name, Who.WhisperCtx(), "player", e.name ~= nil and not IsMe(e))
         local i = root:CreateButton(L.MENU_INVITE, function() Who.Invite(e) end)
         if i.SetEnabled then i:SetEnabled(e.name ~= nil and not IsMe(e) and ns.Window.CanInvite()) end
     end)
@@ -154,7 +159,7 @@ function Who.OnRowClick(e, button)
             if IsMe(e) then
                 -- nichts
             elseif IsShiftKeyDown and IsShiftKeyDown() then
-                Who.QuickWhisper(e)
+                Who.QuickWhisper(e, nil, ns.Window.QuickLang())
             else
                 Who.Whisper(e)
             end
