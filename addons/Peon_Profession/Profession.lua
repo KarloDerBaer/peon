@@ -58,6 +58,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         craftColCost = true,     -- Spalte Kosten (Ledger oder Kaufpreis)
         craftColSell = true,     -- Spalte Erloes (Vorrat im AH verkauft, nach Gebuehr)
         craftHint    = true,     -- Hinweis: verkaufen oder herstellen
+        craftMatOpen = false,    -- ab 0.12.0: Materialliste im Block aufgeklappt
         craftTwinks  = false,    -- Vorrat der Twinks mitzaehlen (vorher Brokers keepAllChars)
         craftMigrated = false,   -- Einstellungen einmal von Broker uebernommen
         altClick     = true,     -- ab 0.7.0: Alt + Klick in der Tasche entzaubert oder knackt Kassetten (AltClick.lua)

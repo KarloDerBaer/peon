@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.13.0
+
+Kurz: Im Berufsfenster steht der Haken „Rezept listen“ jetzt oben neben „Einkaufsliste“. Der Hinweis „Herstellen bringt mehr“ steht über der Materialliste, und die Materialliste klappst du mit einem Klick auf und zu.
+
+- 0.13.0 (17.12.2026, Wünsche von KarloDerBaer):
+  - **Geändert, Haken „Rezept listen“ in der Titelzeile des Blocks** (`Craft.FindListButton`, `Craft.PlaceListButton`, `Craft.RestoreListButton`): Forevers Haken lag unten im Rezept und wurde von der Materialliste überdeckt. Er rückt hinter „Einkaufsliste“. Gefunden wird er als sichtbarer Haken unter den Reagenzien, nur sein Anker ändert sich. Ist der Block aus, kommt er an den alten Platz zurück. Die Scrollbar richtet sich nicht mehr nach ihm.
+  - **Geändert, Hinweis über der Materialliste:** „Herstellen bringt mehr“ oder „Material verkaufen bringt mehr“ steht jetzt unter Kosten, Ertrag, Gewinn und scrollt nicht mit. Die Höhe richtet sich nach dem Umbruch, vorher konnte ein zweizeiliger Hinweis überstehen.
+  - **Neu, Materialliste auf- und zuklappbar** (`craftMatOpen`, Standard zu): Kopfzeile „Material (Anzahl)“ mit Plus und Minus, zugeklappt steht rechts die Summe der Kosten. Die Wahl wird gemerkt.
+  - Tests: zugeklappt mit Summe, Klick klappt auf, Hinweis über der Liste, Haken hinter Einkaufsliste und zurück (`test_profession.lua`).
+
 ## 0.12.0
 
 Kurz: Die Guides zum Leveln der Berufe sind entfernt. Profession hilft jetzt beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten. Das Fenster Peon Berufe zeigt den Codex.
