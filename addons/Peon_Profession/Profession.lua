@@ -10,6 +10,8 @@
 --   mod:Step(key, skill)   -> Schritt der Route fuer diese Stufe (Tabelle aus Routes.lua) oder nil
 --   mod:CraftTooltip(id)   -> Text Material und Gewinn fuer ein erlerntes Rezept (ab 0.2.0, fuer Brokers Tooltip)
 --   mod:RecipeFor(id)      -> Rezept fuer einen Gegenstand aus den Rezepten aller eigenen Charaktere (ab 0.10.0, Broker)
+--   mod:Cooldown(r)        -> Abklingzeit eines Rezepts fuer alle eigenen Charaktere oder nil (ab 0.12.0, Cooldowns.lua)
+--   mod:CraftsUntil(r, bis, nurIch) -> wie oft das Rezept bis zur Uhrzeit bis geht (ab 0.12.0, nil = ohne Grenze)
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -70,9 +72,17 @@ local mod = Peon:NewModule(ADDON_NAME, {
         craftMigrated = false,   -- Einstellungen einmal von Broker uebernommen
         altClick     = true,     -- ab 0.7.0: Alt + Klick in der Tasche entzaubert oder knackt Kassetten (AltClick.lua)
         altLog       = {},       -- ab 0.8.2: Aufzeichnung Alt + Klick im Handel und Sperren (/prof altklick)
+        -- ab 0.12.0: Abklingzeiten von Rezepten (Cooldowns.lua), fuer das ganze Konto
+        cdRecipes    = {},       -- [recipeID] = { dur, day, prof, out, name }
+        cds          = {},       -- [Charakter][recipeID] = { ready, seen }
+        cdBell       = {},       -- [Charakter/recipeID] = false: keine Meldung
+        cdDone       = {},       -- [Charakter/recipeID] = Bereitschaft, die schon gemeldet ist
+        cdWarn       = true,     -- Meldung im Chat mit Ton, wenn ein Rezept wieder bereit ist
+        cdWarnAlts   = true,     -- auch fuer Twinks
+        cdCenter     = false,    -- zusaetzlich in der Bildschirmmitte
     },
     ranges   = { minimapAngle = { 0, 359, 1 } },
-    choices  = { windowTab = { guide = true, route = true, mats = true, history = true, codex = true },   -- history ab 0.4.1, codex ab 0.5.0
+    choices  = { windowTab = { guide = true, route = true, mats = true, history = true, codex = true, cooldowns = true },   -- history ab 0.4.1, codex ab 0.5.0
                  codexMode = { recipes = true, farm = true },
                  codexGroup = { all = true, mining = true, herbs = true, fish = true },
                  histDays = { [7] = true, [14] = true, [30] = true, [90] = true },
@@ -93,7 +103,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
     end,
     keepOnReset = { windowPos = true, colors = true, ups = true, sel = true, known = true, skills = true, target = true,
                     craftMigrated = true, nodes = true, recipes = true, teach = true, sold = true, npcs = true, friends = true,
-                    altLog = true },
+                    altLog = true, cdRecipes = true, cds = true, cdBell = true, cdDone = true },
     slash    = { "/prof" },
     onSlash  = function(m, cmd, rest)
         cmd = (cmd or ""):lower()
@@ -192,6 +202,14 @@ function mod:CraftTooltip(itemID) return ns.Craft and ns.Craft.TooltipText(itemI
 -- Ab 0.10.0 (fuer Peon_Broker, Auftraege): Rezept fuer einen Gegenstand aus den Rezepten aller eigenen Charaktere
 -- { r, out, n, m = { [id] = Menge }, o, by = { Namen }, prof, mine } oder nil (Codex.lua)
 function mod:RecipeFor(itemID) return ns.Codex and ns.Codex.RecipeFor(itemID) end
+-- Ab 0.12.0 (fuer Peon_Broker, Konzept Peon_Profession_Cooldowns.md Abschnitt 6, Cooldowns.lua):
+-- { dur, day, prof, name, out, chars = { { who, name, ready, known, me } } } oder nil ohne Abklingzeit
+function mod:Cooldown(recipeID) return ns.Cooldowns and ns.Cooldowns.Info(recipeID) end
+-- Anzahl bis zur Uhrzeit bis (nil = ohne Grenze), Liste je Charakter, naechste Bereitschaft
+function mod:CraftsUntil(recipeID, bis, onlyMe)
+    if not ns.Cooldowns then return nil end
+    return ns.Cooldowns.CraftsUntil(recipeID, bis, onlyMe)
+end
 
 -- Geld: "1g 20s 5c" (mit Muenzbildern, wenn das Spiel sie kennt)
 function ns.Money(c)
@@ -266,6 +284,7 @@ mod:On("LOGIN", function()
     if ns.Codex then mod:Call("Codex", ns.Codex.Init) end
     if ns.Friends then mod:Call("Rezepte der Freunde", ns.Friends.Init) end   -- ab 0.6.0
     if ns.AltClick then mod:Call("AltClick", ns.AltClick.Init) end           -- ab 0.7.0
+    if ns.Cooldowns then mod:Call("Abklingzeiten", ns.Cooldowns.Init) end   -- ab 0.12.0
     if mod.NewMinimapButton then
         mod:Call("Minimap", mod.NewMinimapButton, mod, {
             icon = ns.ICON,

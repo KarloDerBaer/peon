@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.12.0
+
+Kurz: Neuer Reiter „Abklingzeiten“: Er zeigt für alle deine Charaktere, wann Rezepte mit Abklingzeit (zum Beispiel Transmutationen) wieder bereit sind.
+Kurz: Wird ein Rezept wieder bereit, meldet Profession es im Chat mit Ton, auch für Twinks. In den Einstellungen geht die Meldung zusätzlich in der Bildschirmmitte.
+
+- 0.12.0 (17.12.2026, Konzept `Peon_Profession_Cooldowns.md`, KarloDerBaer):
+  - **Neu, Abklingzeiten erkennen** (`Cooldowns.lua`): beim Lesen des Berufsfensters (`C_TradeSkillUI.GetRecipeCooldown`, Dauer aus `GetSpellBaseCooldown`), nach dem Herstellen (alle Rezepte mit Abklingzeit des Charakters, so stimmen geteilte Abklingzeiten) und beim Einloggen (Abklingzeit des Zaubers). Gespeichert als Uhrzeit für das ganze Konto (`cdRecipes`, `cds`).
+  - **Neu, Reiter Abklingzeiten:** je Rezept und Charakter eine Zeile mit Beruf, Dauer, Bereit (bereit, in 38 Min., um 15:40, morgen 09:15, unbekannt) und einem Knopf für die Meldung (`cdBell`). Bereite oben.
+  - **Neu, Meldung** (`Cooldowns.Check`, alle 30 Sek.): Chatzeile mit dem Ton der Meilensteine, auch für Twinks. Beim Einloggen fasst Profession mehrere zusammen. Einstellungen unter Allgemein: Meldung (an), Auch für Twinks (an), Zusätzlich in der Bildschirmmitte (aus).
+  - **Neu, Schnittstelle für Broker:** `mod:Cooldown(r)`, `mod:CraftsUntil(r, bis, nurIch)`. `mod:RecipeFor` liefert zusätzlich `names` (ohne Regelsatz), `profName` und `cd`.
+  - **Neu, `/prof pruefen`** nennt die Funktionen des Spiels für Abklingzeiten und die Werte der bekannten Rezepte. `/prof vergessen` nimmt auch die Abklingzeiten des Charakters heraus.
+  - Tests: `test_profession.lua` (Erkennen, Uhrzeit, Twinks, CraftsUntil, Texte, Meldung mit Glocke und Twinks, Reiter, Prüfung, vergessen).
+
 ## 0.11.0
 
 Kurz: Im Berufsfenster steht jetzt ein Haken „Einkaufsliste“. Er zeigt, ob das Rezept auf deiner Einkaufsliste in Peon Broker steht. Die Menge stellst du in Broker ein.

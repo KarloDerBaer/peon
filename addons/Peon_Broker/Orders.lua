@@ -12,6 +12,12 @@
 -- je Auftrag alts = true (Vorrat der Twinks zaehlt mit, Vorgabe aus), fold = true (Zutaten zugeklappt),
 -- made = true (heruntergezaehlt, erst dann heisst Anzahl 0 "fertig"). Vorrat ist nur noch der eigene (Taschen, Bank),
 -- der Haken "Twinks mitzaehlen" der Listen gilt hier nicht.
+-- Ab 0.190 (Konzept docs/konzepte/broker/Peon_Broker_Nach_Rezept_2.md, KarloDerBaer 17.12.2026):
+--   Herstellen ist ohne eigene Wahl immer die Vorgabe, ist Kaufen guenstiger, steht ein Hinweis an der Zeile (cheaper).
+--   Herstellen-Zeilen lassen sich trotzdem kaufen: craftNeed[id] zaehlt fuer O.Missing und O.OnPurchase (Kauffehler).
+--   Zwischenprodukte lassen sich einzeln zuklappen (e.folds[Pfad] = true, Pfad wie "5001" oder "5001/5003").
+--   Rezepte mit Abklingzeit (Profession mod:CraftsUntil): nur so oft herstellen, wie es bis "Fertig bis" geht
+--   (e.till: now, h1, h4, day, any, Vorgabe now), den Rest kaufen (Zeile part). Twinks zaehlen nur mit Haken alts.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -241,6 +247,65 @@ function O.SetHow(orderId, id, how)
     return true
 end
 
+-- ab 0.190: Fertig bis je Auftrag (Abklingzeit). Sekunden ab jetzt, any = ohne Grenze
+O.TILL = { { "now", 0 }, { "h1", 3600 }, { "h4", 14400 }, { "day", 86400 }, { "any", nil } }
+function O.TillKey(e)
+    local k = type(e) == "table" and e.till or nil
+    for _, t in ipairs(O.TILL) do if t[1] == k then return k end end
+    return "now"
+end
+-- Uhrzeit, bis zu der hergestellt wird (nil = ohne Grenze)
+function O.Deadline(e)
+    local k = O.TillKey(e)
+    for _, t in ipairs(O.TILL) do if t[1] == k then return t[2] and (time() + t[2]) or nil end end
+    return time()
+end
+function O.SetTill(id, key)
+    local e = O.Find(id)
+    if not e then return false end
+    local ok = false
+    for _, t in ipairs(O.TILL) do if t[1] == key then ok = true end end
+    if not ok then return false end
+    if key == "now" then key = nil end
+    if e.till == key then return false end
+    e.till = key
+    O.Changed()
+    return true
+end
+
+-- ab 0.190: ein Zwischenprodukt zu- oder aufklappen (path aus O.Plan)
+function O.SetFoldPath(id, path, on)
+    local e = O.Find(id)
+    if not (e and type(path) == "string") then return false end
+    on = on and true or nil
+    if type(e.folds) ~= "table" then e.folds = {} end
+    if e.folds[path] == on then return false end
+    e.folds[path] = on
+    if not next(e.folds) then e.folds = nil end
+    O.Changed()
+    return true
+end
+
+-- ab 0.190: Abklingzeiten aus Peon_Profession (ab 0.12.0). nil ohne Profession oder ohne Abklingzeit
+local function Prof()
+    local p = Peon.GetModule and Peon:GetModule("profession")
+    return type(p) == "table" and p or nil
+end
+function O.Cooldown(r)
+    local p = Prof()
+    if not (p and type(p.Cooldown) == "function" and r) then return nil end
+    local ok, info = pcall(p.Cooldown, p, r)
+    return ok and type(info) == "table" and info or nil
+end
+-- Wie oft bis zur Uhrzeit bis (nil = ohne Grenze), naechste Bereitschaft
+function O.CraftsUntil(r, bis, onlyMe)
+    local p = Prof()
+    if not (p and type(p.CraftsUntil) == "function" and r) or bis == nil then return nil end
+    local ok, n, _, nextReady = pcall(p.CraftsUntil, p, r, bis, onlyMe)
+    if ok and Num(n) then return n, nextReady end
+    return nil
+end
+
 function O.CraftUnit(rec, price)
     local sum = 0
     for _, sid in ipairs(rec.o) do
@@ -262,7 +327,7 @@ end
 function O.Plan(price)
     price = price or function(id) return (O.Price(id)) end
     local rows, pool, altPool, pos, recs = {}, {}, {}, 0, {}
-    local buy, total, alt = {}, {}, {}
+    local buy, total, alt, craftNeed = {}, {}, {}, {}
     local function Rec(id)
         if recs[id] == nil then recs[id] = O.RecipeFor(id) or false end
         return recs[id] or nil
@@ -283,8 +348,10 @@ function O.Plan(price)
     table.sort(list, function(a, b) return (tonumber(a.t) or 0) < (tonumber(b.t) or 0) end)
 
     -- eine Zutat mit Bedarf want. Rueckgabe: Kosten, Preis fehlt, Zahl der Zeilen zum Kaufen mit Fehlt
-    local function Expand(e, id, want, depth, seen)
+    -- ab 0.190: path = Weg im Baum ("5001/5003"), parent = Pfad der Zeile darueber (nil unter dem Auftrag)
+    local function Expand(e, id, want, depth, seen, parent)
         pos = pos + 1
+        local path = parent and (parent .. "/" .. tostring(id)) or tostring(id)
         local have = Pool(id)
         local take = math.min(have, want)
         pool[id] = have - take
@@ -295,33 +362,62 @@ function O.Plan(price)
             altPool[id] = ah - altTake
         end
         local r = { kind = "mat", order = e.id, key = id, pos = pos, depth = depth, wish = want, need = want - take - altTake,
-                    alt = altTake }
+                    alt = altTake, path = path, parent = parent }
         rows[#rows + 1] = r
         local rec = depth < O.MAX_DEPTH and not seen[id] and id ~= e.out and Rec(id) or nil
         local how = "buy"
         if rec then
             r.canCraft, r.by, r.recipe = true, rec.by, rec.r
+            r.names, r.profName, r.cd = rec.names, rec.profName, rec.cd   -- ab 0.190 (Profession 0.12.0)
+            -- ab 0.190: Herstellen ist die Vorgabe. Ist Kaufen guenstiger, nur ein Hinweis (cheaper, save je Stueck)
+            local cu, bp = O.CraftUnit(rec, price), price(id)
+            r.craftUnit, r.buyUnit = cu, bp
+            if cu and bp and bp < cu then r.cheaper, r.saveUnit = true, cu - bp end
             local own = type(e.how) == "table" and e.how[id] or nil
             if own then how = own
             else
                 r.auto = true
-                local cu, bp = O.CraftUnit(rec, price), price(id)
-                if cu and (not bp or cu < bp) then how = "craft" end
+                how = "craft"
             end
         end
         r.how = how
         r.done = r.need == 0
         if how == "craft" then
+            r.fold = type(e.folds) == "table" and e.folds[path] == true or nil
             if r.need <= 0 then return 0, false, 0 end
-            local crafts = math.ceil(r.need / (tonumber(rec.n) or 1))
-            r.crafts = crafts
-            local sub = {}
-            for k, v in pairs(seen) do sub[k] = v end
-            sub[id] = true
+            local n1 = tonumber(rec.n) or 1
+            local crafts = math.ceil(r.need / n1)
+            -- ab 0.190: Abklingzeit. Ohne Haken Twinks nur der eingeloggte Charakter
+            if rec.cd then
+                r.till = O.TillKey(e)
+                local cap, nextReady = O.CraftsUntil(rec.r, O.Deadline(e), not e.alts)
+                r.cap, r.nextReady = cap, nextReady
+                if cap and cap < crafts then crafts = math.max(0, cap) end
+            end
+            local craftQty = math.min(r.need, crafts * n1)
+            r.crafts, r.craftQty, r.buyQty = crafts, craftQty, r.need - craftQty
+            craftNeed[id] = (craftNeed[id] or 0) + craftQty   -- ab 0.190: trotzdem kaufen (Kauffehler)
             local cost, noPrice, n = 0, false, 0
-            for _, sid in ipairs(rec.o) do
-                local c, np, k = Expand(e, sid, rec.m[sid] * crafts, depth + 1, sub)
-                cost, noPrice, n = cost + c, noPrice or np, n + k
+            if r.buyQty > 0 then
+                -- ab 0.190: was die Abklingzeit nicht schafft, wird gekauft (eigene Zeile zum Kaufen)
+                pos = pos + 1
+                local b = { kind = "mat", part = true, order = e.id, key = id, pos = pos, depth = depth + 1, wish = r.buyQty,
+                            need = r.buyQty, alt = 0, how = "buy", path = path .. "/buy", parent = path }
+                rows[#rows + 1] = b
+                buy[id] = (buy[id] or 0) + r.buyQty
+                total[id] = (total[id] or 0) + r.buyQty
+                local p = price(id)
+                if p then cost = cost + p * r.buyQty else noPrice = true end
+                n = n + 1
+            end
+            if crafts > 0 then
+                local sub = {}
+                for k, v in pairs(seen) do sub[k] = v end
+                sub[id] = true
+                for _, sid in ipairs(rec.o) do
+                    local c, np, k = Expand(e, sid, rec.m[sid] * crafts, depth + 1, sub, path)
+                    cost, noPrice, n = cost + c, noPrice or np, n + k
+                end
             end
             r.cost = cost
             return cost, noPrice, n
@@ -355,7 +451,7 @@ function O.Plan(price)
             for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
                 local q = type(e.m) == "table" and tonumber(e.m[id])
                 if q then
-                    local c, np, n = Expand(e, id, q * (tonumber(e.count) or 1), 1, {})
+                    local c, np, n = Expand(e, id, q * (tonumber(e.count) or 1), 1, {}, nil)
                     cost, noPrice, missing = cost + c, noPrice or np, missing + n
                 end
             end
@@ -365,7 +461,7 @@ function O.Plan(price)
             head.done = missing == 0
         end
     end
-    return { rows = rows, buy = buy, total = total, alt = alt }
+    return { rows = rows, buy = buy, total = total, alt = alt, craftNeed = craftNeed }
 end
 
 function O.Rows(price) return O.Plan(price).rows end
@@ -373,13 +469,14 @@ function O.Rows(price) return O.Plan(price).rows end
 -- Bedarf aller Zeilen zum Kaufen: { [id] = Stueck }
 function O.Need() return O.Plan().total end
 
--- Was fuer alle Auftraege zusammen noch zu kaufen ist (nil, wenn kein Auftrag den Gegenstand kaufen muss)
+-- Was fuer alle Auftraege zusammen noch zu kaufen ist (nil, wenn kein Auftrag den Gegenstand braucht).
+-- ab 0.190 auch, was Herstellen-Zeilen fehlt (trotzdem kaufen, Kauffehler bis 0.189)
 function O.Missing(key)
     local id = ns.Data.ItemID(key)
     if not id then return nil end
     local p = O.Plan()
-    if p.total[id] == nil then return nil end
-    return p.buy[id] or 0
+    if p.total[id] == nil and p.craftNeed[id] == nil then return nil end
+    return (p.buy[id] or 0) + (p.craftNeed[id] or 0)
 end
 
 -- ab 0.189: was die Twinks fuer Auftraege mit Haken abdecken (0 ohne)
@@ -394,8 +491,8 @@ end
 function O.OnPurchase(id, qty)
     if not (Num(id) and Num(qty) and qty > 0) then return 0 end
     local p = O.Plan()
-    if p.total[id] == nil then return 0 end
-    local miss = (p.buy[id] or 0) + (p.alt[id] or 0)
+    if p.total[id] == nil and p.craftNeed[id] == nil then return 0 end
+    local miss = (p.buy[id] or 0) + (p.alt[id] or 0) + (p.craftNeed[id] or 0)   -- ab 0.190 auch Herstellen-Zeilen
     if miss <= 0 then return 0 end
     local n = math.min(miss, qty)
     local ways = O.Ways()

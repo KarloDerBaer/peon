@@ -192,4 +192,32 @@ check(dlg.text.txt == "Frage?" and dlg.yes.txt == "Ja" and dlg.no.txt == "Nein",
 dlg.yes.scripts.OnClick()
 check(not dlg.shown, "Ja schliesst")
 
+-- 13. API 32: Spalte mit Knopf in UI.Table
+check(Peon.API >= 32, "API 32")
+local pressed
+local tpanel = UI.Panel(UIParent, "list", true)
+tpanel:SetSize(400, 300)
+local tbl = UI.Table(tpanel, { columns = {
+    { key = "name", title = "Name" },
+    { key = "buy", title = "Kaufen", width = 120,
+      format = function(v) return v and ("Text " .. v) or "" end,
+      button = function(item) if item.btn then return item.btn, item.on end end,
+      onButton = function(item) pressed = item end },
+  } })
+local itA, itB, itC = { name = "A", btn = "2 kaufen", buy = 1 }, { name = "B", buy = 2 }, { name = "C", btn = "Abfragen", on = false }
+tbl:SetData({ itA, itB, itC })
+local rowsT = tbl.list.rows
+local function RowOf(it) for _, r in ipairs(rowsT) do if r.data == it then return r end end end
+local ra, rb, rc = RowOf(itA), RowOf(itB), RowOf(itC)
+check(ra and ra.buttons and ra.buttons[2] and ra.buttons[2].tmpl == "UIPanelButtonTemplate", "API 32: echter Knopf in der Zelle")
+check(ra.buttons[2].shown and ra.buttons[2].txt == "2 kaufen" and ra.cells[2].txt == "" and ra.buttons[2].enabled, "API 32: Knopf mit Text, Zelle leer")
+check(not rb.buttons[2].shown and rb.cells[2].txt == "Text 2", "API 32: ohne Knopf wie bisher der Text")
+check(rc.buttons[2].shown and not rc.buttons[2].enabled, "API 32: gesperrter Knopf")
+check(ra.buttons[1] == nil, "API 32: andere Spalten ohne Knopf")
+ra.buttons[2].scripts.OnClick(ra.buttons[2])
+check(pressed == itA, "API 32: Klick meldet die Zeile")
+itA.btn = nil
+tbl.list:Refresh()
+check(not ra.buttons[2].shown and ra.cells[2].txt == "Text 1", "API 32: Knopf verschwindet, Text kommt zurueck")
+
 print("ALLE TESTS OK")

@@ -154,7 +154,7 @@ do
     if c.button then buttons = buttons + 1 end
     if c.key == nil and c.label and not c.button and c.hint then checks = checks + 1 end
   end
-  check(p.tabList and #p.tabList == 2 and buttons == 1 and checks == 6, "zwei Reiter, ein Knopf, sechs Schalter mit Tooltip (" .. checks .. ")")
+  check(p.tabList and #p.tabList == 2 and buttons == 1 and checks == 9, "zwei Reiter, ein Knopf, neun Schalter mit Tooltip, ab 0.12.0 drei fuer Abklingzeiten (" .. checks .. ")")
 end
 fire("PLAYER_LOGIN")
 check(cats.Peon and cats.Peon.subs[#cats.Peon.subs - 1] == "Profession" and cats.Peon.subs[#cats.Peon.subs] == "Profile", "Seite unter Peon > Profession, danach die Profile des Kerns")
@@ -1144,6 +1144,101 @@ end)()
   C_TooltipInfo, SpellIsTargeting, ClickTargetTradeButton = nil, nil, nil
   C_Item.GetItemInfoInstant = keepInstant
   IsPlayerSpell, IsAltKeyDown, C_Container = nil, nil, nil
+end)()
+
+-- 0.12.0: Abklingzeiten (Cooldowns.lua, Konzept Peon_Profession_Cooldowns.md)
+;(function()
+  local CD = ns.Cooldowns
+  local clock = 1800000000
+  local keepTime, keepTS = time, C_TradeSkillUI.GetRecipeCooldown
+  time = function() return clock end
+  local REM = { [102] = 1200 }
+  C_TradeSkillUI.GetRecipeCooldown = function(id) return REM[id] or 0, false, 0, 0 end
+  GetSpellBaseCooldown = function(id) if id == 102 then return 3600000, 0 end return 0, 1500 end
+  check(CD and mod.Cooldown and mod.CraftsUntil, "0.12.0: Cooldowns.lua und Schnittstelle")
+  fire("TRADE_SKILL_SHOW")
+  local me = ns.Codex.Me()
+  local info = mod.db.cdRecipes[102]
+  check(info and info.dur == 3600 and info.prof == 171 and info.out == 2458 and mod.db.cdRecipes[101] == nil, "0.12.0: Rezept mit Abklingzeit beim Lesen erkannt")
+  check(mod.db.cds[me][102].ready == clock + 1200, "0.12.0: Bereitschaft als Uhrzeit gespeichert")
+  -- Twink kann es auch, Zeit unbekannt
+  mod.db.recipes[171][102].by["Twink-Welt"] = true
+  local ci = mod:Cooldown(102)
+  check(ci and ci.dur == 3600 and #ci.chars == 2, "0.12.0: alle Charaktere, die das Rezept koennen")
+  local mine, twink
+  for _, c in ipairs(ci.chars) do if c.me then mine = c else twink = c end end
+  check(mine.known and mine.ready == clock + 1200 and twink.name == "Twink" and not twink.known, "0.12.0: eigener bekannt, Twink unbekannt, Name ohne Regelsatz")
+  check(mod:Cooldown(101) == nil, "0.12.0: ohne Abklingzeit nil")
+  -- Wie oft bis wann
+  check(mod:CraftsUntil(102, clock, true) == 0, "0.12.0: jetzt noch nicht bereit")
+  check(mod:CraftsUntil(102, clock + 1200, true) == 1, "0.12.0: einmal, wenn bereit")
+  check(mod:CraftsUntil(102, clock + 1200 + 7200, true) == 3, "0.12.0: dazu einmal je volle Dauer")
+  local n, list, nextR = mod:CraftsUntil(102, clock, false)
+  check(n == 1 and #list == 2 and nextR == clock + 1200, "0.12.0: unbekannter Twink zaehlt als bereit, naechste Bereitschaft")
+  check(mod:CraftsUntil(102, nil, false) == nil and mod:CraftsUntil(101, clock) == nil, "0.12.0: ohne Grenze oder ohne Abklingzeit nil")
+  -- Rezept fuer Broker mit Abklingzeit, Namen und Beruf
+  ns.Codex.byOut = nil
+  local rf = mod:RecipeFor(2458)
+  check(rf and rf.cd == 3600 and rf.profName == "Alchimie" and rf.names[1] == "Testchar" and rf.names[2] == "Twink", "0.12.0: RecipeFor mit Abklingzeit, Beruf und Namen")
+  check(mod:RecipeFor(5997).cd == nil, "0.12.0: RecipeFor ohne Abklingzeit")
+  -- Texte
+  check(CD.When(clock + 600) == "in 10 Min." and CD.When(clock - 5) == "bereit" and CD.When(0, false) == "unbekannt", "0.12.0: Zeit als Text")
+  check(CD.DurText(3600) == "1 Std." and CD.DurText(5400) == "1 Std. 30 Min." and CD.DurText(86400 * 3) == "3 Tag(e)" and CD.DurText(nil, true) == "Tageswechsel", "0.12.0: Dauer als Text")
+  -- Meldung, wenn bereit
+  local played = {}
+  PlaySound = function(id) played[#played + 1] = id end
+  out = {}
+  check(CD.Check(false) == 0, "0.12.0: noch nichts bereit")
+  clock = clock + 1300
+  check(CD.Check(false) == 1 and out[#out]:find("ist wieder bereit", 1, true) and out[#out]:find("Testchar", 1, true) and #played == 1, "0.12.0: Meldung im Chat mit Ton")
+  check(CD.Check(false) == 0, "0.12.0: nur einmal je Bereitschaft")
+  -- Twink: Meldung fuer Twinks abschaltbar, Glocke je Rezept
+  mod.db.cds["Twink-Welt"] = { [102] = { ready = clock - 10, seen = clock - 100 } }
+  mod.db.cdWarnAlts = false
+  check(CD.Check(false) == 0, "0.12.0: Twinks ohne Meldung, wenn abgeschaltet")
+  mod.db.cdWarnAlts = true
+  mod.db.cds["Twink-Welt"][102].ready = clock - 5
+  CD.SetBell("Twink-Welt", 102, false)
+  check(CD.Check(false) == 0 and mod.db.cdBell["Twink-Welt/102"] == false, "0.12.0: Glocke aus")
+  CD.SetBell("Twink-Welt", 102, true)
+  mod.db.cds["Twink-Welt"][102].ready = clock - 1
+  mod.db.cds[me][102].ready = clock - 1
+  out = {}
+  check(CD.Check(true) == 2 and #out == 1 and out[1]:find("2 Rezepte", 1, true), "0.12.0: beim Einloggen zusammengefasst")
+  -- Bildschirmmitte nur mit Haken
+  local center
+  UIErrorsFrame = { AddMessage = function(_, t) center = t end }
+  mod.db.cdCenter = true
+  mod.db.cds[me][102].ready = clock
+  CD.Check(false)
+  check(center and center:find("bereit", 1, true), "0.12.0: zusaetzlich in der Bildschirmmitte")
+  mod.db.cdCenter, UIErrorsFrame, PlaySound = false, nil, nil
+  -- Herstellen liest die Abklingzeit neu
+  REM[102] = 3600
+  CD.OnCast("player", 102)
+  check(mod.db.cds[me][102].ready == clock + 3600, "0.12.0: nach dem Herstellen neu gelesen")
+  REM[104] = 0
+  CD.OnCast("player", 104)
+  check(mod.db.cdRecipes[104] == nil, "0.12.0: Rezept ohne Abklingzeit bleibt draussen")
+  -- Reiter Abklingzeiten
+  ns.Window.Open(171, "cooldowns")
+  local items = ns.Cooldowns.table.items
+  check(#items == 2 and ns.Window.status.text.text:find("2 Rezepte mit Abklingzeit", 1, true), "0.12.0: Reiter Abklingzeiten mit einer Zeile je Charakter")
+  check(items[1].sort == 0 and items[1].whenT:find("bereit", 1, true), "0.12.0: bereite oben")
+  local twRow
+  for _, it in ipairs(items) do if it.who == "Twink-Welt" then twRow = it end end
+  ns.Cooldowns.table.o.columns[6].onButton(twRow)
+  check(mod.db.cdBell["Twink-Welt/102"] == false, "0.12.0: Knopf schaltet die Meldung")
+  -- Pruefen
+  local pl = table.concat(CD.ProbeLines(), "|")
+  check(pl:find("GetRecipeCooldown da", 1, true) and pl:find("GetSpellBaseCooldown da", 1, true), "0.12.0: /prof pruefen nennt die Funktionen")
+  -- vergessen
+  CD.ForgetMe()
+  check(mod.db.cds[me] == nil and mod.db.cds["Twink-Welt"], "0.12.0: vergessen nur fuer diesen Charakter")
+  mod.db.recipes[171][102].by["Twink-Welt"] = nil
+  mod.db.cds, mod.db.cdRecipes, mod.db.cdBell, mod.db.cdDone = {}, {}, {}, {}
+  time, C_TradeSkillUI.GetRecipeCooldown, GetSpellBaseCooldown = keepTime, keepTS, nil
+  ns.Window.Select("guide")
 end)()
 
 -- Starter-Text und Slash

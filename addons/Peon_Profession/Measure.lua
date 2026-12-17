@@ -205,6 +205,7 @@ function M.ReadAll()
         end
     end
     if ns.Codex then ns.Codex.Learned(key, list) end   -- ab 0.5.0: fuer den Codex, alle Charaktere
+    if ns.Cooldowns then mod:Call("Abklingzeiten", ns.Cooldowns.Scan, key, list) end   -- ab 0.12.0
     if ns.Friends then ns.Friends.OwnChanged() end      -- ab 0.6.0: neuer Stand fuer Freunde
     if skill then mod.char.skills[key] = skill end
     M.key, M.skill = key, skill
@@ -290,6 +291,7 @@ function M.Forget()
     end
     wipe(mod.db.known)
     if ns.Codex then ns.Codex.ForgetMe() end   -- ab 0.5.0
+    if ns.Cooldowns then ns.Cooldowns.ForgetMe() end   -- ab 0.12.0
     mod:Print(L.FORGET_DONE:format(n))
     if ns.Window and ns.Window.IsOpen() then ns.Window.Refresh() end
     return n

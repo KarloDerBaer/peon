@@ -21,7 +21,7 @@ local function G() return ns.Guide end
 local function P() return ns.Prices end
 
 W.TABS = { { "guide", "TAB_GUIDE" }, { "route", "TAB_ROUTE" }, { "mats", "TAB_MATS" }, { "history", "TAB_HISTORY" },
-    { "codex", "TAB_CODEX" } }   -- codex ab 0.5.0 (Codex.lua)
+    { "codex", "TAB_CODEX" }, { "cooldowns", "TAB_CD" } }   -- codex ab 0.5.0 (Codex.lua), cooldowns ab 0.12.0 (Cooldowns.lua)
 W.contents = {}
 
 function W.IsTab(key)
@@ -122,7 +122,8 @@ function W.Content(key)
     W.contents[key] = c
     if key == "guide" then W.BuildGuide(c) elseif key == "route" then W.BuildRoute(c)
     elseif key == "history" then W.BuildHistory(c)
-    elseif key == "codex" then W.BuildCodex(c) else W.BuildMats(c) end
+    elseif key == "codex" then W.BuildCodex(c)
+    elseif key == "cooldowns" then ns.Cooldowns.Build(c) else W.BuildMats(c) end
     return c
 end
 
@@ -384,11 +385,12 @@ function W.Refresh()
     W.prof, W.view = prof, nil
     local craft = prof and ns.PROFS[prof.key] and (ns.PROFS[prof.key].craft or (ns.Smelt and ns.Smelt[prof.key])) and true
     local hasBroker = P().Broker() ~= nil
-    local codex = W.current == "codex"   -- ab 0.5.0: ohne Ziel und Einkaufsliste
+    local codex = W.current == "codex" or W.current == "cooldowns"   -- ab 0.5.0: ohne Ziel und Einkaufsliste, ab 0.12.0 Abklingzeiten
     W.btnStep:SetShown(craft and hasBroker and W.current == "guide")
     W.btnTarget:SetShown(craft and hasBroker and not codex)
     W.target:SetShown(prof ~= nil and not codex)
     W.targetLabel:SetShown(prof ~= nil and not codex)
+    if W.current == "cooldowns" then ns.Cooldowns.Fill(); return end   -- ab 0.12.0: alle Berufe und Charaktere
     if not prof then
         W.title:SetText(L.NO_PROFS)
         W.progress:Set(0, "")

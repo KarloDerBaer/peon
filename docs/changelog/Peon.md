@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.32.0
+
+Kurz: Für Entwickler von Modulen: Listen können in einer Spalte echte Knöpfe zeigen, zum Beispiel zum Kaufen in Peon Broker.
+
+- 0.32.0 (17.12.2026, Konzept `docs/konzepte/broker/Peon_Broker_Nach_Rezept_2.md` Abschnitt 5, KarloDerBaer): **Neu, Kern-API 32:**
+  - **Spalte mit Knopf in `UI.Table`:** Eine Spalte mit `button = function(item) return text, aktiv end` zeigt in jeder Zeile einen Blizzard-Knopf (`UIPanelButtonTemplate`, 18 hoch, `UI.CELL_BUTTON_H`). `nil` heißt kein Knopf, dann gilt wie bisher `format`. `aktiv = false` sperrt den Knopf. `onButton(item, knopf)` meldet den Klick. Maus über dem Knopf hebt die Zeile hervor und zeigt ihren Tooltip.
+  - Bestehendes bleibt unverändert.
+  - Tests: `test_uikit.lua` (Knopf, ohne Knopf, gesperrt, Klick, Wechsel zurück auf Text).
+
 ## 0.31.0
 
 Kurz: Für Entwickler von Modulen: Starter können Blizzards Knopf angeben, den Anzeigen wie Peon_Panel sicher anklicken. So öffnen sich Blizzard-Fenster ohne Fehlermeldung „geschützte Funktion“.

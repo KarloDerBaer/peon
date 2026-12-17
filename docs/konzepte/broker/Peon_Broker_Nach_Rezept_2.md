@@ -1,6 +1,6 @@
 # Peon_Broker: Nach Rezept, zweite Runde (Entwurf)
 
-Stand: freigegeben von KarloDerBaer am 17.12.2026 mit den Entscheidungen in Abschnitt 10, noch nicht gebaut. Wünsche von KarloDerBaer aus der Obsidian-Canvas Broker nach der ersten Nutzung von Broker 0.189.0. Baut auf `Peon_Broker_Einkaufsliste_Rezept.md` auf (Abschnitte 3 und 7) und nutzt die Abklingzeiten aus `docs/konzepte/profession/Peon_Profession_Cooldowns.md`. Betrifft Peon_Broker, Peon_Profession und für echte Knöpfe den Kern.
+Stand: freigegeben von KarloDerBaer am 17.12.2026 mit den Entscheidungen in Abschnitt 10. Alle Bauabschnitte ab Broker 0.190.0, Kern 0.32.0 (API 32) und Profession 0.12.0. Wünsche von KarloDerBaer aus der Obsidian-Canvas Broker nach der ersten Nutzung von Broker 0.189.0. Baut auf `Peon_Broker_Einkaufsliste_Rezept.md` auf (Abschnitte 3 und 7) und nutzt die Abklingzeiten aus `docs/konzepte/profession/Peon_Profession_Cooldowns.md`. Betrifft Peon_Broker, Peon_Profession und für echte Knöpfe den Kern.
 
 ## 1. Ziel
 

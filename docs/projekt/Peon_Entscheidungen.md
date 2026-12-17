@@ -3,6 +3,16 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 17.12.2026: Nach Rezept 2 und Abklingzeiten (Broker 0.190.0, Profession 0.12.0, Peon 0.32.0)
+
+- **Entscheidungen von KarloDerBaer** stehen in den Konzepten `Peon_Broker_Nach_Rezept_2.md` und `Peon_Profession_Cooldowns.md`, jeweils Abschnitt 10.
+- **Rest wegen Abklingzeit als eigene Zeile** (Claude): Was die Abklingzeit nicht schafft, steht als Zeile „(Rest kaufen)“ unter dem Zwischenprodukt. So gelten Knopf, Status und der Knopf des Rezepts ohne Sonderfall.
+- **Trotzdem kaufen kauft nur den Teil zum Herstellen** (Claude): Der Rest hat schon seinen eigenen Knopf. Ein Kauf zählt sofort als unterwegs, Broker plant dann weniger Herstellen.
+- **Fertig bis mit fünf festen Stufen** (Claude): Jetzt, in 1 Std., in 4 Std., Morgen, Ohne Grenze. Eine freie Uhrzeit wäre genauer, aber umständlicher einzugeben.
+- **Abklingzeit eines Twinks, die Profession noch nicht kennt, gilt als bereit** (Claude, wie im Konzept 6). Der Tooltip zeigt sie als „unbekannt“.
+- **Zeichen vor Zutaten ist ein Mittelpunkt** (Claude): Linien wie im Konzept skizziert sind in Blizzards Schrift nicht sicher vorhanden. Das Plus und Minus der Zwischenprodukte reagiert auf Klicks links in der Zeile bis zur Einrückung.
+- **Prüfung im Spiel steht aus** (Claude): Welche Funktionen Forever für Abklingzeiten hat, zeigt `/prof pruefen`. Profession versucht nacheinander `GetRecipeCooldown`, `C_Spell.GetSpellCooldown`, `GetSpellCooldown` und für die Dauer `GetSpellBaseCooldown`.
+
 ## 16.12.2026: Peon_Tribute ins Release (0.4.0)
 
 - **Tribute kommt mit der nächsten Vorabversion in den Kanal Test** (KarloDerBaer). `local` in `scripts/release.json` entfällt, T1 bis T4 sind umgesetzt.

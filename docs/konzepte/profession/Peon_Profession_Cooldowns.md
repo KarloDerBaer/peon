@@ -1,6 +1,6 @@
 # Peon_Profession: Abklingzeiten von Rezepten (Entwurf)
 
-Stand: freigegeben von KarloDerBaer am 17.12.2026 mit den Entscheidungen in Abschnitt 10, noch nicht gebaut. Wunsch von KarloDerBaer aus der Obsidian-Canvas. Betrifft Peon_Profession, als Nutzer Peon_Broker (`Peon_Broker_Nach_Rezept_2.md`, Abschnitt 8), später vielleicht den Peon Manager.
+Stand: freigegeben von KarloDerBaer am 17.12.2026 mit den Entscheidungen in Abschnitt 10. Bauabschnitte 1 bis 5 ab Profession 0.12.0 und Broker 0.190.0, die Prüfung mit `/prof pruefen` im Spiel steht aus. Abschnitt 8.2 (Manager) ist vorgemerkt. Wunsch von KarloDerBaer aus der Obsidian-Canvas. Betrifft Peon_Profession, als Nutzer Peon_Broker (`Peon_Broker_Nach_Rezept_2.md`, Abschnitt 8), später vielleicht den Peon Manager.
 
 Im deutschen Client heißt ein Cooldown **Abklingzeit**. Peon nutzt das Wort des Clients (Entscheidung von KarloDerBaer, 17.12.2026).
 

@@ -1377,6 +1377,7 @@ function C.Probe()
     end
     Add("Guide-Rezept: " .. tostring(C.guideID))
     if ns.Measure and ns.Measure.ProbeLines then for _, l in ipairs(ns.Measure.ProbeLines()) do Add(l) end end
+    if ns.Cooldowns then for _, l in ipairs(ns.Cooldowns.ProbeLines()) do Add(l) end end   -- ab 0.12.0
     Add("Gewaehlt: " .. tostring(C.SelectedRecipe()) .. ", Rezepte gelesen: " .. #(C.open or {}))
     if type(mod.acc) == "table" then mod.acc.craftProbe = out end
     for _, t in ipairs(out) do mod:Print(t) end
