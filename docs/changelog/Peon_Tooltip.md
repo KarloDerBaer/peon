@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.1
+
+Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster nicht mehr hin und her, wenn daneben Vergleichs-Tooltips offen sind.
+
+- 0.8.1 (17.12.2026, Fehler von KarloDerBaer, Berufsfenster Ingenieurskunst, nur bei anlegbaren Gegenständen mit Vergleich und nur mit „Teile ordnen“):
+  - **Behoben (vermutete Ursache):** Das Berufsfenster baut den Tooltip des hergestellten Gegenstands in jedem Bild neu auf (`OnUpdate` ruft `SetRecipeResultItem`), nicht nur alle 0,2 Sek. Dabei hängt Blizzard die Vergleichszeilen an und ruft dann mitten in `TooltipComparisonManager:AnchorShoppingTooltips` `SetShown` der Vergleichs-Tooltips auf. Gleich danach liest Blizzard ihre Breite und schiebt den Gegenstands-Tooltip bei Bedarf zur Seite. Peon_Tooltip ordnete an dieser Stelle die Vergleichszeilen ein und rief dabei `Show` auf, der Vergleichs-Tooltip bekam also mitten im Anordnen eine neue Größe. Blizzard selbst ruft dort kein `Show` auf. Jetzt ordnet Peon_Tooltip beim `SetShown` weiter sofort, aber ohne `Show`. Über `Show` (z. B. wenn Pawn Zeilen anhängt) bleibt es wie bisher.
+  - Tests: `test_tooltip_items.lua` Abschnitt 18 (mit dem alten Code schlägt er fehl).
+
 ## 0.8.0
 
 Kurz: Die Einstellungen haben jetzt die Reiter Allgemein, Anzeige und Erweitert. Beide Beispiele stehen zusammen unter Anzeige, Erklärungen im Tooltip.

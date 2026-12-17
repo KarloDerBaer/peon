@@ -598,6 +598,43 @@ do
   ns.ApplyItemBorder(GameTooltip)
 end
 
+-- 18) 0.8.1: Blizzard ruft SetShown der Vergleichs-Tooltips mitten im Anordnen auf (AnchorShoppingTooltips)
+--     und liest gleich danach ihre Breite. Dort wird geordnet, aber kein Show aufgerufen (sonst sprang der
+--     Gegenstands-Tooltip im Berufsfenster, das ihn in jedem Bild neu aufbaut). Ueber Show bleibt es wie bisher.
+do
+  local tt = ItemRefTooltip   -- Nachbau eines Vergleichs-Tooltips (Hooks auf Show und SetShown wie beim Laden)
+  local CMP3 = { { LT.None, "Derzeit angelegt" } }
+  for _, d in ipairs(ITEM) do CMP3[#CMP3+1] = d end
+  local function late()
+    caller = "Interface/AddOns/Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua"
+    tt:AddLine(" ")
+    tt:AddLine("Wenn Ihr diesen Gegenstand ersetzt, werden sich folgende Werte ändern:", 1, .82, 0)
+    tt:AddLine("+3 Beweglichkeit", 1, 1, 1)
+  end
+  PeonTooltipDB.itemHidden["b:desc"] = true      -- ausgeblendeter Teil: die Zeilen werden umgeschrieben
+  timers = {}
+  show(tt, CMP3)
+  late()
+  local shows, origShow = 0, rawget(tt, "Show")
+  rawset(tt, "Show", function(self, ...) shows = shows + 1 return origShow(self, ...) end)
+  tt:SetShown(true)
+  rawset(tt, "Show", origShow)
+  local l18 = lines(tt)
+  check(l18[#l18] == "+3 Beweglichkeit" and l18[#l18 - 1]:find("^Wenn Ihr") and not idx(l18, "\"Riecht nach Wolf.\""), "0.8.1: SetShown ordnet die Vergleichszeilen sofort")
+  check(shows == 0, "0.8.1: beim Ordnen aus SetShown kein Show (" .. shows .. ")")
+  runTimers()
+  check(table.concat(lines(tt), "/") == table.concat(l18, "/"), "0.8.1: naechstes Bild aendert nichts mehr")
+  -- spaete Zeilen und danach Show (z. B. Pawn): geordnet und Groesse neu berechnet wie bisher
+  show(tt, CMP3)
+  late()
+  shows = 0
+  rawset(tt, "Show", function(self, ...) shows = shows + 1 return origShow(self, ...) end)
+  tt:Show()
+  rawset(tt, "Show", origShow)
+  check(table.concat(lines(tt), "/") == table.concat(l18, "/") and shows >= 2, "0.8.1: ueber Show weiter geordnet mit Show")
+  PeonTooltipDB.itemHidden["b:desc"] = nil
+end
+
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") or l:find("Error") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")

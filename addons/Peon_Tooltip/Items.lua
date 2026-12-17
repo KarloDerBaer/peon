@@ -20,6 +20,10 @@
 --     breit, dass Blizzard den Gegenstands-Tooltip zur Seite schob – bei jedem Neuaufbau (Flackern).
 --  6. Geheime Aufrufkette (ab 0.7.2): In Forever liefert debugstack im Kampf/in Instanzen teils einen
 --     geheimen Text. Der wird nicht durchsucht (sonst Lua-Fehler), der Tooltip bleibt dann unangetastet.
+--  7. Vergleich anordnen (ab 0.8.1): Blizzard ruft SetShown der Vergleichs-Tooltips mitten in
+--     TooltipComparisonManager:AnchorShoppingTooltips auf und liest gleich danach ihre Breite. Wird dort
+--     geordnet, ruft Peon_Tooltip kein Show auf (wie Blizzard selbst nach den Vergleichszeilen). Vorher
+--     sprang der Gegenstands-Tooltip im Berufsfenster, das den Tooltip in jedem Bild neu aufbaut.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -772,7 +776,8 @@ local function WrapLines(tt, name)
     return changed
 end
 
-function Arrange(tt, rec)
+-- noShow (ab 0.8.1): aus SetShown der Vergleichs-Tooltips, dort kein Show (siehe 7. oben)
+function Arrange(tt, rec, noShow)
     local db = DB()
     if not db or (tt.IsForbidden and tt:IsForbidden()) then return end
     local name = tt:GetName()
@@ -823,7 +828,7 @@ function Arrange(tt, rec)
     rec.busy = true
     local ok, err = pcall(function()
         if same then
-            if WrapLines(tt, name) then tt:Show() end
+            if WrapLines(tt, name) and not noShow then tt:Show() end
             return
         end
         local total = rec.total
@@ -873,7 +878,7 @@ function Arrange(tt, rec)
             end
         end
         WrapLines(tt, name)
-        tt:Show()   -- Groesse neu berechnen
+        if not noShow then tt:Show() end   -- Groesse neu berechnen
     end)
     rec.busy = false
     if not ok then error(err, 0) end
@@ -928,15 +933,20 @@ local function HookTooltip(tt)
     hooksecurefunc(tt, "AddDoubleLine", OnAddLine)
     tt:HookScript("OnTooltipCleared", OnCleared)
     -- spaete Zeilen sofort ordnen, wenn der Tooltip gezeigt wird (gleiches Bild, kein Flackern)
-    local function OnShowCall(t, shown)
-        if shown == false then return end
+    local function ArrangePending(t, noShow)
         local rec = recs[t]
         if rec and rec.pending and not rec.busy and rec.done and rec.isItem and Active() then
-            mod:Call("Items", Arrange, t, rec)
+            mod:Call("Items", Arrange, t, rec, noShow)
         end
     end
-    if type(tt.Show) == "function" then hooksecurefunc(tt, "Show", OnShowCall) end
-    if type(tt.SetShown) == "function" then hooksecurefunc(tt, "SetShown", OnShowCall) end
+    if type(tt.Show) == "function" then hooksecurefunc(tt, "Show", function(t) ArrangePending(t, false) end) end
+    -- SetShown ruft Blizzard beim Anordnen der Vergleichs-Tooltips auf: ordnen ohne Show (ab 0.8.1)
+    if type(tt.SetShown) == "function" then
+        hooksecurefunc(tt, "SetShown", function(t, shown)
+            if shown == false then return end
+            ArrangePending(t, true)
+        end)
+    end
     tt:HookScript("OnHide", function(t)
         local rec = recs[t]
         if rec then HideSeps(rec) end
