@@ -207,6 +207,8 @@ L.TAINT_NO_API     = "The game cannot check this (issecurevariable is missing)."
 L.TAINT_CLEAN      = "Blizzard's group finder: no checked value was touched by an add-on."
 L.TAINT_HEAD       = "Blizzard's group finder: %d values touched by add-ons:"
 L.TAINT_MORE       = "  ... and %d more"
+L.ACTS_NO_API     = "The game does not offer the group finder activities."
+L.ACTS_SAVED       = "%d activities in %d categories saved in PeonWarhornDB.acts. Type /reload so they are written to SavedVariables\\Peon_Warhorn.lua."
 L.TAINT_SAVED      = "Saved in PeonWarhornDB.taint, %d measurements. Type /reload so it is written to SavedVariables\\Peon_Warhorn.lua."
 
 -- ab 0.5.0: schnell anfluestern, Platzhalter, Anfragen merken
@@ -442,6 +444,8 @@ if GetLocale() == "deDE" then
     L.TAINT_CLEAN      = "Blizzards Gruppensuche: Kein geprüfter Wert wurde von einem Addon berührt."
     L.TAINT_HEAD       = "Blizzards Gruppensuche: %d Werte von Addons berührt:"
     L.TAINT_MORE       = "  ... und %d weitere"
+    L.ACTS_NO_API     = "Das Spiel bietet die Aktivitäten der Gruppensuche nicht an."
+    L.ACTS_SAVED       = "%d Aktivitäten in %d Kategorien in PeonWarhornDB.acts gespeichert. Bitte /reload eingeben, damit sie in SavedVariables\\Peon_Warhorn.lua landen."
     L.TAINT_SAVED      = "Gespeichert in PeonWarhornDB.taint, %d Messungen. Bitte /reload eingeben, damit es in SavedVariables\\Peon_Warhorn.lua landet."
     -- ab 0.5.0
     L.MENU_QUICK   = "Schnell anflüstern"

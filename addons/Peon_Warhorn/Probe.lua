@@ -363,5 +363,65 @@ function P.LastText()
     return text
 end
 
+---------------------------------------------------------------------------
+-- ab 0.7.1: alle Aktivitaeten sammeln (/warhorn aktivitaeten, Konzept Peon_Warhorn_Sprachen.md, S0)
+-- Schreibt Kategorien und Aktivitaeten mit ID und allen einfachen Feldern in PeonWarhornDB.acts.
+-- Grundlage fuer englische Namen und Kuerzel. Nur lesen, keine Suche, darum auch im Kampf erlaubt.
+---------------------------------------------------------------------------
+local function Plain(t)
+    local o = {}
+    if type(t) ~= "table" or Secret(t) then return o end
+    for k, v in pairs(t) do
+        if not Secret(k) and type(k) == "string" then
+            local tv = type(v)
+            if Secret(v) then o[k] = "<geheim>"
+            elseif tv == "string" or tv == "number" or tv == "boolean" then o[k] = v end
+        end
+    end
+    return o
+end
+
+local function TryCall(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, r = pcall(fn, ...)
+    if ok and not Secret(r) then return r end
+    return nil
+end
+
+function P.CollectActivities()
+    local api = C_LFGList
+    if not (api and type(api.GetAvailableCategories) == "function" and type(api.GetActivityInfoTable) == "function") then
+        mod:Print(L.ACTS_NO_API)
+        return nil
+    end
+    local out = { date = date("%Y-%m-%d %H:%M:%S"), version = mod.version, locale = GetLocale and GetLocale() or "?",
+        cats = {}, list = {} }
+    local nCats, nActs = 0, 0
+    local cats = TryCall(api.GetAvailableCategories)
+    for _, cat in ipairs(type(cats) == "table" and cats or {}) do
+        if type(cat) == "number" and not Secret(cat) then
+            local info = Plain(TryCall(api.GetLfgCategoryInfo, cat))
+            local ids = TryCall(api.GetAvailableActivities, cat)
+            local c = { name = info.name, n = 0 }
+            out.cats[cat] = c
+            nCats = nCats + 1
+            for _, id in ipairs(type(ids) == "table" and ids or {}) do
+                if type(id) == "number" and not Secret(id) and not out.list[id] then
+                    local a = Plain(TryCall(api.GetActivityInfoTable, id))
+                    local full = TryCall(LFGUtil_GetActivityInfoName, TryCall(api.GetActivityInfoTable, id))
+                    if type(full) == "string" then a.name = full end
+                    a.cat = cat
+                    out.list[id] = a
+                    c.n = c.n + 1
+                    nActs = nActs + 1
+                end
+            end
+        end
+    end
+    mod.db.acts = out
+    mod:Print(L.ACTS_SAVED:format(nActs, nCats))
+    return out
+end
+
 -- fuer Tests
 function P._Running() return run end

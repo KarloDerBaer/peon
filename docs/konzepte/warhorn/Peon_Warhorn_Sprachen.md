@@ -174,7 +174,7 @@ Alle beantwortet am 17.12.2026:
 
 ## 8. Bauabschnitte
 
-- **S0: Aktivitäten sammeln.** Befehl `/warhorn aktivitaeten` schreibt alle Kategorien und Aktivitäten mit ID, vollem und kurzem Namen in `PeonWarhornDB.acts` (nur auf Befehl, wie `/peon warhorn pruefen`). KarloDerBaer führt ihn einmal aus. Danach schreibt Claude die englischen Namen und die Kürzel beider Sprachen als Liste, KarloDerBaer sieht sie durch.
+- **S0: Aktivitäten sammeln** (gebaut in Warhorn 0.7.1). Befehl `/warhorn aktivitaeten` schreibt alle Kategorien und Aktivitäten mit ID, vollem und kurzem Namen in `PeonWarhornDB.acts` (nur auf Befehl, wie `/peon warhorn pruefen`). KarloDerBaer führt ihn einmal aus. Danach schreibt Claude die englischen Namen und die Kürzel beider Sprachen als Liste, KarloDerBaer sieht sie durch.
 - **S1: Sprachen und Platzhalter.** `Languages.lua` mit Deutsch und Englisch, Datenmodell und Übernahme aus Abschnitt 5, `Whisper.Fill(text, ctx, lang)` mit `{kuerzel}`, Form der Klasse und Füllwörtern je Sprache, Texte je Sprache bei Vorlagen und eigenen Platzhaltern. Tests für Übernahme, Reihenfolge der Werte und jeden Platzhalter je Sprache.
 - **S2: Bedienung nach Variante A.** Ein Eintrag „Schnell anflüstern“ je Sprache in allen Rechtsklick-Menüs (Gruppen, Mitspieler, Wer-Liste), Sprache im Flüsterfenster, Standardsprache, Alt+Shift+Doppelklick, Reiter je Sprache im Vorlagen-Editor.
 - **S3: Fenster „Platzhalter und Sprachen“** nach Abschnitt 6, mit eigenen Sprachen. Ersetzt das heutige Fenster „Platzhalter“.

@@ -903,6 +903,16 @@ ns.Probe.Start("click")
 check(said("Im Kampf"), "Pruefung: nicht im Kampf")
 combat = false
 
+-- ===== ab 0.7.1: Aktivitaeten sammeln (/warhorn aktivitaeten) =====
+local searchesBefore = #searches
+SlashCmdList.PEON_WARHORN("aktivitaeten")
+local acts = PeonWarhornDB.acts
+check(type(acts) == "table" and acts.cats[2].name == "Dungeons" and acts.cats[2].n == 3 and acts.cats[5].n == 1, "Aktivitaeten: Kategorien gezaehlt")
+check(acts.list[801].fullName == "Kloster" and acts.list[801].cat == 2 and acts.list[901].cat == 5, "Aktivitaeten: Namen und Kategorie je ID")
+check(said("4 Aktivit") and #searches == searchesBefore, "Aktivitaeten: Meldung, keine Suche")
+mod:ResetDefaults()
+check(PeonWarhornDB.acts.list and PeonWarhornDB.acts.list[802], "Standardwerte behalten die Aktivitaeten")
+
 -- ===== ab 0.4.0: Dungeon aus ForeverDungeonJournal uebernehmen =====
 local J = ns.Journal
 check(not J.hooked, "ohne Dungeon-Journal kein Haken")
