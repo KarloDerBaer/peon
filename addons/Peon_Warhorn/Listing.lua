@@ -484,9 +484,11 @@ local function Refresh()
     if Lst.page and Lst.page:IsVisible() then Lst.Update() end
 end
 
-mod:RegisterEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE", function()
+mod:RegisterEvent("LFG_LIST_ACTIVE_ENTRY_UPDATE", function(event, createdNew)
     Lst.status = nil
     Lst.LoadActive()
+    -- ab 0.7.0: neuer Eintrag, die Suche zeigt danach den eigenen Eintrag (Search.SelectOwn)
+    if createdNew == true and not Secret(createdNew) then S.SelectOwn() end
     Refresh()
 end)
 mod:RegisterEvent("LFG_LIST_ENTRY_CREATION_FAILED", function()

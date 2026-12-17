@@ -1,6 +1,6 @@
 # Peon: Stand je Modul
 
-Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.6.1 / Tribute 0.4.0.
+Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.7.0 / Tribute 0.4.0.
 
 Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und was wirklich noch offen ist. Kurz halten, höchstens etwa 15 Zeilen je Modul.
 
@@ -194,17 +194,19 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Offen (Fehlerbericht 89): Alt + Klick im Handel wählt das Feld direkt über `ClickTargetTradeButton`, das kann im Kampf Blizzards Aktionsleiste sperren. Vorerst nur Aufzeichnung (`altLog`, `/prof altklick`), KarloDerBaer möchte keine zwei Klicks. Tritt der Fehler wieder auf, wird die Aufzeichnung ausgewertet.
 - Offen: Gibt es in Forever `GetProfessionInfoByRecipeID` oder `GetTradeSkillLineForRecipe` (Ergebnis von `/prof pruefen`)? Als nächster Dienst über `Peon.Comm` die Sammelstellen (`nodes`, fremde Stellen getrennt von den eigenen). Anzeige auf Welt- und Minikarte zurückgestellt (KarloDerBaer, 17.11.2026).
 
-## Peon_Warhorn – 0.6.4 (Gruppen, Dungeons und Raids)
+## Peon_Warhorn – 0.7.0 (Gruppen, Dungeons und Raids)
 
 - Konzept: `docs\konzepte\warhorn\Peon_Warhorn_Konzept.md`.
 - Dateien: Locales.lua, Warhorn.lua, Search.lua, Filter.lua, Window.lua, Whisper.lua, Placeholders.lua, Contacts.lua, Listing.lua, Who.lua, Settings.lua, Overlay.lua, Journal.lua, Probe.lua, Taint.lua, Options.lua, Bindings.xml
 - Eigene Fläche über Blizzards Gruppensuche (Seiten Suchen, Eintragen, Wer-Liste, Einstellungen), Umschalten auf Blizzard je Seite. Neue Suche nur über Knopf oder Taste, eine Suche von selbst blockiert das Spiel. Blockiert das Spiel eine Suche trotzdem, zeigt die Statuszeile einen Hinweis auf den Knopf Suchen.
-- SavedVariables: `PeonWarhornDB` (Konto): `show`, `replace`, `whisper` (Vorlagen, Rollenwörter, Platzhalter), `contactKeep`, `hideCols`, `colors`, `probe`, `taint` und `taintNow` (ab 0.6.2, Messung von `/warhorn taint`). `PeonWarhornCharDB` (je Charakter): Auswahl, Filter (`gFilter`, `pFilter`, `wFilter`), Eintragen (`l…`), `wText`, `contacts`.
+- SavedVariables: `PeonWarhornDB` (Konto): `show`, `replace`, `whisper` (Vorlagen, Rollenwörter, Platzhalter), `contactKeep`, `hideCols`, `colors`, `allLevels` (ab 0.7.0, „Alle Stufen anzeigen“), `probe`, `taint` und `taintNow` (ab 0.6.2, Messung von `/warhorn taint`). `PeonWarhornCharDB` (je Charakter): Auswahl, Filter (`gFilter`, `pFilter`, `wFilter`), Eintragen (`l…`), `wText`, `contacts`.
 - Braucht Peon API 18. Optional ForeverDungeonJournal (übernimmt den gesuchten Dungeon).
 - Optionsseite (ab 0.6.0, Leitfaden für Einstellungen): nur Allgemein mit Knopf „Gruppensuche öffnen“ und dem Schalter `show`. Die Prüfung läuft über `/peon warhorn pruefen`, alle weiteren Einstellungen stehen im Fenster.
 - Befehle: `/warhorn`, `/warhorn suchen`, `/warhorn optionen`, `/warhorn taint` (ab 0.6.2), `/peon warhorn`, `/peon warhorn pruefen`, `/peon debug warhorn`.
 - „Kommentar bei Blizzard“ (ab 0.6.3, Fehlerbericht 87): Ein sicherer Knopf (`PeonWarhornCommentClick`) klickt Blizzards Kategorieknopf, Warhorn ruft `SetCategorySelection` nie selbst auf. Die Messung `/warhorn taint` bleibt für die Fehlersuche.
 - Öffnen über Peon_Panel (ab 0.6.4): Der Starter gibt `secureClick` an, Panel klickt Blizzards `LFDMicroButton` sicher. Die Gruppensuche öffnet sich auf Blizzards zuletzt gewähltem Reiter.
+- „Alle Stufen anzeigen“ (ab 0.7.0): Haken im Menü Filter der Aktivitäten, eigener Schalter statt Blizzards CVar `disableSuggestedLevelActivityFilter` (deren Änderung baut Blizzards Auswahl im Namen von Warhorn neu auf). Warhorn filtert selbst nach Blizzards Regel, Aktivitäten des eigenen Eintrags bleiben sichtbar.
+- Nach einem neuen Eintrag (ab 0.7.0) stellt Warhorn die Suche auf Kategorie und Aktivitäten des Eintrags und wechselt zum passenden Reiter, ohne selbst zu suchen. Der eigene Eintrag fällt nie aus dem Filter.
 - Offen: `/warhorn` im Chat und „Gruppensuche öffnen“ auf der Optionsseite rufen `LFGVanilla_ToggleFrame` weiter direkt auf und berühren `LFGParentFrame.selectedTab`.
 - Weitere Ideen zu Dungeons und Raids gibt KarloDerBaer einzeln vor.
 

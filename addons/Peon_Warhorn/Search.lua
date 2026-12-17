@@ -43,13 +43,71 @@ end
 ---------------------------------------------------------------------------
 -- Kategorien und Aktivitaeten
 ---------------------------------------------------------------------------
+-- Aktivitaeten des eigenen Eintrags als Menge (die blendet der Stufenfilter nie aus, wie bei Blizzard)
+local function ActiveSet()
+    local set = {}
+    local api = C_LFGList
+    local ok, has = Try(api and api.HasActiveEntryInfo)
+    if not ok or has ~= true then return set end
+    local okI, info = Try(api.GetActiveEntryInfo)
+    if okI and type(info) == "table" and not Secret(info) and type(info.activityIDs) == "table" and not Secret(info.activityIDs) then
+        for _, id in ipairs(info.activityIDs) do if not Secret(id) then set[id] = true end end
+    end
+    return set
+end
+
+-- Passt die Aktivitaet zur Stufe des Charakters? Wie Blizzards LFGUtil_GetFilteredActivities (nachgelesen im
+-- Zweig forever, Blizzard_LFGVanilla_ParentFrame.lua): ausgeblendet, wenn die empfohlene Mindeststufe ueber oder
+-- die empfohlene Hoechststufe unter der eigenen Stufe liegt. Unlesbare Werte blenden nichts aus.
+function S.FitsLevel(id, level)
+    local ok, a = Try(C_LFGList and C_LFGList.GetActivityInfoTable, id)
+    if not ok or type(a) ~= "table" or Secret(a) then return true end
+    local lo, hi = a.minLevelSuggestion, a.maxLevelSuggestion
+    if Secret(lo) or Secret(hi) then return true end
+    if type(lo) == "number" and lo > 0 and lo > level then return false end
+    if type(hi) == "number" and hi > 0 and hi < level then return false end
+    return true
+end
+
+-- ab 0.7.0: Schalter "Alle Stufen anzeigen" (PeonWarhornDB.allLevels, Wunsch KarloDerBaer). Bis 0.6.4 kam die
+-- Liste aus Blizzards LFGUtil_GetFilteredActivities und folgte damit Blizzards CVar disableSuggestedLevelActivityFilter.
+-- Warhorn setzt diese CVar nicht: Auf CVAR_UPDATE bauen Blizzards Such- und Eintragen-Seite ihre Auswahl neu auf
+-- (ResetDropdowns, UpdateActivities), das liefe im Namen von Warhorn wie bei Fehlerbericht 87. Darum filtert Warhorn
+-- selbst nach derselben Regel und merkt sich den eigenen Schalter.
 function S.Activities(categoryID)
     if type(categoryID) ~= "number" or categoryID <= 0 then return {} end
-    local ok, list = Try(LFGUtil_GetFilteredActivities, categoryID)
-    if ok and type(list) == "table" and not Secret(list) then return list end
-    ok, list = Try(C_LFGList and C_LFGList.GetAvailableActivities, categoryID)
-    if ok and type(list) == "table" and not Secret(list) then return list end
-    return {}
+    local ok, list = Try(C_LFGList and C_LFGList.GetAvailableActivities, categoryID)
+    if not ok or type(list) ~= "table" or Secret(list) then return {} end
+    local level = UnitLevel and UnitLevel("player")
+    local all = (mod.db and mod.db.allLevels) or type(level) ~= "number" or Secret(level) or level <= 0
+    local keep = not all and ActiveSet() or nil
+    local out = {}
+    for _, id in ipairs(list) do
+        if type(id) == "number" and not Secret(id) and (all or keep[id] or S.FitsLevel(id, level)) then out[#out + 1] = id end
+    end
+    return out
+end
+
+-- Gewaehlte Aktivitaeten auf die sichtbaren kuerzen (nach dem Umschalten von "Alle Stufen anzeigen")
+local function Prune(acts, cat)
+    if type(acts) ~= "table" then return false end
+    local vis = {}
+    for _, id in ipairs(S.Activities(cat)) do vis[id] = true end
+    local removed = false
+    for i = #acts, 1, -1 do
+        if not vis[acts[i]] then table.remove(acts, i); removed = true end
+    end
+    return removed
+end
+
+function S.SetAllLevels(on)
+    local db = mod.db
+    if not db then return end
+    db.allLevels = on and true or false
+    Prune(db.activities, db.category)
+    S.EnsureSelection()
+    if Prune(db.lActivities, db.lCategory) and ns.Listing then ns.Listing.dirty = true end
+    Notify("selection")
 end
 
 -- { { id, name }, ... } nur Kategorien mit Aktivitaeten (wie Blizzards Auswahl)
@@ -148,6 +206,37 @@ function S.ToggleActivity(id)
     end
     acts[#acts + 1] = id
     Notify("selection")
+end
+
+-- ab 0.7.0 (Wunsch KarloDerBaer): Nach "Eintragen" stellt Warhorn die Suche auf den eigenen Eintrag, wie Blizzards
+-- Auswahl "Eigener Eintrag" (LFGBrowseMixin:SearchActiveEntry): Kategorie und Aktivitaeten des Eintrags, nur die
+-- der ersten Kategorie. Dazu der Reiter, in dem der Eintrag steht (allein Mitspieler, in der Gruppe Gruppen).
+-- Warhorn sucht dabei nicht selbst: Blizzard sucht nach dem Eintragen schon nach dem eigenen Eintrag
+-- (LFGParentFrame_SearchActiveEntry), die Ergebnisse kommen hier an. Eine Suche aus dem Ereignis wuerde blockiert.
+function S.SelectOwn()
+    local db = mod.db
+    local api = C_LFGList
+    if not (db and api) then return false end
+    local ok, has = Try(api.HasActiveEntryInfo)
+    if not ok or has ~= true then return false end
+    local okI, info = Try(api.GetActiveEntryInfo)
+    if not okI or type(info) ~= "table" or Secret(info) or type(info.activityIDs) ~= "table" or Secret(info.activityIDs) then return false end
+    local cat, acts = nil, {}
+    for _, id in ipairs(info.activityIDs) do
+        if type(id) == "number" and not Secret(id) then
+            local okA, a = Try(api.GetActivityInfoTable, id)
+            local c = okA and type(a) == "table" and not Secret(a) and not Secret(a.categoryID) and a.categoryID or nil
+            if type(c) == "number" then
+                cat = cat or c
+                if c == cat then acts[#acts + 1] = id end
+            end
+        end
+    end
+    if not cat then return false end
+    db.category, db.activities = cat, acts
+    db.tab = (IsInGroup and IsInGroup()) and "groups" or "players"
+    Notify("own")
+    return true
 end
 
 ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 --          Stufe (ein Mitglied im Bereich), hoechstens n Mitglieder.
 -- Mitspieler: spielt eine gewaehlte Rolle, gewaehlte Klasse, Stufe im Bereich.
 -- Eintraege mit geheimen Werten werden nie herausgefiltert (lieber zeigen als falsch verstecken).
+-- Ab 0.7.0 bleibt auch der eigene Eintrag (hasSelf) immer sichtbar, damit man ihn nach dem Eintragen gleich sieht.
 
 local ADDON_NAME, ns = ...
 local mod = ns.mod
@@ -74,7 +75,7 @@ end
 
 function F.Group(e, f, myClass)
     if e.isSolo then return false end
-    if e.secret then return true end
+    if e.secret or e.hasSelf then return true end
     if AnyRole(f.roles) then
         local fit = false
         for key, role in pairs(F.ROLE_OF) do
@@ -100,7 +101,7 @@ end
 
 function F.Player(e, f)
     if not e.isSolo then return false end
-    if e.secret then return true end
+    if e.secret or e.hasSelf then return true end
     if AnyRole(f.roles) then
         local fit = false
         local pr = e.playerRoles or {}
