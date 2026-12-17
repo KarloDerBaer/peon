@@ -5,8 +5,9 @@ Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeig
 ## 0.12.0
 
 Kurz: Die Guides zum Leveln der Berufe sind entfernt. Profession hilft jetzt beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten. Das Fenster Peon Berufe zeigt den Codex.
+Kurz: Im Berufsfenster scrollt die Materialliste jetzt, statt über die Knöpfe zu laufen. In der Rezeptliste sind die Namen nach Gewinn gefärbt, den Betrag siehst du, wenn du mit der Maus über das Rezept fährst.
 
-- 0.12.0 (17.12.2026, Entscheidung KarloDerBaer):
+- 0.12.0 (17.12.2026, Entscheidung und Wünsche KarloDerBaer):
   - **Entfernt, Guides:** Reiter Guide und Route, Zielstufe und die Knöpfe „Auf Einkaufsliste: Schritt“ und „bis Ziel“ (`Guide.lua`, `Window.lua`). Das Fenster hat keine Reiter mehr und zeigt den Codex.
   - **Entfernt, Reiter Material und Verlauf** (`History.lua`, in `Prices.lua` Vorrat, Verlauf und Einkaufsliste). Beide rechneten über den Plan bis zur Zielstufe.
   - **Entfernt, Leiste über dem Berufsfenster** mit dem nächsten Rezept des Guides und die Einstellung dazu (`CraftBar.lua`). Der Knopf „Peon Profession“ in der Titelleiste bleibt.
@@ -16,7 +17,10 @@ Kurz: Die Guides zum Leveln der Berufe sind entfernt. Profession hilft jetzt bei
   - **Entfernt, Hinweise auf Bücher für den Rang Experte** (`Books.lua`). Wegpunkte für den Codex bleiben.
   - **Geändert, Codex-Daten:** Rezepte mit Lernstufe und Material sowie Gebiete für Erze, Kräuter und Leder stehen jetzt in `CodexData.lua` (vorher `Routes.lua`), ohne Mengen zum Leveln. In Farming heißt die Quelle „ab Stufe …“ statt „Guide ab …“, im Rezept-Tooltip „Gibt Punkte ab etwa …“.
   - **Geändert:** `mod:Step` liefert immer nil. Gespeicherte Werte der Guides (Zielstufen, Messungen, Einstellungen) bleiben ungenutzt liegen.
-  - Tests: Guide, Leiste, Pfeil und Meilensteine sind weg, Codex-Daten gültig, Verhütten bleibt im Codex, Optionsseite ohne Reiter (`test_profession.lua`).
+  - **Behoben, Materialliste lief aus dem Fenster** (`Craft.BlockRoom`, `Craft.FitBody`): Bei Rezepten mit vielen Materialien schob der Block unter den Reagenzien seine Zeilen über die Knöpfe „Erstellen“ und „Alle erstellen“. Zeilen, Gesamt und Hinweis liegen jetzt in einem Bereich mit Bildlauf. Reicht der Platz bis zu den Knöpfen nicht, bekommt er eine Scrollbar. Ergebniszeile und Spaltenköpfe bleiben stehen.
+  - **Behoben, Nummer statt Name beim Material** (`Craft.MatLabel`, `Craft.OnItemInfo`): Kannte das Spiel einen Gegenstand noch nicht, blieb „#Nummer“ stehen. Sobald das Spiel den Namen nachlädt (`GET_ITEM_INFO_RECEIVED`), zeichnet sich der Block neu, ohne alles neu zu rechnen.
+  - **Geändert, Gewinn in der Rezeptliste** (`Craft.NameColor`, `Craft.DecorateRow`, Wahl KarloDerBaer): Der Betrag rechts überdeckte lange Rezeptnamen. Jetzt ist der Name gefärbt (grün Gewinn, rot Verlust, orange: Material zu verkaufen bringt mehr), der Betrag erscheint nur, solange die Maus über der Zeile ist, und der Name endet dann vor dem Betrag. Welche Rezepte gefärbt werden, bestimmen die Einstellungen wie bisher. Ausgeschaltet bekommt der Name seine Farbe vom Spiel zurück. Der Haken heißt jetzt „Rezeptnamen nach Gewinn färben“.
+  - Tests: Guide, Leiste, Pfeil und Meilensteine sind weg, Codex-Daten gültig, Verhütten bleibt im Codex, Optionsseite ohne Reiter, Scrollbar nur bei zu wenig Platz, Knopf neben dem Block zählt nicht, Name nachgeladen ohne Neurechnung, Farbe, Betrag beim Überfahren, Farbe zurück beim Ausschalten (`test_profession.lua`).
 
 ## 0.11.0
 
