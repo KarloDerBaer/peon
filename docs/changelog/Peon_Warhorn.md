@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.7.1
+
+Kurz: Neu: Der Befehl `/warhorn aktivitaeten` sammelt alle Dungeons und Raids der Gruppensuche. Daraus entstehen die englischen Namen und Kürzel für das Flüstern in mehreren Sprachen.
+
+- 0.7.1 (17.12.2026, Konzept `docs/konzepte/warhorn/Peon_Warhorn_Sprachen.md`, Bauabschnitt S0):
+  - **Neu, Aktivitäten sammeln (`Probe.lua`, `Warhorn.lua`):** `/warhorn aktivitaeten` liest alle Kategorien (`GetAvailableCategories`) und deren Aktivitäten (`GetAvailableActivities`, ohne Filter nach Stufe) und schreibt je ID alle einfachen Felder aus `GetActivityInfoTable` mit Kategorie und dem Namen aus `LFGUtil_GetActivityInfoName` in `PeonWarhornDB.acts` (mit Datum, Version und Sprache des Spiels). Nur lesen, keine Suche. Geheime Werte werden nur markiert. Die Daten bleiben bei „Standardwerte“.
+  - Tests: `test_warhorn.lua` (Kategorien, Namen je ID, keine Suche, bleibt bei Standardwerte).
+
 ## 0.7.0
 
 Kurz: Neu: Im Menü Filter der Aktivitäten gibt es den Haken „Alle Stufen anzeigen“ wie bei Blizzard. Ohne Haken zeigt Warhorn nur Dungeons, die zu deiner Stufe passen.
