@@ -713,6 +713,8 @@ C.COIN_SIZE = 12
 -- Namen ueberdeckte. Stattdessen ist der Rezeptname eingefaerbt (gruen Gewinn, rot Verlust, orange: Material zu
 -- verkaufen bringt mehr), der Betrag erscheint nur, solange die Maus ueber der Zeile ist. Dann endet der Name vor dem
 -- Betrag mit "...". Welche Rezepte Farbe und Betrag bekommen, bestimmen die Einstellungen wie bisher (C.ListText).
+-- Ab 0.19.0 (Wunsch KarloDerBaer) steht der Betrag wieder immer da, als Spalte Gewinn. Dafuer wird die Liste breiter
+-- (C.WidenList), der Name endet vor dem Betrag.
 -- Farbe des Rezeptnamens oder nil (Blizzards Farbe bleibt)
 function C.NameColor(c)
     if type(c) ~= "table" or not c.profit then return nil end
@@ -764,11 +766,11 @@ local function ApplyColor(row, d)
     end
 end
 
--- Name vor dem Betrag enden lassen (nur waehrend die Maus darueber ist), danach die alte Breite zurueck
+-- Name vor dem Betrag enden lassen (ab 0.19.0 immer, wenn der Betrag steht), sonst die alte Breite zurueck
 local function FitLabel(row, d)
     local l = Label(row)
     if not (l and l.GetRight and l.GetWidth and l.SetWidth and d.fs.GetLeft) then return end
-    if d.hover and d.fs:IsShown() then
+    if d.fs:IsShown() then
         local ok, lr, fl, lw = pcall(function() return l:GetRight(), d.fs:GetLeft(), l:GetWidth() end)
         if ok and type(lr) == "number" and type(fl) == "number" and type(lw) == "number" and lr > fl - 4 then
             d.labelW = d.labelW or lw
@@ -788,9 +790,39 @@ local function HoverHooks(row, d)
     row:HookScript("OnLeave", function(self) d.hover = false; mod:Call("Berufe", C.DecorateRow, self) end)
 end
 
+-- Ab 0.19.0 (Wunsch KarloDerBaer): Ueberschriften der Rezeptliste (Kategorien) bleiben einzeilig. Lange Namen wie
+-- "Verzauberungen fuer verbrauchbare Gegenstaende" brachen erst in zwei Zeilen um, die ueber den Rahmen ragten, und
+-- wurden spaeter abgeschnitten. Passt der Name nicht, wird die Schrift kleiner (hoechstens bis C.CAT_MIN_SCALE).
+C.CAT_MIN_SCALE = 0.7
+C.cats = setmetatable({}, { __mode = "k" })   -- Zeile -> { font, size, flags } (Schrift des Spiels)
+function C.FitCategory(row)
+    local l = Label(row)
+    if not (l and type(l.GetFont) == "function" and type(l.SetFont) == "function" and type(l.GetWidth) == "function") then return end
+    -- Schrift des Spiels einmal je Zeile merken (das Spiel setzt sie beim Neubelegen nicht neu)
+    local d = C.cats[row]
+    if not d then
+        local ok, font, size, flags = pcall(l.GetFont, l)
+        if not (ok and font and Num(size) and size > 0) then return end
+        d = { font = font, size = size, flags = flags, set = size }
+        C.cats[row] = d
+    end
+    if l.SetWordWrap then l:SetWordWrap(false) end
+    if l.SetMaxLines then pcall(l.SetMaxLines, l, 1) end
+    local w = l:GetWidth()
+    local measure = l.GetUnboundedStringWidth or l.GetStringWidth
+    if not (Num(w) and w > 20 and type(measure) == "function") then return end
+    if d.set ~= d.size then l:SetFont(d.font, d.size, d.flags); d.set = d.size end
+    local ok, sw = pcall(measure, l)
+    if not (ok and Num(sw) and sw > w) then return end
+    local size = math.max(d.size * C.CAT_MIN_SCALE, math.floor(d.size * w / sw * 10) / 10)
+    l:SetFont(d.font, size, d.flags)
+    d.set = size
+end
+
 -- fresh = true: das Spiel hat die Zeile gerade neu belegt (Farbe und Breite des Namens sind wieder seine)
 function C.DecorateRow(row, fresh)
     local id = RowRecipeID(row)
+    if not id then return C.FitCategory(row) end
     -- Rezept in der Liste, das wir noch nicht gelesen haben (anderer Beruf, Liste kam spaeter): nachlesen.
     -- Ab 0.8.1 je Rezept nur einmal, bis das Fenster neu aufgeht (C.asked). Meldet das Spiel ein Rezept der Liste beim
     -- Lesen nicht, las Profession sonst alle 0,5 Sek. alles neu und rechnete alle Rezepte neu: Das Spiel ruckelte,
@@ -817,7 +849,7 @@ function C.DecorateRow(row, fresh)
     end
     if fresh then d.colored, d.labelW = false, nil end
     HoverHooks(row, d)
-    local show = text ~= nil and d.hover == true
+    local show = text ~= nil   -- ab 0.19.0 wieder immer (Spalte Gewinn), bis 0.18.0 nur beim Ueberfahren
     d.fs:SetText(show and text or "")
     d.fs:SetShown(show)
     d.coin:ClearAllPoints()
@@ -1846,7 +1878,35 @@ function C.Tick()
         C.Update()
     end
     C.redraw = false
+    C.WidenList()
     C.DecorateList()
+end
+
+-- Ab 0.19.0 (Wunsch KarloDerBaer): Fuer die Spalte Gewinn wird die Rezeptliste um C.LIST_EXTRA breiter, das Fenster
+-- ebenso, das Formular rechts rueckt mit. Das Spiel setzt die Breite des Fensters beim Wechsel der Reiter neu, darum
+-- prueft der Takt sie. Ist die Spalte aus (craftList), kommen die alten Breiten zurueck.
+C.LIST_EXTRA = 60
+function C.WidenList()
+    local f = rawget(_G, "ProfessionsFrame")
+    local page = type(f) == "table" and rawget(f, "CraftingPage")
+    local rl = type(page) == "table" and rawget(page, "RecipeList")
+    if type(rl) ~= "table" or not (rl.GetWidth and rl.SetWidth and f.GetWidth and f.SetWidth) or not Visible(rl) then return end
+    local on = IsOn("craftList")
+    local ok, rw, fw = pcall(function() return rl:GetWidth(), f:GetWidth() end)
+    if not (ok and Num(rw) and Num(fw) and rw > 0 and fw > 0) then return end
+    if not C.listBase then C.listBase = rw end
+    local want = C.listBase + (on and C.LIST_EXTRA or 0)
+    if math.abs(rw - want) > 0.5 then rl:SetWidth(want) end
+    -- Fenster: was das Spiel setzt, plus die Spalte (C.frameWide = Breite, die Profession zuletzt gesetzt hat)
+    if on then
+        if not (C.frameWide and math.abs(fw - C.frameWide) <= 0.5) then
+            C.frameWide = fw + C.LIST_EXTRA
+            f:SetWidth(C.frameWide)
+        end
+    elseif C.frameWide then
+        if math.abs(fw - C.frameWide) <= 0.5 then f:SetWidth(fw - C.LIST_EXTRA) end
+        C.frameWide = nil
+    end
 end
 
 function C.Driver()

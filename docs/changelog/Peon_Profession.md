@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.19.0
+
+Kurz: In der Rezeptliste steht der Gewinn wieder rechts in einer eigenen Spalte. Die Liste ist dafür etwas breiter, die Namen enden vor dem Betrag.
+Kurz: Lange Überschriften in der Rezeptliste bleiben einzeilig. Passt eine nicht, wird ihre Schrift etwas kleiner, statt umzubrechen oder abgeschnitten zu werden.
+
+- 0.19.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Geändert, Spalte Gewinn** (`Craft.DecorateRow`): Der Betrag steht wieder immer rechts in der Zeile, nicht mehr nur beim Überfahren (so seit 0.12.0). Der Name bleibt nach Gewinn gefärbt und endet vor dem Betrag. Die Einstellung „Rezeptnamen nach Gewinn färben“ heißt jetzt „Spalte Gewinn in der Rezeptliste“.
+  - **Neu, breitere Rezeptliste** (`Craft.WidenList`, `Craft.LIST_EXTRA` = 60): Liste und Berufsfenster werden um die Spalte breiter, das Formular rechts rückt mit. Setzt das Spiel die Breite neu (Reiterwechsel), stellt der Takt sie wieder her. Mit ausgeschalteter Spalte gelten die alten Breiten.
+  - **Behoben, Überschriften der Rezeptliste** (`Craft.FitCategory`): Lange Namen brachen erst in zwei Zeilen um, die über den Rahmen ragten, und wurden kurz danach auf eine Zeile abgeschnitten. Jetzt sind sie immer einzeilig, passt der Name nicht, wird die Schrift kleiner (höchstens auf 70 %).
+  - Tests: Betrag immer sichtbar, Name endet davor, Überschrift einzeilig und kleiner, Untergrenze, breitere Liste auch nach neuer Breite des Spiels, aus mit alten Breiten (`test_profession.lua`).
+
 ## 0.18.0
 
 Kurz: Der Doppelklick zum Rezept geht jetzt auch auf die Bilder unter „Reagenzien“ oben im Berufsfenster.
