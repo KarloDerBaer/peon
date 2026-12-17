@@ -1,7 +1,7 @@
 -- Peon_Profession - Gather.lua
 -- ab 0.5.0 (Wunsch von KarloDerBaer, 17.11.2026, Konzept docs/konzepte/profession/Peon_Profession_Codex.md):
 -- Sammelstellen mitschreiben. Beim Bergbau und Kraeutersammeln merkt Profession Karte, Ort, Name des Vorkommens und
--- die Beute (accountweit in PeonProfessionDB.nodes). Daraus nennen Codex und Guide die Gebiete, in denen ein Erz oder
+-- die Beute (accountweit in PeonProfessionDB.nodes). Daraus nennt der Codex die Gebiete, in denen ein Erz oder
 -- Kraut zu finden ist. Eine Anzeige auf Welt- und Minikarte gibt es mit Absicht noch nicht.
 --
 --   nodes[uiMapID] = { { x, y, p = Beruf, n = wie oft gesammelt, t = zuletzt (Unix-Zeit),
@@ -205,7 +205,7 @@ function A.Init()
 end
 
 ---------------------------------------------------------------------------
--- Abfragen fuer Codex und Guide
+-- Abfragen fuer den Codex
 ---------------------------------------------------------------------------
 
 function A.ZoneName(map)
@@ -261,23 +261,6 @@ function A.Count()
         if type(list) == "table" and #list > 0 then maps = maps + 1; spots = spots + #list end
     end
     return spots, maps
-end
-
--- Kurzer Text fuer den Guide: "Eigene Fundorte: Durotar (5), Brachland (2)" oder nil
-function A.ZonesText(items, max)
-    local byMap, order = {}, {}
-    for _, id in ipairs(items or {}) do
-        for _, z in ipairs(A.Zones(id)) do
-            local r = byMap[z.map]
-            if not r then r = { name = z.name, spots = 0 }; byMap[z.map] = r; order[#order + 1] = r end
-            r.spots = math.max(r.spots, z.spots)
-        end
-    end
-    if #order == 0 then return nil end
-    table.sort(order, function(a, b) if a.spots ~= b.spots then return a.spots > b.spots end return a.name < b.name end)
-    local t = {}
-    for i = 1, math.min(#order, max or 4) do t[#t + 1] = ("%s (%d)"):format(order[i].name, order[i].spots) end
-    return L.OWN_ZONES:format(table.concat(t, ", "))
 end
 
 -- /prof stellen

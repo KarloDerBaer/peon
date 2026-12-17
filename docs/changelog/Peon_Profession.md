@@ -2,6 +2,22 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.12.0
+
+Kurz: Die Guides zum Leveln der Berufe sind entfernt. Profession hilft jetzt beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten. Das Fenster Peon Berufe zeigt den Codex.
+
+- 0.12.0 (17.12.2026, Entscheidung KarloDerBaer):
+  - **Entfernt, Guides:** Reiter Guide und Route, Zielstufe und die Knöpfe „Auf Einkaufsliste: Schritt“ und „bis Ziel“ (`Guide.lua`, `Window.lua`). Das Fenster hat keine Reiter mehr und zeigt den Codex.
+  - **Entfernt, Reiter Material und Verlauf** (`History.lua`, in `Prices.lua` Vorrat, Verlauf und Einkaufsliste). Beide rechneten über den Plan bis zur Zielstufe.
+  - **Entfernt, Leiste über dem Berufsfenster** mit dem nächsten Rezept des Guides und die Einstellung dazu (`CraftBar.lua`). Der Knopf „Peon Profession“ in der Titelleiste bleibt.
+  - **Entfernt, grüner Pfeil** am Rezept des Guides in der Rezeptliste mit Schalter im Zahnrad (`Craft.lua`, `Media\guide_arrow.tga`, `scripts/profession_media.js`).
+  - **Entfernt, Ton und Chatzeile bei Meilensteinen** und damit der Reiter Anzeige der Einstellungen (`Measure.lua`, `Options.lua`).
+  - **Entfernt, Messungen** von Farben und Punkten je Rezept und `/prof messungen` (`Measure.lua`).
+  - **Entfernt, Hinweise auf Bücher für den Rang Experte** (`Books.lua`). Wegpunkte für den Codex bleiben.
+  - **Geändert, Codex-Daten:** Rezepte mit Lernstufe und Material sowie Gebiete für Erze, Kräuter und Leder stehen jetzt in `CodexData.lua` (vorher `Routes.lua`), ohne Mengen zum Leveln. In Farming heißt die Quelle „ab Stufe …“ statt „Guide ab …“, im Rezept-Tooltip „Gibt Punkte ab etwa …“.
+  - **Geändert:** `mod:Step` liefert immer nil. Gespeicherte Werte der Guides (Zielstufen, Messungen, Einstellungen) bleiben ungenutzt liegen.
+  - Tests: Guide, Leiste, Pfeil und Meilensteine sind weg, Codex-Daten gültig, Verhütten bleibt im Codex, Optionsseite ohne Reiter (`test_profession.lua`).
+
 ## 0.11.0
 
 Kurz: Im Berufsfenster steht jetzt ein Haken „Einkaufsliste“. Er zeigt, ob das Rezept auf deiner Einkaufsliste in Peon Broker steht. Die Menge stellst du in Broker ein.

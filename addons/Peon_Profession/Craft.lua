@@ -6,8 +6,9 @@
 --   Wert          = Zeile 1 des Broker-Tooltips fuer das Ergebnis (broker:ItemValue).
 --   Gewinn        = Wert - Materialkosten.
 -- Preise kommen von Peon_Broker (BuyPrice, AhPrice, ItemValue), ohne Broker bleibt der Block leer. Die erlernten
--- Rezepte liest Measure.lua (mod.db.known). Ab 0.2.0 neu: das Rezept des Guides bekommt in der Rezeptliste einen
--- gruenen Pfeil links, das beste Rezept eine Goldmuenze vor dem Gewinn (statt des goldenen Strichs).
+-- Rezepte liest Measure.lua (mod.db.known). Ab 0.2.0 neu: das beste Rezept bekommt in der Rezeptliste eine
+-- Goldmuenze vor dem Gewinn (statt des goldenen Strichs). Den gruenen Pfeil am Rezept des Guides gibt es ab 0.12.0
+-- mit den Guides nicht mehr.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -612,24 +613,10 @@ local function RowRecipeID(row)
 end
 C.RowRecipeID = RowRecipeID
 
--- Ab Peon_Profession 0.2.0 (Wahl KarloDerBaer 14.11.2026): Rezept des Guides mit gruenem Pfeil links neben der
--- Zeile (im Einzug der Rezeptliste, Blizzards Pfeile fuer Punkte bleiben frei), bestes Rezept mit Goldmuenze direkt
--- vor dem Gewinn rechts in der Zeile.
-C.ARROW = "Interface\\AddOns\\Peon_Profession\\Media\\guide_arrow.tga"
+-- Ab Peon_Profession 0.2.0 (Wahl KarloDerBaer 14.11.2026): bestes Rezept mit Goldmuenze direkt vor dem Gewinn
+-- rechts in der Zeile. Der gruene Pfeil am Rezept des Guides ist ab 0.12.0 entfernt.
 C.COIN = "Interface\\MoneyFrame\\UI-GoldIcon"
-C.ARROW_SIZE, C.COIN_SIZE = 10, 12
-
--- Rezept des Guides im offenen Beruf (das, was "Jetzt" zeigt, auch ein Ersatz), nil ohne Route
-function C.GuideRecipe()
-    if not (ns.Measure and ns.Guide) then return nil end
-    local key, skill = ns.Measure.OpenProfession()
-    if not key or not skill then return nil end
-    local step, i = ns.Guide.CraftStepAt(key, skill)   -- ab 0.4.0: beim Bergbau das Verhuetten
-    local v = step and ns.Guide.View(key, step, skill, i)
-    if not v or v.gather then return nil end
-    local _, rid = ns.Guide.Active(v)
-    return rid
-end
+C.COIN_SIZE = 12
 
 function C.DecorateRow(row)
     local id = RowRecipeID(row)
@@ -645,10 +632,9 @@ function C.DecorateRow(row)
     local c = out and C.calc and C.calc[out]
     local text = c and C.ListText(c) or nil
     local best = c ~= nil and out == C.best and IsOn("craftList") and IsOn("craftListBest")
-    local guide = id ~= nil and id == C.guideID and IsOn("craftGuideMark")
     local d = C.deco[row]
     if not d then
-        if not text and not best and not guide then return end
+        if not text and not best then return end
         d = {}
         d.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         d.fs:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -656,11 +642,6 @@ function C.DecorateRow(row)
         d.coin = row:CreateTexture(nil, "OVERLAY")
         d.coin:SetSize(C.COIN_SIZE, C.COIN_SIZE)
         d.coin:SetTexture(C.COIN)
-        d.arrow = row:CreateTexture(nil, "OVERLAY")
-        d.arrow:SetSize(C.ARROW_SIZE, C.ARROW_SIZE)
-        d.arrow:SetPoint("RIGHT", row, "LEFT", -1, 0)
-        d.arrow:SetTexture(C.ARROW)
-        d.arrow:SetVertexColor(0.55, 0.81, 0.3)
         C.deco[row] = d
     end
     d.fs:SetText(text or "")
@@ -668,7 +649,6 @@ function C.DecorateRow(row)
     d.coin:ClearAllPoints()
     if text ~= nil then d.coin:SetPoint("RIGHT", d.fs, "LEFT", -3, 0) else d.coin:SetPoint("RIGHT", row, "RIGHT", -8, 0) end
     d.coin:SetShown(best and true or false)
-    d.arrow:SetShown(guide and true or false)
 end
 
 function C.DecorateList()
@@ -1145,7 +1125,6 @@ function C.MenuSpec()
     local function Chk(key, text, hint) s[#s + 1] = { kind = "check", key = key, text = text, hint = hint } end
     local function Radio(key, text, opts, hint) s[#s + 1] = { kind = "radio", key = key, text = text, opts = opts, hint = hint } end
     T(L.CRAFT_M_LIST)
-    Chk("craftGuideMark", L.CRAFT_O_GUIDE, L.CRAFT_O_GUIDE_HINT)
     Chk("craftList", L.CRAFT_O_LIST, L.CRAFT_O_LIST_HINT)
     Radio("craftListWhich", L.CRAFT_O_WHICH, { { "all", L.CRAFT_W_ALL }, { "profit", L.CRAFT_W_PROFIT },
         { "top3", L.CRAFT_W_TOP:format(3) }, { "top5", L.CRAFT_W_TOP:format(5) }, { "top10", L.CRAFT_W_TOP:format(10) } })
@@ -1311,7 +1290,6 @@ function C.Tick()
     if C.dirty then
         C.dirty = false
         C.Compute()
-        C.guideID = C.GuideRecipe()
         C.Update()
     end
     C.DecorateList()
@@ -1364,18 +1342,6 @@ function C.Probe()
         pcall(sb.ForEachFrame, sb, function(row) n = n + 1; if RowRecipeID(row) then hit = hit + 1 end end)
     end
     Add("Rezeptliste: " .. (sb and (n .. " Zeilen, " .. hit .. " mit Rezept") or "fehlt"))
-    -- Platz fuer den Pfeil des Guides: Abstand der Rezeptzeilen zum linken Rand der Liste (ab 0.2.0)
-    if sb and type(sb.ForEachFrame) == "function" and sb.GetLeft then
-        local gap
-        pcall(sb.ForEachFrame, sb, function(row)
-            if not gap and RowRecipeID(row) and row.GetLeft then
-                local ok, a, b = pcall(function() return row:GetLeft(), sb:GetLeft() end)
-                if ok and type(a) == "number" and type(b) == "number" then gap = math.floor(a - b + 0.5) end
-            end
-        end)
-        Add("Einzug der Rezeptzeilen: " .. tostring(gap) .. " (Pfeil braucht " .. (C.ARROW_SIZE + 1) .. ")")
-    end
-    Add("Guide-Rezept: " .. tostring(C.guideID))
     if ns.Measure and ns.Measure.ProbeLines then for _, l in ipairs(ns.Measure.ProbeLines()) do Add(l) end end
     Add("Gewaehlt: " .. tostring(C.SelectedRecipe()) .. ", Rezepte gelesen: " .. #(C.open or {}))
     if type(mod.acc) == "table" then mod.acc.craftProbe = out end
