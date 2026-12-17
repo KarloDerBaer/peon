@@ -525,3 +525,169 @@ function Lang.ActivityList(lang, ids, short)
     end
     return table.concat(names, ", ", 1, n - 1) .. andWord .. names[n]
 end
+
+---------------------------------------------------------------------------
+-- ab 0.9.0 (S3): Sprachen verwalten, fuer das Fenster "Platzhalter und Sprachen" (Placeholders.lua)
+---------------------------------------------------------------------------
+Lang.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+
+local function Langs()
+    local w = W()
+    if type(w.langs) ~= "table" then w.langs = {} end
+    return w.langs
+end
+
+-- eigene Sprache: weder mitgeliefert noch die des Spiels (nur diese lassen sich umbenennen und loeschen)
+function Lang.IsOwn(lang)
+    return type(lang) == "string" and not Lang.BUILTIN[lang] and lang ~= Lang.Game()
+end
+
+-- alle bekannten Sprachen: eingeschaltete in ihrer Reihenfolge, dann ausgeschaltete
+function Lang.Known()
+    local out, seen = {}, {}
+    local function Add(k) if type(k) == "string" and not seen[k] then seen[k] = true; out[#out + 1] = k end end
+    for _, k in ipairs(Lang.List()) do Add(k) end
+    Add(Lang.Game())
+    Add("de")
+    Add("en")
+    local names, keys = W().langNames, {}
+    if type(names) == "table" then for k in pairs(names) do keys[#keys + 1] = k end end
+    table.sort(keys)
+    for _, k in ipairs(keys) do Add(k) end
+    return out
+end
+
+function Lang.SetDefault(lang)
+    if Lang.Has(lang) then W().lang = lang end
+end
+
+-- in der Reihenfolge verschieben (dir -1 nach links, 1 nach rechts)
+function Lang.Move(lang, dir)
+    local l = Langs()
+    for i, k in ipairs(l) do
+        if k == lang then
+            local j = i + dir
+            if j >= 1 and j <= #l then l[i], l[j] = l[j], l[i]; return true end
+            return false
+        end
+    end
+    return false
+end
+
+function Lang.Enable(lang)
+    lang = Lang.CleanKey(lang)
+    if not lang or Lang.Has(lang) then return false end
+    local l = Langs()
+    if #l >= Lang.MAX then return false end
+    l[#l + 1] = lang
+    return true
+end
+
+-- ausschalten: die Texte bleiben, die letzte Sprache bleibt immer an
+function Lang.Disable(lang)
+    local l = Langs()
+    if #l <= 1 then return false end
+    for i, k in ipairs(l) do
+        if k == lang then
+            table.remove(l, i)
+            if W().lang == lang then W().lang = l[1] end
+            return true
+        end
+    end
+    return false
+end
+
+-- neue Sprache (Kuerzel a-z, 2 bis 5 Zeichen). Ist sie schon bekannt, wird sie nur eingeschaltet.
+function Lang.Add(key, name)
+    key = Lang.CleanKey(key)
+    if not key or Lang.Has(key) or #Langs() >= Lang.MAX then return nil end
+    name = type(name) == "string" and strtrim(name) or ""
+    if Lang.IsOwn(key) then
+        local names = W().langNames
+        if type(names) ~= "table" then names = {}; W().langNames = names end
+        if name ~= "" then names[key] = name:sub(1, 20)
+        elseif type(names[key]) ~= "string" then names[key] = key:upper() end
+    end
+    Lang.Enable(key)
+    return key
+end
+
+function Lang.Rename(lang, name)
+    name = type(name) == "string" and strtrim(name) or ""
+    if not Lang.IsOwn(lang) or name == "" then return false end
+    if type(W().langNames) ~= "table" then W().langNames = {} end
+    W().langNames[lang] = name:sub(1, 20)
+    return true
+end
+
+-- eigene Sprache ganz loeschen: Name, Woerter und alle Texte in dieser Sprache
+function Lang.Delete(lang)
+    if not Lang.IsOwn(lang) then return false end
+    if Lang.Has(lang) and #Langs() <= 1 then return false end
+    for i, k in ipairs(Langs()) do if k == lang then table.remove(Langs(), i) break end end
+    local w = W()
+    if w.lang == lang then w.lang = Langs()[1] end
+    if type(w.langNames) == "table" then w.langNames[lang] = nil end
+    if type(w.words) == "table" then w.words[lang] = nil end
+    for _, list in ipairs({ w.templates, w.vars }) do
+        for _, t in ipairs(type(list) == "table" and list or {}) do
+            if type(t) == "table" and type(t.texts) == "table" then t.texts[lang] = nil end
+        end
+    end
+    return true
+end
+
+-- Bereich einer Sprache auf die Vorgaben zuruecksetzen
+Lang.AREA_KEYS = {
+    roles = { "roles" },
+    classes = { "classM", "classF", "classForm" },
+    acts = { "acts", "short" },
+    words = { "listAnd", "listMore", "roleSep" },
+}
+function Lang.ResetArea(lang, area)
+    local o = Lang.Own(lang)
+    if not o then return end
+    for _, k in ipairs(Lang.AREA_KEYS[area] or {}) do o[k] = nil end
+end
+
+-- eigener Wert ohne Vorgabe (fuer die Felder im Fenster), "" = keiner
+function Lang.OwnText(lang, group, key)
+    local o = Lang.Own(lang)
+    local g = o and (group and o[group] or o)
+    local v = type(g) == "table" and g[key]
+    return type(v) == "string" and v or ""
+end
+
+-- alle Aktivitaeten einer Kategorie (0 = alle), ohne Filter nach Stufe, in der Reihenfolge des Spiels
+function Lang.ActivityIDs(cat)
+    local out, seen = {}, {}
+    local api = C_LFGList
+    local function Add(id) if type(id) == "number" and not Peon.IsSecret(id) and not seen[id] then seen[id] = true; out[#out + 1] = id end end
+    local cats = {}
+    if cat and cat > 0 then cats = { cat }
+    elseif api and type(api.GetAvailableCategories) == "function" then
+        local ok, c = pcall(api.GetAvailableCategories)
+        if ok and type(c) == "table" and not Peon.IsSecret(c) then cats = c end
+    end
+    for _, c in ipairs(cats) do
+        if api and type(api.GetAvailableActivities) == "function" then
+            local ok, ids = pcall(api.GetAvailableActivities, c)
+            if ok and type(ids) == "table" and not Peon.IsSecret(ids) then for _, id in ipairs(ids) do Add(id) end end
+        end
+    end
+    -- ohne Spiel (oder ohne Treffer bei "alle"): die mitgelieferte Liste
+    if #out == 0 and not (cat and cat > 0) then
+        local keys = {}
+        for id in pairs(Lang.BUILTIN.en.acts) do keys[#keys + 1] = id end
+        table.sort(keys)
+        for _, id in ipairs(keys) do Add(id) end
+    end
+    return out
+end
+
+-- fehlt der Aktivitaet in dieser Sprache Name oder Kuerzel?
+function Lang.ActivityMissing(lang, id)
+    local hasName = OwnValue(lang, "acts", id) or Builtin(lang, "acts", id) or lang == Lang.Game()
+    local hasShort = OwnValue(lang, "short", id) or Lang.ShortDefault(lang, id)
+    return not (hasName and hasShort)
+end
