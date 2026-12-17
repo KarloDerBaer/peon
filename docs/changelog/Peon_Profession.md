@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.18.0
+
+Kurz: Der Doppelklick zum Rezept geht jetzt auch auf die Bilder unter „Reagenzien“ oben im Berufsfenster.
+Kurz: Nach dem Sprung bringt dich der Pfeil oben im Block „Peon Berufe“ neben dem Zahnrad zurück zum vorigen Rezept.
+
+- 0.18.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Neu, Doppelklick auf die Bilder unter Reagenzien** (`Craft.HookSlots`, `Craft.ReagentSlots`, `Craft.SlotItem`): Die Plätze aus `form.reagentSlots` (sonst Kinder des Reagenzien-Bereichs mit Bild) werden einmal eingehakt. Die Zutat wird beim Klick gelesen, weil das Spiel die Plätze für andere Rezepte wiederverwendet. Nur die linke Maustaste zählt, der Tooltip des Bildes nennt den Doppelklick.
+  - **Neu, Knopf Zurück** (`Craft.Back`, `Craft.back`): Jeder Sprung merkt sich das bisherige Rezept (höchstens 20). Der Pfeil links vom Zahnrad erscheint nach einem Sprung, sein Tooltip nennt das Rezept. Mehrmals zurück geht Schritt für Schritt. Beim Schließen des Berufsfensters wird die Liste vergessen.
+  - Tests: Zurück und wieder verschwinden, Bild eingehakt, Rechtsklick springt nicht, Doppelklick auf das Bild, Fenster zu (`test_profession.lua`).
+
 ## 0.17.0
 
 Kurz: Im Berufsfenster springst du mit einem Doppelklick auf eine Zutat direkt zu ihrem Rezept, wenn du sie selbst herstellen kannst.

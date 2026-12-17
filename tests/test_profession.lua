@@ -346,6 +346,30 @@ mod.db.titleButton = true
   now = now + 0.2
   b.rows[1].hoverCost.scripts.OnMouseUp(b.rows[1].hoverCost)
   check(picked == 13 and selected == 13 and Cr.SelectedRecipe() == 13 and b.calc.r == 13, "0.17.0: Doppelklick springt zum Rezept in der Liste")
+  -- ab 0.18.0: Knopf Zurueck nach dem Sprung, fuehrt zum vorigen Rezept und verschwindet
+  check(b.back.shown and Cr.back[1] == 11, "0.18.0: Knopf Zurueck nach dem Sprung")
+  b.back.scripts.OnClick(b.back)
+  check(selected == 11 and b.calc.r == 11 and not b.back.shown and #Cr.back == 0, "0.18.0: Zurueck zum vorigen Rezept")
+  -- ab 0.18.0: Doppelklick auf das Bild unter Reagenzien
+  local slotBtn = CreateFrame("Button")
+  local slot = { Button = slotBtn, GetReagentSlotSchematic = function() return { reagents = { { itemID = 3002 } } } end }
+  form.reagentSlots = { [1] = { slot } }
+  Cr.dirty = true
+  Cr.Tick()
+  now = now + 5
+  check(slotBtn.scripts.OnMouseUp ~= nil and slotBtn.scripts.OnEnter ~= nil, "0.18.0: Bild unter Reagenzien eingehakt")
+  slotBtn.scripts.OnMouseUp(slotBtn, "RightButton")
+  slotBtn.scripts.OnMouseUp(slotBtn, "RightButton")
+  check(selected == 11, "0.18.0: Rechtsklick springt nicht")
+  slotBtn.scripts.OnMouseUp(slotBtn, "LeftButton")
+  now = now + 0.2
+  slotBtn.scripts.OnMouseUp(slotBtn, "LeftButton")
+  check(selected == 13 and b.calc.r == 13 and b.back.shown, "0.18.0: Doppelklick auf das Bild springt zum Rezept")
+  Cr.Back()
+  check(selected == 11, "0.18.0: wieder zurueck")
+  form.reagentSlots = nil
+  fire("TRADE_SKILL_CLOSE")
+  check(Cr.back == nil, "0.18.0: Fenster zu, Zurueck vergessen")
   -- steht es nicht in der Liste (Suche), waehlt die Seite es
   ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function() end
   ProfessionsFrame.CraftingPage.SelectRecipe = function(_, info) selected = info.recipeID end

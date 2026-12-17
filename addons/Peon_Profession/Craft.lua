@@ -331,6 +331,7 @@ end
 
 function C.OnShow()
     C.selected = nil
+    C.back = nil
     C.asked = nil
     mod:Call("Berufe", C.ReadAll)
     C.dirty = true
@@ -394,8 +395,17 @@ function C.FormRecipe()
     return nil
 end
 
-function C.JumpTo(recipeID)
+-- Ab 0.18.0: noBack = true beim Zurueckgehen, sonst merkt sich der Sprung das bisherige Rezept (C.back, Knopf
+-- Zurueck in der Titelzeile des Blocks). Die Liste gilt, bis das Berufsfenster zugeht.
+C.BACK_MAX = 20
+function C.JumpTo(recipeID, noBack)
     if not Num(recipeID) then return false end
+    local cur = C.SelectedRecipe()
+    if not noBack and Num(cur) and cur ~= recipeID then
+        C.back = C.back or {}
+        table.insert(C.back, cur)
+        if #C.back > C.BACK_MAX then table.remove(C.back, 1) end
+    end
     local f = rawget(_G, "ProfessionsFrame")
     local page = type(f) == "table" and rawget(f, "CraftingPage")
     local ts = TS()
@@ -419,17 +429,32 @@ function C.JumpTo(recipeID)
     return ok
 end
 
--- Doppelklick auf eine Zeile der Materialliste: zum Rezept des Materials, wenn der Charakter es herstellen kann
+-- Zurueck zum Rezept vor dem letzten Sprung
+function C.Back()
+    local prev = C.back and table.remove(C.back)
+    if prev then return C.JumpTo(prev, true) end
+    return false
+end
+
+function C.ClearBack() C.back = nil end
+
+-- Doppelklick auf eine Zutat (Zeile der Materialliste oder ab 0.18.0 Bild unter Reagenzien): zum Rezept der Zutat,
+-- wenn der Charakter es herstellen kann. who = angeklicktes Element, itemID = Zutat zur Zeit des Klicks.
 C.DBL = 0.4
-function C.RowClick(r)
+function C.ItemClick(who, itemID, button)
+    if button and button ~= "LeftButton" then return end
     local now = GetTime and GetTime() or 0
     local last = C.lastClick
-    C.lastClick = { r = r, t = now }
-    if not (last and last.r == r and now - last.t <= C.DBL) then return end
+    C.lastClick = { r = who, t = now }
+    if not (last and last.r == who and now - last.t <= C.DBL) then return end
     C.lastClick = nil
-    local m = r.line and r.line.mat
-    local id = m and C.RecipeOf(m.id)
+    local id = C.RecipeOf(itemID)
     if id then C.JumpTo(id) end
+end
+
+function C.RowClick(r, button)
+    local m = r.line and r.line.mat
+    C.ItemClick(r, m and m.id, button)
 end
 
 function C.Init()
@@ -440,7 +465,7 @@ function C.Init()
     end)
     -- Vorrat geaendert: neu rechnen (beim naechsten Takt, nur bei offenem Fenster)
     pcall(mod.RegisterEvent, mod, "BAG_UPDATE_DELAYED", function() if C.Frame() then C.dirty = true end end)
-    pcall(mod.RegisterEvent, mod, "TRADE_SKILL_CLOSE", function() C.selected = nil; if C.box then C.box:Hide() end end)
+    pcall(mod.RegisterEvent, mod, "TRADE_SKILL_CLOSE", function() C.selected = nil; C.back = nil; if C.box then C.box:Hide() end end)
     -- ab 0.12.0: Name eines Materials nachgeladen (C.MatLabel)
     pcall(mod.RegisterEvent, mod, "GET_ITEM_INFO_RECEIVED", function(_, id, ok) C.OnItemInfo(id, ok) end)
     -- gewaehltes Rezept (Retail-Fenster): Ereignis der Rezeptliste
@@ -933,6 +958,87 @@ local function Row(parent)
     return r
 end
 
+-- Ab 0.18.0: Plaetze unter Reagenzien (die Bilder) im Formular. Blizzard legt sie in form.reagentSlots je Art ab,
+-- sonst zaehlen Kinder des Reagenzien-Bereichs mit Bild (Button) oder Schema.
+function C.ReagentSlots(form)
+    local out = {}
+    local rs = rawget(form, "reagentSlots")
+    if type(rs) == "table" then
+        for _, list in pairs(rs) do
+            if type(list) == "table" then for _, s in ipairs(list) do if type(s) == "table" then out[#out + 1] = s end end end
+        end
+    end
+    if #out == 0 then
+        for _, k in ipairs({ "Reagents", "OptionalReagents" }) do
+            local fr = rawget(form, k)
+            -- GetChildren direkt, nie ueber pcall (siehe C.SideOffset)
+            if type(fr) == "table" and type(fr.GetChildren) == "function" then
+                local kids = { fr:GetChildren() }
+                for i = 1, #kids do
+                    local s = kids[i]
+                    if type(s) == "table" and (type(s.GetReagentSlotSchematic) == "function" or type(rawget(s, "Button")) == "table") then
+                        out[#out + 1] = s
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Tooltip am Knopf Zurueck: Name des Rezepts
+function C.BackTooltip(owner)
+    local prev = C.back and C.back[#C.back]
+    if not prev then return end
+    local ts = TS()
+    local name
+    if ts and ts.GetRecipeInfo then
+        local ok, info = pcall(ts.GetRecipeInfo, prev)
+        if ok and type(info) == "table" and type(info.name) == "string" then name = info.name end
+    end
+    Hint(owner, L.CRAFT_BACK_HINT:format(name or ("#" .. prev)))
+end
+
+-- Zutat eines Platzes zur Zeit des Klicks (Plaetze werden fuer andere Rezepte wiederverwendet)
+local function FirstItem(sch)
+    local r = type(sch) == "table" and type(sch.reagents) == "table" and sch.reagents[1]
+    return type(r) == "table" and Num(r.itemID) and r.itemID or nil
+end
+function C.SlotItem(slot)
+    if type(slot.GetReagentSlotSchematic) == "function" then
+        local ok, sch = pcall(slot.GetReagentSlotSchematic, slot)
+        if ok and FirstItem(sch) then return FirstItem(sch) end
+    end
+    if FirstItem(rawget(slot, "reagentSlotSchematic")) then return FirstItem(rawget(slot, "reagentSlotSchematic")) end
+    local btn = rawget(slot, "Button")
+    if type(btn) == "table" and type(btn.GetItemID) == "function" then
+        local ok, id = pcall(btn.GetItemID, btn)
+        if ok and Num(id) then return id end
+    end
+    return nil
+end
+
+-- Jedes Bild einmal einhaken: Doppelklick springt, der Tooltip nennt den Doppelklick
+function C.HookSlots(form)
+    C.hookedSlots = C.hookedSlots or setmetatable({}, { __mode = "k" })
+    for _, slot in ipairs(C.ReagentSlots(form)) do
+        local btn = rawget(slot, "Button")
+        local f = type(btn) == "table" and btn or slot
+        if not C.hookedSlots[f] and type(f.HookScript) == "function" then
+            C.hookedSlots[f] = true
+            f:HookScript("OnMouseUp", function(self, button) mod:Call("Berufe", C.ItemClick, self, C.SlotItem(slot), button) end)
+            f:HookScript("OnEnter", function(self)
+                if not GameTooltip or not IsOn("craftBlock") then return end
+                if GameTooltip.GetOwner and GameTooltip:GetOwner() ~= self then return end
+                if C.RecipeOf(C.SlotItem(slot)) then
+                    GameTooltip:AddLine(L.CRAFT_JUMP_HINT, 0.4, 0.8, 1, true)
+                    GameTooltip:Show()
+                end
+            end)
+        end
+    end
+end
+
 function C.CreateBlock(form)
     local b = C.block
     if b then
@@ -959,6 +1065,18 @@ function C.CreateBlock(form)
     g:SetScript("OnEnter", function(self) Hint(self, L.CRAFT_MENU_HINT) end)
     g:SetScript("OnLeave", HideTip)
     b.gear = g
+    -- ab 0.18.0: Zurueck zum Rezept vor dem letzten Sprung (Doppelklick auf eine Zutat), nur sichtbar nach einem Sprung
+    local bk = CreateFrame("Button", nil, b)
+    bk:SetSize(20, 20)
+    bk:SetPoint("RIGHT", g, "LEFT", -4, 0)
+    bk:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+    bk:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+    bk:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    bk:SetScript("OnClick", function() mod:Call("Berufe", C.Back) end)
+    bk:SetScript("OnEnter", function(self) mod:Call("Berufe", C.BackTooltip, self) end)
+    bk:SetScript("OnLeave", HideTip)
+    bk:Hide()
+    b.back = bk
     -- ab 0.11.0 (Broker 0.189, Konzept Peon_Broker_Einkaufsliste_Rezept.md 7.4): Haken "Einkaufsliste" statt Knopf.
     -- Zeigt, ob das Rezept in Broker auf der Liste steht. Anhaken legt es mit Menge 0 an, abhaken nimmt es samt Menge
     -- herunter. Die Menge wird nur in Broker eingestellt. Der Haken "Twinks" am Block entfaellt (je Rezept in Broker),
@@ -1048,13 +1166,13 @@ local function MatRow(b, i)
     end)
     r:SetScript("OnLeave", HideTip)
     -- ab 0.17.0: Doppelklick springt zum Rezept des Materials
-    r:SetScript("OnMouseUp", function(self) mod:Call("Berufe", C.RowClick, self) end)
+    r:SetScript("OnMouseUp", function(self, button) mod:Call("Berufe", C.RowClick, self, button) end)
     r.hoverSrc, r.hoverCost, r.hoverSell = CreateFrame("Frame", nil, r), CreateFrame("Frame", nil, r), CreateFrame("Frame", nil, r)
     for _, h in ipairs({ r.hoverSrc, r.hoverCost, r.hoverSell }) do
         if h.EnableMouse then h:EnableMouse(true) end
         h:SetScript("OnEnter", function(self) mod:Call("Berufe", C.LineTooltip, self, r.line) end)
         h:SetScript("OnLeave", HideTip)
-        h:SetScript("OnMouseUp", function() mod:Call("Berufe", C.RowClick, r) end)
+        h:SetScript("OnMouseUp", function(_, button) mod:Call("Berufe", C.RowClick, r, button) end)
     end
     b.rows[i] = r
     return r
@@ -1290,6 +1408,9 @@ function C.UpdateBlock()
     b.listText:SetShown(on ~= nil)
     b.listCheck:SetChecked(on == true)
     C.PlaceListButton(b, form, anchor, w)
+    -- ab 0.18.0: Bilder unter Reagenzien fuer den Doppelklick, Knopf Zurueck
+    C.HookSlots(form)
+    b.back:SetShown(C.back ~= nil and #C.back > 0)
 
     C.FitBody(b, form, anchor, w, c)
     b:Show()

@@ -95,6 +95,7 @@ L.CRAFT_LIST_CHECK_HINT = "Shows if this recipe is on the shopping list in Peon 
 L.CRAFT_ORDER_ADDED = "\"%s\" is on the shopping list in Peon Broker (tab Lists, By recipe). Enter the count there."
 L.CRAFT_ORDER_REMOVED = "\"%s\" is off the shopping list."
 L.CRAFT_JUMP_HINT = "Double-click: go to the recipe"
+L.CRAFT_BACK_HINT = "Back to \"%s\""
 
 if GetLocale() == "deDE" then
     L.CRAFT_TITLE      = "Herstellen"
@@ -188,4 +189,5 @@ if GetLocale() == "deDE" then
     L.CRAFT_ORDER_ADDED = "„%s“ steht auf der Einkaufsliste in Peon Broker (Reiter Listen, Nach Rezept). Die Menge dort eintragen."
     L.CRAFT_ORDER_REMOVED = "„%s“ ist von der Einkaufsliste genommen."
     L.CRAFT_JUMP_HINT = "Doppelklick: zum Rezept"
+    L.CRAFT_BACK_HINT = "Zurück zu „%s“"
 end

@@ -3,7 +3,7 @@
 ## Notes: Help with crafting, shopping, viewing and finding recipes: costs and profit in the profession window, codex for recipes and gathering zones.
 ## Notes-deDE: Hilfe beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten: Kosten und Gewinn im Berufsfenster, Codex für Rezepte und Sammelgebiete.
 ## Author: KarloDerBaer
-## Version: 0.17.0
+## Version: 0.18.0
 ## Dependencies: Peon
 ## OptionalDeps: Peon_Broker, Peon_Ledger, Peon_Fishing
 ## Group: Peon
