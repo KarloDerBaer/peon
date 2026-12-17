@@ -84,6 +84,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             if ns.Debug then ns.Debug() end
         elseif cmd == "teile" or cmd == "parts" then
             if ns.ItemPartsDebug then ns.ItemPartsDebug() end
+        elseif cmd == "vergleich" then
+            if ns.VgStart then ns.VgStart() end
         elseif cmd == "log" then
             m:ToggleDebug()
         elseif cmd == "help" or cmd == "hilfe" or cmd == "?" then
