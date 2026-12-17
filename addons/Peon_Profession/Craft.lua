@@ -368,6 +368,70 @@ function C.OnSelect(recipeID)
     mod:Call("Berufe", C.Update)
 end
 
+-- Ab 0.17.0 (Wunsch KarloDerBaer): Rezept des offenen Berufs, das den Gegenstand herstellt (nil = keins). Bei mehreren
+-- die kleinste Rezeptnummer. Nur Rezepte, die der Charakter kann (C.known, sofern das Spiel sie meldet).
+function C.RecipeOf(itemID)
+    if not Num(itemID) then return nil end
+    local known = C.known
+    if type(known) == "table" and not next(known) then known = nil end
+    local best
+    for id, out in pairs(C.byRecipe or {}) do
+        if out == itemID and (not known or known[id]) and (not best or id < best) then best = id end
+    end
+    return best
+end
+
+-- Rezept im Berufsfenster waehlen. Zuerst ueber die Rezeptliste (mit Bildlauf dorthin), steht es dort nicht (Suche,
+-- Filter), ueber die Seite, zuletzt ueber das Spiel (C_TradeSkillUI.OpenRecipe). true = gewaehlt.
+function C.FormRecipe()
+    local f = rawget(_G, "ProfessionsFrame")
+    local page = type(f) == "table" and rawget(f, "CraftingPage")
+    local form = type(page) == "table" and rawget(page, "SchematicForm")
+    if type(form) == "table" and form.GetRecipeInfo then
+        local ok, info = pcall(form.GetRecipeInfo, form)
+        if ok and type(info) == "table" then return info.recipeID end
+    end
+    return nil
+end
+
+function C.JumpTo(recipeID)
+    if not Num(recipeID) then return false end
+    local f = rawget(_G, "ProfessionsFrame")
+    local page = type(f) == "table" and rawget(f, "CraftingPage")
+    local ts = TS()
+    local info
+    if ts and ts.GetRecipeInfo then
+        local ok, i = pcall(ts.GetRecipeInfo, recipeID)
+        if ok and type(i) == "table" then info = i end
+    end
+    local function Done() return C.FormRecipe() == recipeID end
+    if info and type(page) == "table" then
+        local list = rawget(page, "RecipeList")
+        if type(list) == "table" and type(list.SelectRecipe) == "function" then pcall(list.SelectRecipe, list, info, true) end
+        if not Done() and type(page.SelectRecipe) == "function" then pcall(page.SelectRecipe, page, info) end
+    end
+    if not Done() and ts and type(ts.OpenRecipe) == "function" then pcall(ts.OpenRecipe, recipeID) end
+    local ok = Done()
+    mod:Dbg("Berufsfenster: Sprung zu Rezept " .. tostring(recipeID) .. (ok and "" or " (noch nicht sichtbar)"))
+    C.selected = recipeID
+    C.dirty = true
+    mod:Call("Berufe", C.Update)
+    return ok
+end
+
+-- Doppelklick auf eine Zeile der Materialliste: zum Rezept des Materials, wenn der Charakter es herstellen kann
+C.DBL = 0.4
+function C.RowClick(r)
+    local now = GetTime and GetTime() or 0
+    local last = C.lastClick
+    C.lastClick = { r = r, t = now }
+    if not (last and last.r == r and now - last.t <= C.DBL) then return end
+    C.lastClick = nil
+    local m = r.line and r.line.mat
+    local id = m and C.RecipeOf(m.id)
+    if id then C.JumpTo(id) end
+end
+
 function C.Init()
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_SHOW", function() C.OnShow() end)
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_LIST_UPDATE", function()
@@ -979,14 +1043,18 @@ local function MatRow(b, i)
         if not m or not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID, GameTooltip, m.id) end
+        if C.RecipeOf(m.id) then GameTooltip:AddLine(L.CRAFT_JUMP_HINT, 0.4, 0.8, 1, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", HideTip)
+    -- ab 0.17.0: Doppelklick springt zum Rezept des Materials
+    r:SetScript("OnMouseUp", function(self) mod:Call("Berufe", C.RowClick, self) end)
     r.hoverSrc, r.hoverCost, r.hoverSell = CreateFrame("Frame", nil, r), CreateFrame("Frame", nil, r), CreateFrame("Frame", nil, r)
     for _, h in ipairs({ r.hoverSrc, r.hoverCost, r.hoverSell }) do
         if h.EnableMouse then h:EnableMouse(true) end
         h:SetScript("OnEnter", function(self) mod:Call("Berufe", C.LineTooltip, self, r.line) end)
         h:SetScript("OnLeave", HideTip)
+        h:SetScript("OnMouseUp", function() mod:Call("Berufe", C.RowClick, r) end)
     end
     b.rows[i] = r
     return r
@@ -1091,6 +1159,7 @@ function C.LineTipLines(line)
         local note = VendorNote(m)
         if note then t[#t + 1] = note end
     end
+    if C.RecipeOf(m.id) then t[#t + 1] = L.CRAFT_JUMP_HINT end
     return t
 end
 

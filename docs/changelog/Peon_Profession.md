@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.17.0
+
+Kurz: Im Berufsfenster springst du mit einem Doppelklick auf eine Zutat direkt zu ihrem Rezept, wenn du sie selbst herstellen kannst.
+
+- 0.17.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Neu, Sprung zum Rezept einer Zutat** (`Craft.RowClick`, `Craft.RecipeOf`, `Craft.JumpTo`): Doppelklick auf eine Zeile der Materialliste wählt das Rezept des offenen Berufs, das diese Zutat herstellt. Gewählt wird über die Rezeptliste mit Bildlauf dorthin, steht es dort nicht (Suche, Filter), über die Seite, zuletzt über `C_TradeSkillUI.OpenRecipe`. Der Tooltip der Zutat nennt den Doppelklick, wenn es ein Rezept gibt.
+  - Tests: Rezept zur Zutat, Tooltip, kein Sprung ohne Rezept oder bei langsamen Klicks, Sprung über die Liste und über die Seite (`test_profession.lua`).
+
 ## 0.16.0
 
 Kurz: Im Berufsfenster läuft der Block „Peon Berufe“ nicht mehr über die Knöpfe „Erstellen“. Alles unter der Zeile mit dem Titel scrollt jetzt gemeinsam, auch Kosten, Ertrag und Gewinn, die Scrollleiste nutzt die ganze Höhe.

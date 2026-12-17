@@ -326,6 +326,33 @@ mod.db.titleButton = true
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
   check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
+  -- ab 0.17.0: Doppelklick auf ein Material, das der Charakter herstellen kann, springt zu dessen Rezept
+  recipes[13] = { name = "Faden", out = 3002, c = 3, m = { { 3001, 2 } } }
+  Cr.byRecipe[13], Cr.known[13] = 3002, true
+  check(Cr.RecipeOf(3002) == 13 and Cr.RecipeOf(3001) == nil, "0.17.0: Rezept zum Material im offenen Beruf")
+  local tl = Cr.LineTipLines(b.rows[1].line)
+  check(tl[#tl] == "Doppelklick: zum Rezept" and Cr.LineTipLines(b.rows[2].line)[#Cr.LineTipLines(b.rows[2].line)] ~= "Doppelklick: zum Rezept",
+      "0.17.0: Tooltip nennt den Doppelklick nur bei herstellbarem Material")
+  local picked
+  ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function(_, info, scroll) picked = scroll and info.recipeID; selected = info.recipeID end
+  b.rows[2].scripts.OnMouseUp(b.rows[2])
+  now = now + 0.1
+  b.rows[2].scripts.OnMouseUp(b.rows[2])
+  check(picked == nil and selected == 11, "0.17.0: Doppelklick auf Material ohne Rezept tut nichts")
+  b.rows[1].scripts.OnMouseUp(b.rows[1])
+  now = now + 1
+  b.rows[1].scripts.OnMouseUp(b.rows[1])
+  check(picked == nil, "0.17.0: zwei langsame Klicks sind kein Doppelklick")
+  now = now + 0.2
+  b.rows[1].hoverCost.scripts.OnMouseUp(b.rows[1].hoverCost)
+  check(picked == 13 and selected == 13 and Cr.SelectedRecipe() == 13 and b.calc.r == 13, "0.17.0: Doppelklick springt zum Rezept in der Liste")
+  -- steht es nicht in der Liste (Suche), waehlt die Seite es
+  ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function() end
+  ProfessionsFrame.CraftingPage.SelectRecipe = function(_, info) selected = info.recipeID end
+  check(Cr.JumpTo(11) and selected == 11 and b.calc.r == 11, "0.17.0: Rueckfall ueber die Seite")
+  ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe, ProfessionsFrame.CraftingPage.SelectRecipe = nil, nil
+  Cr.byRecipe[13], Cr.known[13], recipes[13] = nil, nil, nil
+  now = now + 5
   -- ab 0.12.0: Zeilen im Bereich mit Bildlauf, Scrollbar erst, wenn der Platz bis zu den Knoepfen nicht reicht
   check(b.rows[1].points[1][2] == b.body and b.total.points[1][2] == b.body and b.scroll.points[1][2] == b,
       "0.12.0: Zeilen und Gesamt liegen im Bereich mit Bildlauf")
