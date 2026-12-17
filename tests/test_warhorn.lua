@@ -1339,6 +1339,96 @@ do
   Wh.Templates()[1].texts.en = B.en.templates[1]
 end
 
+-- ===== ab 0.9.0: Fenster "Platzhalter und Sprachen" (S3) =====
+do
+  local Lang, Ph = ns.Lang, ns.Placeholders
+  Ph.lang, Ph.area = nil, "overview"
+  Ph.Open()
+  check(Ph.frame.shown and Ph.pages.overview.shown and not Ph.pages.classes.shown, "Fenster offen, Uebersicht")
+  check(Ph.langBtns[1].txt == "Deutsch *" and Ph.langBtns[2].txt == "English" and Ph.langBtns[2].shown, "Sprachen als Reiter, Standard mit Stern")
+  check(Ph.ovRows[1].ph.txt == "{name}" and Ph.ovRows[1].value.txt == "Grimm" and Ph.ovRows[7].ph.txt == "{kuerzel}", "Uebersicht mit Beispielwerten")
+  check(Ph.exampleText:find("Grimm", 1, true) and not Ph.resetBtn.shown, "Beispiel unten, Uebersicht ohne Zuruecksetzen")
+  Ph.ovRows[4].scripts.OnClick(Ph.ovRows[4])
+  check(Ph.area == "classes" and Ph.pages.classes.shown and Ph.resetBtn.shown, "Klick auf {klasse} oeffnet Klassen")
+  -- Klassen
+  local pr = Ph.classRows.PRIEST
+  check(pr.male.hintText.txt == "Priester" and pr.female.hintText.txt == "Priesterin" and pr.female:GetText() == "", "Klassen: graue Vorgabe")
+  pr.female:SetText("Heilerin")
+  pr.female.scripts.OnTextChanged(pr.female, true)
+  check(Lang.ClassName("de", "PRIEST", true) == "Heilerin", "Klassen: weibliche Form geaendert")
+  Ph.ResetArea()
+  check(Lang.ClassName("de", "PRIEST", true) == "Priesterin" and pr.female:GetText() == "", "Bereich zurueckgesetzt")
+  Ph.SetLang("en")
+  check(Ph.lang == "en" and pr.male.hintText.txt == "Priest" and Ph.langBtns[2].txt == "English", "Klassen auf Englisch")
+  -- Aktivitaeten
+  Ph.ShowArea("acts")
+  check(#Ph.actItems == 4 and Ph.actItems[1].id == 801 and Ph.actList.rows[1].full.hintText.txt == "Blackfathom Deeps", "Aktivitaeten: alle, englischer Name grau")
+  Ph.actSearch:SetText("ulda")
+  Ph.actSearch.scripts.OnTextChanged(Ph.actSearch, true)
+  check(#Ph.actItems == 1 and Ph.actItems[1].id == 802, "Aktivitaeten: Suche nach dem Namen im Spiel")
+  Ph.actSearch:SetText("")
+  Ph.actSearch.scripts.OnTextChanged(Ph.actSearch, true)
+  Ph.actMissCheck:SetChecked(true)
+  Ph.actMissCheck.scripts.OnClick(Ph.actMissCheck)
+  check(#Ph.actItems == 1 and Ph.actItems[1].id == 901, "Aktivitaeten: nur fehlende")
+  local row = Ph.actList.rows[1]
+  row.short:SetText("MC")
+  row.short.scripts.OnTextChanged(row.short, true)
+  row.full:SetText("Molten Core")
+  row.full.scripts.OnTextChanged(row.full, true)
+  check(Lang.ActivityShort("en", 901) == "MC" and Lang.ActivityName("en", 901) == "Molten Core" and Lang.ActivityShort("de", 901) == "Geschmolzener Kern", "Aktivitaeten: Name und Kuerzel nur fuer Englisch")
+  Ph.actMissCheck:SetChecked(false)
+  Ph.actMissCheck.scripts.OnClick(Ph.actMissCheck)
+  Ph.ResetArea()
+  check(Lang.ActivityShort("en", 901) == "Geschmolzener Kern" and #Ph.actItems == 4, "Aktivitaeten zurueckgesetzt: ohne Liste der Name des Spiels")
+  -- Fuellwoerter
+  Ph.ShowArea("words")
+  check(Ph.wordInputs.listAnd.hintText.txt == '" and "', "Fuellwoerter: Vorgabe mit Leerzeichen sichtbar")
+  Ph.wordInputs.listAnd:SetText(" & ")
+  Ph.wordInputs.listAnd.scripts.OnTextChanged(Ph.wordInputs.listAnd, true)
+  check(Wh.Fill("{aktivitaet}", { activityIDs = { 801, 802 } }, "en") == "Blackfathom Deeps & The Stockade" and Ph.exampleText:find("^Hi Grimm"), "Fuellwort geaendert, Beispiel auf Englisch")
+  Ph.ResetArea()
+  -- neue Sprache
+  check(Ph.AddLang("x", "X") == nil and Ph.AddLang("en", "") == nil, "ungueltiges oder schon aktives Kuerzel abgelehnt")
+  check(Ph.AddLang("FR!", "Français") == "fr" and Lang.List()[3] == "fr" and Ph.lang == "fr" and Ph.langBtns[3].txt == "Français", "neue Sprache angelegt und gewaehlt")
+  check(Lang.RoleWord("fr", "healer") == "Healer" and Lang.ActivityName("fr", 801) == "Blackfathom Deeps" and Lang.IsOwn("fr"), "neue Sprache: Englisch als Rueckfall")
+  Ph.ShowArea("overview")
+  check(Ph.renameInput.shown and Ph.renameInput:GetText() == "Français", "eigene Sprache umbenennbar")
+  Ph.renameInput:SetText("Francais")
+  Ph.renameInput.scripts.OnTextChanged(Ph.renameInput, true)
+  check(Lang.Name("fr") == "Francais" and Ph.langBtns[3].txt == "Francais", "Sprache umbenannt")
+  -- Menue einer Sprache
+  Ph.LangMenu("en")
+  local items = {}
+  menus[#menus](nil, MockMenu(items))
+  check(items[1].text == ns.L.PH_MENU_DEFAULT and items[1].enabled and items[4].enabled and not items[5].enabled, "Menue: Standard, Reihenfolge, aus, Englisch nicht loeschbar")
+  items[2].fn()
+  check(Lang.List()[1] == "en" and Lang.List()[2] == "de", "Englisch nach links")
+  Lang.Move("en", 1)
+  items[1].fn()
+  check(Lang.Default() == "en" and Ph.langBtns[2].txt == "English *" and Lang.Second() == "de", "Englisch als Standardsprache")
+  Lang.SetDefault("de")
+  check(Lang.Disable("en") and not Lang.Has("en") and Lang.Known()[3] == "en", "Englisch ausgeschaltet, bleibt bekannt")
+  Ph.PlusMenu()
+  items = {}
+  menus[#menus](nil, MockMenu(items))
+  check(items[1].text == ns.L.PH_MENU_ON:format("English") and items[2].text == ns.L.PH_MENU_NEW, "Plus: wieder einschalten oder neu")
+  items[1].fn()
+  check(Lang.Has("en") and Ph.lang == "en", "Englisch wieder an")
+  -- hoechstens 5 Sprachen
+  check(Lang.Add("es", "Español") and Lang.Add("it", "Italiano") and not Lang.Add("pt", "Português") and #Lang.List() == 5, "hoechstens 5 Sprachen")
+  -- loeschen: nur eigene, mit allen Texten
+  Wh.Templates()[1].texts.fr = "Salut {name}"
+  check(not Lang.Delete("de") and Lang.Delete("fr") and Wh.Templates()[1].texts.fr == nil and not Lang.Has("fr") and mod.db.whisper.langNames.fr == nil, "eigene Sprache geloescht, mitgelieferte nicht")
+  Lang.Delete("es")
+  Lang.Delete("it")
+  check(#Lang.List() == 2 and Lang.List()[1] == "de" and Lang.List()[2] == "en", "zurueck zu Deutsch und Englisch")
+  Ph.lang = nil
+  Ph.Refresh()
+  check(Ph.lang == "de" and not Ph.langBtns[3].shown, "Reiter der geloeschten Sprachen weg")
+  Ph.frame.shown = false
+end
+
 -- ===== Ohne Gruppensuche =====
 local saved = LFGVanilla_ToggleFrame
 LFGVanilla_ToggleFrame = nil
