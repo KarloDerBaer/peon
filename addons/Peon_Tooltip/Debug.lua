@@ -77,13 +77,14 @@ function ns.Debug()
 end
 
 ---------------------------------------------------------------------------
--- /ttp vergleich (ab 0.8.2, Fehlersuche): schreibt 3 Sekunden lang mit, wo der Gegenstands-Tooltip und die
+-- /ttp vergleich (ab 0.8.2, Fehlersuche): schreibt 10 Sekunden lang mit, wo der Gegenstands-Tooltip und die
 -- Vergleichs-Tooltips stehen und wer sie verschiebt. Gespeichert in PeonTooltipDB.vgLog (nach /reload in der
 -- Datei der SavedVariables). Die Haken werden erst beim ersten Aufruf gesetzt und schreiben nur waehrend der
--- Aufnahme.
+-- Aufnahme. Ab 0.8.4 sammelt die Aufnahme je Bild und speichert ein Bild nur, wenn es sich vom vorigen
+-- unterscheidet. Gleiche Bilder ergeben nur eine Zeile "gleich wie vorher".
 ---------------------------------------------------------------------------
-local VG_MAX, VG_TIME = 600, 3
-local vg = { on = false, frame = 0, hooked = false }
+local VG_MAX, VG_TIME = 1500, 10
+local vg = { on = false, frame = 0, hooked = false, buf = {}, last = nil, same = 0 }
 
 local function N(v)
     if IsSecret(v) then return "?" end
@@ -110,10 +111,30 @@ end
 
 function ns.VgNote(kind, tt, extra)
     if not vg.on then return end
-    local log = ns.GetDB() and ns.GetDB().vgLog
-    if not log or #log >= VG_MAX then return end
     local name = tt and tt.GetName and tt:GetName() or "?"
-    log[#log + 1] = ("%d %s %s %s a=%s%s"):format(vg.frame, kind, name, Geo(tt), Anchor(tt), extra and (" " .. extra) or "")
+    vg.buf[#vg.buf + 1] = ("%s %s %s a=%s%s"):format(kind, name, Geo(tt), Anchor(tt), extra and (" " .. extra) or "")
+end
+
+-- Ein Bild abschliessen: nur speichern, wenn es anders aussieht als das vorige
+local function Flush(final)
+    local log = ns.GetDB() and ns.GetDB().vgLog
+    local buf = vg.buf
+    vg.buf = {}
+    if not log then return end
+    local function Put(line) if #log < VG_MAX then log[#log + 1] = line end end
+    local sig = table.concat(buf, "\n")
+    local equal = sig == vg.last
+    if equal then
+        vg.same = vg.same + 1
+        if not final then return end
+    end
+    -- vg.same Bilder vor diesem (oder bis einschliesslich diesem, wenn es gleich ist) waren gleich
+    local upto = equal and vg.frame or vg.frame - 1
+    if vg.same > 0 then Put(("%d bis %d gleich wie vorher"):format(upto - vg.same + 1, upto)) vg.same = 0 end
+    if not equal then
+        for _, l in ipairs(buf) do Put(vg.frame .. " " .. l) end
+        vg.last = sig
+    end
 end
 
 local function Hook()
@@ -122,8 +143,9 @@ local function Hook()
     local f = CreateFrame("Frame")
     f:SetScript("OnUpdate", function()
         if not vg.on then return end
+        Flush(false)
         vg.frame = vg.frame + 1
-        ns.VgNote("Bild", GameTooltip)
+        ns.VgNote("Bild", GameTooltip, ("| 1: %s | 2: %s"):format(Geo(rawget(_G, "ShoppingTooltip1")), Geo(rawget(_G, "ShoppingTooltip2"))))
     end)
     hooksecurefunc(GameTooltip, "SetAnchorType", function(tt, a, x, y)
         ns.VgNote("SetAnchorType", tt, ("%s %s %s"):format(N(a), N(x), N(y)))
@@ -150,9 +172,10 @@ function ns.VgStart()
     local ok, err = pcall(Hook)
     if not ok then ns.ReportError("Vergleich", err) return end
     db.vgLog = {}
-    vg.frame, vg.on = 0, true
-    ns.Print("Aufnahme läuft 3 Sekunden. Maus jetzt auf den Gegenstand im Berufsfenster halten.")
+    vg.frame, vg.on, vg.buf, vg.last, vg.same = 0, true, {}, nil, 0
+    ns.Print("Aufnahme läuft 10 Sekunden. Maus jetzt mehrmals auf den Gegenstand im Berufsfenster legen.")
     C_Timer.After(VG_TIME, function()
+        Flush(true)
         vg.on = false
         ns.Print(("Aufnahme fertig, %d Einträge. Bitte /reload, dann wird sie gespeichert."):format(#db.vgLog))
     end)
