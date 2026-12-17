@@ -1674,6 +1674,34 @@ end)()
     ns.Go.Clear()
 end)()
 
+-- ===== 0.190: Marktlage fuer Einzelware mit wechselnden Auktionsnummern =====
+;(function()
+    local M = ns.Measure
+    -- 20 Einzelangebote, jede Abfrage mit neuen Nummern (so lieferte das Spiel den Transporter)
+    local function itemRows(base, n, price)
+        local rows = { offers = {}, commodity = false }
+        for i = 1, n do rows.offers[#rows.offers + 1] = { id = base + i, q = 1, p = price } end
+        rows[1] = { price = price, qty = n, own = 0 }
+        return rows
+    end
+    Rd.entries[7961] = nil
+    M.Start(7961)
+    for k = 0, 40 do M.Add(7961, itemRows(k * 100, 20, 159999), k * 0.8) end
+    local v = M.Values()
+    check(v.out == 0 and v.inAll == 0 and v.sold == 0,
+        "0.190: Einzelware mit wechselnden Nummern, gleiche Stufen: keine Bewegung (vorher ueber 1000 je Min.): " .. tostring(v.out) .. "/" .. tostring(v.inAll))
+    -- ein Stueck verkauft, Nummern wechseln trotzdem: genau 1 Stueck raus
+    M.Add(7961, itemRows(9000, 19, 159999), 40 * 0.8 + 30)
+    v = M.Values()
+    check(v.sold == 1 and v.moved == 1, "0.190: ein Stueck weg zaehlt als 1 verkauft: " .. tostring(v.sold) .. "/" .. tostring(v.moved))
+    -- tragende Nummern: weiter ueber die Auktionsnummern (abgelaufen zaehlt nicht)
+    local A = { t = 0, offers = { [1] = { q = 1, p = 100, secs = 2 }, [2] = { q = 1, p = 100 }, [3] = { q = 1, p = 100 } }, levels = { [100] = 3 }, maxP = 100 }
+    local B = { t = 5, offers = { [2] = { q = 1, p = 100 }, [3] = { q = 1, p = 100 } }, levels = { [100] = 2 }, maxP = 100 }
+    check(M.IdsStable(A, B) and M.Pair(A, B, nil).sold == 0, "0.190: stabile Nummern: abgelaufenes Angebot zaehlt nicht als verkauft")
+    M.Stop()
+    mod.acc.focusMeasure = nil
+end)()
+
 -- ===== Stufe 2, H3 (0.67): Wiederverkauf-Kette =====
 ;(function()
     local LT, F = ns.Lots, ns.Focus
@@ -8678,6 +8706,92 @@ end)()
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays = keepCounts, keepOrders, keepWays
   O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print = keepRec, keepPrice, keepReg, keepPrint
   B.Refresh()
+end)()
+
+-- ===== 0.190: Abfragen in den Listen (Nach Rezept) schneller =====
+;(function()
+  local B = ns.Buy
+  local keepAH, keepOpen, keepShown, keepLive, keepRun, keepPend = C_AuctionHouse, ns.Scan.ahOpen, B.Shown, B.live, B.run, B.pending
+  local keepRefresh, keepSearchRows, keepOrdersOn, keepIsC = B.Refresh, B.OrderSearchRows, B.OrdersOn, ns.Data.IsCommodity
+  local sent, refreshed, ready, have = {}, {}, true, {}
+  C_AuctionHouse = {
+    IsThrottledMessageSystemReady = function() return ready end,
+    SendSearchQuery = function(k) sent[#sent + 1] = k.itemID end,
+    RefreshCommoditySearchResults = function(id) refreshed[#refreshed + 1] = id end,
+    GetNumCommoditySearchResults = function(id) return have[id] and #have[id] or 0 end,
+    GetCommoditySearchResultInfo = function(id, i) return have[id][i] end,
+    GetNumItemSearchResults = function() return 0 end,
+    MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
+  }
+  ns.Scan.ahOpen = true
+  ns.Data.IsCommodity = function() return true end
+  B.Shown = function() return true end
+  B.Refresh = function() end
+  B.live, B.run, B.pending = {}, nil, nil
+  local now = time()
+  -- Reihenfolge: nie abgefragt zuerst, dann ohne Antwort gelesene, dann die aeltesten. Frisches faellt weg.
+  B.live[9102] = { t = now - 100 }
+  B.live[9103] = { t = now - 2 }
+  B.live[9104] = { t = now - 1, cached = true }
+  local ord = B.RunOrder({ { key = 9102 }, { key = 9103 }, { key = 9101 }, { key = 9104 }, { key = 9101 } }, now)
+  check(#ord == 3 and ord[1].key == 9101 and ord[2].key == 9104 and ord[3].key == 9102,
+    "0.190: Runde fragt zuerst Zeilen mit Abfragen ab, frisch Abgefragtes und Doppeltes faellt weg")
+  -- Bremse: neu versuchen nach 0,1 Sek. statt 0,5
+  local delays = {}
+  local keepAfter = C_Timer.After
+  C_Timer.After = function(sec, fn) delays[#delays + 1] = sec; return keepAfter(sec, fn) end
+  ready = false
+  B.Query(9101)
+  check(#sent == 0 and delays[#delays] == B.RETRY and B.RETRY <= 0.1, "0.190: Bremse belegt: nach 0,1 Sek. neu versuchen")
+  ready = true
+  timers[#timers]()
+  local waitFn = timers[#timers]
+  check(#sent == 1 and B.pending and B.pending.key == 9101 and delays[#delays] == B.LIVE_WAIT, "0.190: Bremse frei: Abfrage geht raus")
+  -- eine zweite Abfrage ueberschreibt die laufende nicht mehr
+  local doneA
+  B.pending.done = function(ok) doneA = ok end
+  B.Query(9102)
+  check(#sent == 1 and B.pending.key == 9101, "0.190: zweite Abfrage wartet, bis die laufende fertig ist")
+  -- ohne Antwort: Spiel hat Ergebnisse, die nimmt Broker (nicht in die Datenbank), naechste Runde wieder
+  have[9101] = { { itemID = 9101, unitPrice = 50, quantity = 4, auctionID = 1 } }
+  check(B.LIVE_WAIT <= 2, "0.190: hoechstens 2 Sek. auf eine Antwort warten")
+  B.pending.refresh = true
+  waitFn()   -- Zeitablauf der Abfrage 9101
+  check(doneA == true and B.live[9101] and B.live[9101].cached and B.way[9101] == "search",
+    "0.190: ohne Antwort vorhandene Ergebnisse des Spiels, naechstes Mal Suche statt Neu laden")
+  -- Spiel hat Ergebnisse: Neu laden statt Suche (sonst schickt das Spiel die Suche nicht ab)
+  B.pending = nil
+  have[9105] = { { itemID = 9105, unitPrice = 70, quantity = 1, auctionID = 2 } }
+  local ns0, nr0 = #sent, #refreshed
+  B.Query(9105)
+  check(#refreshed == nr0 + 1 and #sent == ns0 and B.pending.refresh, "0.190: Spiel hat schon Ergebnisse: Neu laden")
+  B.pending = nil
+  B.Query(9101)
+  check(#sent == ns0 + 1 and B.way[9101] == nil, "0.190: nach Neu laden ohne Antwort einmal die Suche")
+  B.pending = nil
+  -- Runde abgebrochen (Seite gewechselt): keine Pause, danach sofort
+  B.run = { rows = { { key = 9101 }, { key = 9102 } }, i = 0 }
+  local shown = false
+  B.Shown = function() return shown end
+  B.NextSearch()
+  check(B.run == nil and (B.nextScan or 0) == 0, "0.190: abgebrochene Runde ohne 30 Sek. Pause")
+  -- ganze Runde: Pause
+  shown = true
+  B.run = { rows = {}, i = 0 }
+  B.NextSearch()
+  check(B.run == nil and B.nextScan > (GetTime and GetTime() or time()), "0.190: nach einer ganzen Runde Pause")
+  -- alte Antwort zaehlt die neue Runde nicht weiter
+  B.pending = nil
+  B.run = { rows = { { key = 9106 }, { key = 9107 } }, i = 0 }
+  B.NextSearch()
+  local old = B.pending
+  B.run = { rows = { { key = 9108 } }, i = 0 }
+  old.done(true)
+  check(B.run.i == 0, "0.190: Antwort einer alten Runde zaehlt die neue nicht weiter")
+  C_Timer.After = keepAfter
+  C_AuctionHouse, ns.Scan.ahOpen, B.Shown, B.live, B.run, B.pending = keepAH, keepOpen, keepShown, keepLive, keepRun, keepPend
+  B.Refresh, B.OrderSearchRows, B.OrdersOn, ns.Data.IsCommodity = keepRefresh, keepSearchRows, keepOrdersOn, keepIsC
+  B.way, B.nextScan = {}, 0
 end)()
 
 print("ALLE TESTS OK")

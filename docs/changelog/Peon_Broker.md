@@ -2,6 +2,21 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.190.0
+
+Kurz: Die Marktlage auf der Seite Verkaufen zeigt bei Einzelware wieder echte Werte. Vorher standen dort schnell über 1000 Stück je Minute, auch bei selten gehandelten Gegenständen.
+Kurz: „Nach Rezept“ und die anderen Listen fragen schneller ab: Die Abfrage startet sofort, Zeilen mit „Abfragen“ kommen zuerst dran, und eine Abfrage ohne Antwort hält nicht mehr 4 Sekunden auf.
+
+- 0.190.0 (17.12.2026, KarloDerBaer):
+  - **Behoben, Marktlage bei Einzelware** (`Measure.Pair`, `Measure.IdsStable`): Die Auktionsnummern von Einzelware wechseln im Spiel von Abfrage zu Abfrage, so wie früher schon bei Massenware. Jede Abfrage (alle 0,8 Sek.) zählte deshalb alle Angebote als verkauft und neu eingestellt, Bewegung und Abfluss lagen bei über 1000 je Minute. Jetzt vergleicht Broker die Preisstufen, sobald weniger als die Hälfte der Nummern in beiden Abfragen steht (`Measure.ID_SHARE`). Mit tragenden Nummern bleibt der Vergleich über die Nummern, abgelaufene Angebote zählen dann weiter nicht als verkauft. Gilt auch für Einkaufen und die Prüfung im Limitkauf.
+  - **Behoben, Abfragen in den Listen starten sofort** (`Buy.StartTick`, `Buy.NextSearch`): Bis 0.189 kam die erste Runde frühestens 2 Sek. nach dem Öffnen, und nach einem Seitenwechsel oder beim nächsten Besuch des Auktionshauses galt noch die Pause von 30 Sek. Die Pause gilt jetzt nur nach einer ganzen Runde.
+  - **Geändert, Reihenfolge einer Runde** (`Buy.RunOrder`): zuerst Zutaten ohne Abfrage (Zeilen mit „Abfragen“), dann die am längsten nicht abgefragten. Was vor weniger als 10 Sek. abgefragt wurde, auch vom Radar, fällt aus der Runde (`Buy.FRESH`).
+  - **Geändert, kürzere Wartezeiten** (`Buy.RETRY`, `Buy.LIVE_WAIT`): Ist die Bremse des Spiels belegt, sieht Broker alle 0,1 statt 0,5 Sek. nach. Ohne Antwort wartet eine Abfrage höchstens 2 statt 4 Sek.
+  - **Behoben, Abfragen ohne Antwort** (`Buy.HasResults`, `Buy.FromCache`): Hat das Spiel für einen Gegenstand schon Ergebnisse, schickt es eine neue Suche oft gar nicht ab. Broker lädt dann wie Blizzards „Neu laden“ neu, nach einem Fehlschlag sucht es beim nächsten Mal wieder normal. Kommt keine Antwort, zeigt die Zeile die Ergebnisse, die das Spiel schon hat, statt weiter „Abfragen“. Sie gehen nicht in die Datenbank, die nächste Runde fragt die Zutat wieder ab.
+  - **Behoben, hängende Runde**: Ein Klick auf eine Zeile während einer Runde überschrieb die laufende Abfrage, die Runde blieb dann bis zum Schließen des Auktionshauses stehen. Jetzt wartet die zweite Abfrage, und eine alte Antwort zählt eine neue Runde nicht weiter.
+  - Schneller als eine Abfrage nach der anderen geht es nicht: Das Spiel lässt nur eine Nachricht an das Auktionshaus gleichzeitig zu (Bremse, `IsThrottledMessageSystemReady`), eine Antwort braucht etwa 0,2 Sek., insgesamt höchstens etwa 100 Abfragen je Minute. 20 Zutaten brauchen also mindestens einige Sekunden. Massenware und Einzelware kosten dabei gleich viel.
+  - Tests: Einzelware mit wechselnden Nummern, stabile Nummern, Reihenfolge, Bremse, Warten auf die laufende Abfrage, Neu laden und Ergebnisse ohne Antwort, Pause nur nach ganzer Runde (`tests/test_broker.lua`).
+
 ## 0.189.0
 
 Kurz: „Nach Rezept“ ist umgebaut. Statt Höchstpreis zeigt die Spalte Status, ob ein Preis günstig, normal oder teuer ist. Gekauft wird mit Knöpfen je Zutat und je Rezept, die Zutaten lassen sich zuklappen.

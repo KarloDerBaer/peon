@@ -20,7 +20,11 @@ local W = ns.Window
 local B = {}
 ns.Buy = B
 
-B.LIVE_WAIT = 4
+-- ab 0.190 (KarloDerBaer 17.12.2026, Nach Rezept fragt zu langsam ab): Antworten kommen nach etwa 0,2 Sek. (Radar,
+-- R.WAIT), bis 0.189 wartete Broker 4 Sek. und pruefte die Bremse des Spiels nur alle 0,5 Sek.
+B.LIVE_WAIT = 2     -- Sekunden ohne Antwort, dann vorhandene Ergebnisse des Spiels lesen und weiter
+B.RETRY = 0.1       -- Sekunden: so oft nachsehen, ob die Bremse des Spiels wieder frei ist
+B.FRESH = 10        -- Sekunden: so frisch abgefragt (auch vom Radar) zaehlt eine Zutat in der Runde als erledigt
 local GREY, ORANGE, GREEN, RED = "|cff999999", "|cffff9933", "|cff60e060", "|cffff4040"
 B.ADVICE_COLOR = { buy = "|cff60e060", part = "|cffffd100", expensive = "|cffff4040", check = "|cff999999", done = "|cff999999",
                    vendor = "|cff66bbff", sell = "|cff60e0e0" }   -- ab 0.68: HAENDLER, VERKAUFEN
@@ -946,23 +950,67 @@ function B.ItemKeyFor(key)
     return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
 end
 
+-- Hat das Spiel fuer den Gegenstand schon Suchergebnisse? (ab 0.190) Dann schickt es eine neue Suche oft gar nicht
+-- ab (beobachtet im Radar ab 0.20.2), Broker nimmt wie Blizzards "Neu laden" Refresh...SearchResults.
+function B.HasResults(commodity, itemKey)
+    local ah = AHApi()
+    local fn = ah and (commodity and ah.GetNumCommoditySearchResults or ah.GetNumItemSearchResults)
+    if type(fn) ~= "function" then return false end
+    local ok, n = pcall(fn, commodity and itemKey.itemID or itemKey)
+    return ok and type(n) == "number" and not Peon.IsSecret(n) and n > 0
+end
+
+B.way = {}   -- ab 0.190: [Schluessel] = "search" nach einem "Neu laden" ohne Antwort (naechstes Mal andersherum)
+
+-- Ohne Antwort (ab 0.190): Ergebnisse lesen, die das Spiel schon hat. Sie koennen aelter sein, darum nicht in die
+-- Datenbank, und die naechste Runde fragt die Zutat wieder ab (cached).
+function B.FromCache(p)
+    for _, commodity in ipairs({ ns.Data.IsCommodity(p.key) and true or false, not ns.Data.IsCommodity(p.key) }) do
+        local ok, rows = pcall(function()
+            if commodity then return ns.Live.ReadCommodity(p.itemID) end
+            return B.ReadItemRows(p.itemKey, p.key)
+        end)
+        if ok and type(rows) == "table" and #rows > 0 then
+            B.live[p.key] = { rows = rows, t = time(), commodity = commodity, cached = true }
+            return true
+        end
+    end
+    return false
+end
+
 function B.Query(key, done)
     local ah = AHApi()
     if not AHOpen() or not (ah.SendSearchQuery or ah.SendSellSearchQuery) then return false end
+    -- ab 0.190 auch, solange eine eigene Abfrage laeuft: Bis 0.189 ueberschrieb eine zweite (Klick auf eine Zeile)
+    -- die laufende, deren Rueckruf kam nie, und die Runde in den Listen stand bis zum Schliessen des Auktionshauses.
     if (ns.Buying and ns.Buying()) or (ah.IsThrottledMessageSystemReady and not ah.IsThrottledMessageSystemReady())
-        or (ns.SellFrameBlocks and ns.SellFrameBlocks()) then   -- ab 0.74: nicht waehrend eines Kaufs, ab 0.178.1 Verkaufsfenster
-        if C_Timer then C_Timer.After(0.5, function() B.Query(key, done) end) end
+        or (ns.SellFrameBlocks and ns.SellFrameBlocks()) or B.pending then   -- ab 0.74: nicht waehrend eines Kaufs, ab 0.178.1 Verkaufsfenster
+        if C_Timer then C_Timer.After(B.RETRY, function() if AHOpen() then B.Query(key, done) end end) end
         return true
     end
     local itemKey = B.ItemKeyFor(key)
+    local commodity = ns.Data.IsCommodity(key) and true or false
     local p = { key = key, itemID = itemKey.itemID, itemKey = itemKey, done = done }
     B.pending = p
-    local order = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0
-    local ok = pcall(ah.SendSearchQuery or ah.SendSellSearchQuery, itemKey, { { sortOrder = order, reverseSort = false } }, true)
-    mod:Dbg(("Einkaufen: Live %s gesendet %s"):format(tostring(key), tostring(ok)))
+    local ok
+    if B.way[key] ~= "search" and B.HasResults(commodity, itemKey) then
+        local fn = commodity and ah.RefreshCommoditySearchResults or ah.RefreshItemSearchResults
+        if type(fn) == "function" then ok = pcall(fn, commodity and itemKey.itemID or itemKey); p.refresh = ok end
+    end
+    B.way[key] = nil
+    if not ok then
+        local order = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0
+        ok = pcall(ah.SendSearchQuery or ah.SendSellSearchQuery, itemKey, { { sortOrder = order, reverseSort = false } }, true)
+    end
+    mod:Dbg(("Einkaufen: Live %s gesendet %s%s"):format(tostring(key), tostring(ok), p.refresh and " (neu laden)" or ""))
     if C_Timer then
         C_Timer.After(B.LIVE_WAIT, function()
-            if B.pending == p then B.pending = nil; if p.done then p.done(false) end; B.UpdateView() end
+            if B.pending ~= p then return end
+            B.pending = nil
+            if p.refresh then B.way[key] = "search" end
+            local got = B.FromCache(p)
+            if p.done then p.done(got) end
+            B.UpdateView()
         end)
     end
     B.UpdateView()
@@ -1016,16 +1064,40 @@ local function OnResults(commodity, arg)
     local rows = commodity and ns.Live.ReadCommodity(p.itemID) or B.ReadItemRows(type(arg) == "table" and arg or p.itemKey, p.key)
     if #rows == 0 and (rows.partial or rows.foreign) then return end   -- Spiel laedt noch: weiter warten (ab 0.20.1)
     B.pending = nil
+    B.way[p.key] = nil
     B.live[p.key] = { rows = rows, t = time(), commodity = commodity }
     ns.Data.ApplyLive(p.key, rows, time())   -- aktueller Stand in die Datenbank (ab 0.15)
     if p.done then p.done(true) end
     B.UpdateView()
 end
 
+-- ab 0.190: Reihenfolge einer Runde. Zuerst, was noch gar nicht abgefragt ist (Zeilen mit "Abfragen"), dann das
+-- am laengsten nicht abgefragte. Jede Zutat nur einmal, frisch Abgefragtes (auch vom Radar, B.FRESH) faellt weg.
+function B.RunOrder(rows, now)
+    now = now or time()
+    local out, seen = {}, {}
+    for i, r in ipairs(rows) do
+        local lv = B.live[r.key]
+        local fresh = lv and not lv.cached and type(lv.t) == "number" and now - lv.t < B.FRESH
+        if r.key ~= nil and not seen[r.key] and not fresh then
+            seen[r.key] = true
+            out[#out + 1] = { row = r, i = i, t = lv and (lv.cached and -1 or lv.t) or -2 }
+        end
+    end
+    table.sort(out, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.i < b.i end)
+    for i, x in ipairs(out) do out[i] = x.row end
+    return out
+end
+
 -- Liste nacheinander live abfragen
 function B.SearchList()
     local rows = B.OrdersOn() and B.OrderSearchRows() or B.ListRows()   -- ab 0.185: in Nach Rezept die Zutaten zum Kaufen
     if #rows == 0 or not AHOpen() or B.run then return end
+    rows = B.RunOrder(rows)
+    if #rows == 0 then   -- ab 0.190: alles frisch, naechste Runde nach der Pause
+        B.nextScan = (GetTime and GetTime() or time()) + B.SCAN_PAUSE
+        return
+    end
     B.run = { rows = rows, i = 0 }
     B.NextSearch()
 end
@@ -1037,11 +1109,14 @@ function B.NextSearch()
     local r = run.rows[run.i]
     if not r or not AHOpen() or not B.Shown() then
         B.run = nil
-        B.nextScan = (GetTime and GetTime() or time()) + B.SCAN_PAUSE   -- ab 0.140
+        -- ab 0.190 Pause nur nach einer ganzen Runde: Bis 0.189 galt sie auch nach einem Abbruch (Seite gewechselt),
+        -- zurueck in den Listen startete die Abfrage dann erst nach bis zu 30 Sek.
+        B.nextScan = (not r) and ((GetTime and GetTime() or time()) + B.SCAN_PAUSE) or 0
         B.Refresh()
         return
     end
-    B.Query(r.key, function() B.NextSearch() end)
+    -- ab 0.190 nur fuer diese Runde: eine alte Antwort darf keine neue Runde weiterzaehlen
+    B.Query(r.key, function() if B.run == run then B.NextSearch() end end)
 end
 
 -- ab 0.140 (KarloDerBaer 26.11.2026): Solange Listen am Auktionshaus offen ist, fragt Broker die offene Liste reihum
@@ -1059,7 +1134,10 @@ end
 function B.StartTick()
     if B.ticking or not (C_Timer and C_Timer.After) then return end
     B.ticking = true
-    C_Timer.After(B.TICK, function() mod:Call("Einkaufsliste", B.Tick) end)
+    -- ab 0.190: steht eine Runde an, sofort (naechstes Bild) statt erst nach B.TICK Sekunden
+    local now = GetTime and GetTime() or time()
+    local soon = AHOpen() and not B.run and now >= (B.nextScan or 0)
+    C_Timer.After(soon and 0 or B.TICK, function() mod:Call("Einkaufsliste", B.Tick) end)
 end
 
 -- ab 0.140: andere Liste gewaehlt: gleich die neue abfragen
@@ -1861,7 +1939,10 @@ function B.Init()
     mod:RegisterEvent("COMMODITY_PURCHASE_FAILED", function() B.OnPurchaseEvent("failed") end)
     mod:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID) mod:Call("Einkaufsliste", B.OnPurchaseEvent, "item", auctionID) end)
     mod:RegisterEvent("AUCTION_HOUSE_SHOW", function() B.HookPurchases() end)
-    mod:RegisterEvent("AUCTION_HOUSE_CLOSED", function() B.run, B.pending, B.buying, B.keyJob = nil, nil, nil, nil end)
+    mod:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+        B.run, B.pending, B.buying, B.keyJob = nil, nil, nil, nil
+        B.nextScan = 0   -- ab 0.190: beim naechsten Besuch sofort abfragen
+    end)
     -- ab 0.28: Suchschluessel der Varianten aus jedem Suchergebnis lernen (auch beim Stoebern im Blizzard-Fenster)
     mod:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, itemKey) mod:Call("Schluessel", B.LearnFromResults, itemKey) end)
     pcall(mod.RegisterEvent, mod, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() B.OnBrowseResults() end)
