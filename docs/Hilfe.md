@@ -66,7 +66,7 @@ Gruppensuche mit Filtern statt Blizzards Liste.
 - `/warhorn` öffnet die Gruppensuche, `/warhorn suchen` sucht neu.
 - **Filter** nach Rolle, Klasse und Stufe für Gruppen und Mitspieler.
 - **Eintragen** und **Wer-Liste** als eigene Seiten. Rechtsklick auf einen Eintrag zum Anflüstern oder Einladen.
-- **Flüstervorlagen** mit Platzhaltern unter Einstellungen.
+- **Flüstervorlagen** mit Platzhaltern unter Einstellungen, auf Deutsch und Englisch. Rechtsklick bietet „Schnell anflüstern“ je Sprache, Shift+Doppelklick flüstert in der Standardsprache, Alt+Shift+Doppelklick in der zweiten.
 - **Taste:** „Gruppensuche: Suchen“. Eine neue Suche startet nur auf Knopfdruck oder per Taste, das verlangt das Spiel.
 - Mit dem Addon ForeverDungeonJournal übernimmt Warhorn den gesuchten Dungeon.
 

@@ -26,6 +26,7 @@ Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, 
 - **Aktivitäten ausgeschrieben und als Kürzel** (`{aktivitaet}`, neu `{kuerzel}`), auf Deutsch und Englisch mitgeliefert (KarloDerBaer).
 - **Alle Platzhalter je Sprache einstellbar** in einem Fenster „Platzhalter und Sprachen“, das das Fenster „Platzhalter“ ersetzt (KarloDerBaer). Aufbau mit Sprachen als Reiter oben und Bereichen links (Claude).
 - **Klassen in männlicher und weiblicher Form**, je Sprache anpassbar, welche Form gilt ist einstellbar (KarloDerBaer).
+- **Kürzel der Aktivitäten auf Deutsch und Englisch gleich, die englischen** (KarloDerBaer): Sie sind auch bei deutschen Spielern üblich. Englische Namen der neuen Inhalte von Forever aus Blizzards Ankündigungen und Spieleguides (Claude, Liste `Peon_Warhorn_Aktivitaeten.md`).
 - **Alt+Shift+Doppelklick flüstert in der zweiten Sprache**, eigene Sprachen kommen gleich mit (KarloDerBaer).
 - **Namen in fremder Sprache bringt Warhorn selbst mit** (Claude): Das Spiel liefert Klassen und Aktivitäten nur in seiner eigenen Sprache. Englische Aktivitäten entstehen aus einer einmal gesammelten Liste der IDs (S0).
 
