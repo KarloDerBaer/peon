@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.193.0
+
+Kurz: Listen, Rezepte stehen jetzt links in einer eigenen Liste unter den Einkaufslisten. Rechts siehst du nur die Zutaten des gewählten Rezepts.
+Kurz: Über den Zutaten steht das Rezept mit Menge, Twinks, Fertig bis und dem Knopf „Alle kaufen“. Unter den Zutaten stehen die Einstellungen der gewählten Zeile.
+Kurz: Namen werden nicht mehr so stark abgeschnitten, Preise und Knöpfe überlappen sich nicht mehr.
+
+- 0.193.0 (17.12.2026, Konzept `Peon_Broker_Nach_Rezept_3.md`, Aufteilung von KarloDerBaer):
+  - **Geändert, links zwei Listen:** oben die Einkaufslisten (Platz für 4, `Buy.LISTS_H`), darunter die Rezepte nur mit Namen und Symbol (`Buy.recipeList`, `Buy.RecipeRows`). Gewählt ist immer eine Liste oder ein Rezept (`char.orderSel`, `Buy.OrderSel`, `Buy.SelectOrder`). Rechtsklick auf ein Rezept löscht es mit Rückfrage (`Buy.RecipeMenu`, `Buy.AskDeleteOrder`). Der Eintrag „Nach Rezept“ bei den Listen entfällt.
+  - **Geändert, rechts drei Bereiche:** oben das Rezept (`Buy.recipeBar`: Name, Zutaten da von gesamt, was noch fehlt, Gold-Knopf Alle kaufen, Menge, Twinks berücksichtigen, Fertig bis), darunter die Zutaten (`Buy.orderList`), unten die Einstellungen der gewählten Zeile (`Buy.itemBar`, bei Listen Brauche mit Regler, bei Rezepten Selbst herstellen). Ohne gewählte Zeile steht dort ein Hinweis.
+  - **Geändert, Zutaten:** nur die des gewählten Rezepts, ohne Rezeptzeile, eine Ebene weniger eingerückt (`Buy.Indent`). Spalten Brauche, Fehlt, Preis und Knopf. Der Preis zeigt den Status als Farbe (grün günstig, weiß normal, rot teuer, `Buy.PriceText`), der Knopf nur ein kurzes Wort (Kaufen, Abfragen, Trotzdem, Rest kaufen). Menge und Preis eines Klicks stehen im Tooltip. Keine Spalte Löschen, Namen in Schrift 12. Erledigte Zutaten bleiben grau stehen.
+  - **Behoben, Überlappungen:** Knopftexte mit Preis waren breiter als der Knopf und ragten über Status und Rezeptknopf.
+  - Tests: `test_broker.lua` (Rezepte links, Auswahl, Bereich Rezept, Preis mit Status, kurze Knöpfe, Löschen mit Rückfrage).
+
 ## 0.192.0
 
 Kurz: Chancen, Limitkauf schlägt jetzt nur Gegenstände vor, bei denen sich günstige Einbrüche nach der Gebühr des Auktionshauses lohnen und die sich wieder verkaufen. Teure Ware mit viel Nachschub, aber ohne Einbrüche (zum Beispiel Arkanitbarren), steht nicht mehr oben.
