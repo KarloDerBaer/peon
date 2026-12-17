@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.20.0
+
+Kurz: Kannst du eine Zutat selbst herstellen und ist das günstiger als kaufen, rechnet der Gewinn jetzt mit diesen Kosten. In der Materialliste steht dann als Quelle „Selbst“.
+Kurz: Die Rezeptnamen in der Liste haben wieder ihre normale Farbe. Das Färben nach Gewinn kannst du im Zahnrad einschalten.
+
+- 0.20.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Behoben, selbst herstellbare Zutaten in der Rechnung** (`Craft.CraftUnit`): Bisher zählte für jede Zutat nur der Kaufpreis (Händler oder AH). Kann der Charakter die Zutat im offenen Beruf herstellen, rechnet Profession ihre Kosten aus den Kaufpreisen ihrer Zutaten, auch über mehrere Stufen (höchstens 3, Kreise werden abgebrochen). Ist das günstiger oder gibt es keinen Kaufpreis, zählt es, mit Quelle „Selbst“ und einer Zeile im Tooltip. Das gilt für Block, Rezeptliste und Goldmünze.
+  - **Geändert, Rezeptnamen in normaler Farbe** (`craftListColor`, Standard aus): Seit der Spalte Gewinn ist das Färben eine Einstellung im Zahnrad („Rezeptnamen nach Gewinn färben“).
+  - **Behoben, Überschriften weiter zweizeilig** (`Craft.CatLabel`): Die Schrift der Überschrift wird jetzt auch gefunden, wenn sie nicht `Label` heißt (längster Text der Zeile oder ihrer Teile). `/prof pruefen` zeigt dazu eine Zeile „Ueberschrift“.
+  - Tests: normale Farbe, Herstellkosten, Quelle Selbst, Tooltip, teurer selbst hergestellt, Kreis (`test_profession.lua`).
+
 ## 0.19.0
 
 Kurz: In der Rezeptliste steht der Gewinn wieder rechts in einer eigenen Spalte. Die Liste ist dafür etwas breiter, die Namen enden vor dem Betrag.

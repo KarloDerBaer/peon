@@ -52,6 +52,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         craftListWhich = "all",  -- welche Rezepte: all, profit, top3, top5, top10
         craftListMode = "money", -- Betrag oder Prozent vom Material (pct)
         craftListBest = true,    -- bestes Rezept mit Goldmuenze
+        craftListColor = false,  -- ab 0.20.0: Rezeptnamen nach Gewinn faerben (0.12.0 bis 0.19.0 immer)
         craftListLoss = true,    -- Verluste zeigen (nur bei "all")
         craftListUnknown = true, -- Rezepte ohne Preis mit "?" (nur bei "all")
         craftBlock   = true,     -- Block unter den Reagenzien

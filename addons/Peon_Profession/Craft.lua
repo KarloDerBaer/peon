@@ -559,6 +559,34 @@ function C.BuyPriceNow(id)
 end
 function C.BuyPrice(id) return Memo("buy", id, C.BuyPriceNow, id) end
 
+-- Ab 0.20.0 (Wunsch KarloDerBaer): Kosten je Stueck, wenn der Charakter das Material im offenen Beruf selbst herstellt
+-- (C.RecipeOf). Gerechnet mit den Kaufpreisen der Zutaten, bei Zutaten, die er ebenfalls herstellen kann, mit dem
+-- Guenstigeren (hoechstens C.CRAFT_DEPTH Stufen, Kreise werden abgebrochen). nil = nicht herstellbar oder ein Preis fehlt.
+C.CRAFT_DEPTH = 3
+function C.CraftUnitNow(id, depth)
+    local rec = C.RecipeOf(id) and C.List()[id]
+    if type(rec) ~= "table" or type(rec.m) ~= "table" then return nil end
+    C.crafting = C.crafting or {}
+    C.crafting[id] = true
+    local sum = 0
+    for sub, q in pairs(rec.m) do
+        local p = C.BuyPrice(sub)
+        local cu = C.CraftUnit(sub, depth + 1)
+        if cu and (not p or cu < p) then p = cu end
+        if not p then sum = nil; break end
+        sum = sum + p * q
+    end
+    C.crafting[id] = nil
+    local n = Num(rec.n) and rec.n > 0 and rec.n or 1
+    return sum and sum / n or nil
+end
+function C.CraftUnit(id, depth)
+    depth = depth or 0
+    if depth >= C.CRAFT_DEPTH or (C.crafting and C.crafting[id]) then return nil end
+    if depth > 0 then return C.CraftUnitNow(id, depth) end
+    return Memo("craft", id, C.CraftUnitNow, id, depth)
+end
+
 function C.CalcFull(rec, outID, cache)
     if type(rec) ~= "table" or type(rec.m) ~= "table" then return nil end
     local order = rec.o
@@ -580,10 +608,13 @@ function C.CalcFull(rec, outID, cache)
             local have = st[1]
             local own = C.OwnCost(id)
             local unit, src, ah, vp, vsrc, vwho = C.BuyPrice(id)
+            -- ab 0.20.0: selbst herstellen, wenn es guenstiger ist oder es keinen Kaufpreis gibt
+            local cu = C.CraftUnit(id)
+            if cu and (not unit or cu < unit) then unit, src = cu, "craft" end
             local from = math.max(0, math.min(q, have))
             local rest = q - from
             local m = { id = id, q = q, have = have, bags = st[2], bank = st[3], others = st[4], own = own, ah = ah,
-                        vendor = vp, vsrc = vsrc, vwho = vwho, unit = unit, src = src, from = from, rest = rest }
+                        vendor = vp, vsrc = vsrc, vwho = vwho, unit = unit, src = src, from = from, rest = rest, craft = cu }
             if from > 0 then
                 stockUsed = true
                 local sc = (own and own * from) or (ah and ah * from) or nil
@@ -795,8 +826,37 @@ end
 -- wurden spaeter abgeschnitten. Passt der Name nicht, wird die Schrift kleiner (hoechstens bis C.CAT_MIN_SCALE).
 C.CAT_MIN_SCALE = 0.7
 C.cats = setmetatable({}, { __mode = "k" })   -- Zeile -> { font, size, flags } (Schrift des Spiels)
+-- Text der Ueberschrift: row.Label, sonst die Schrift mit dem laengsten Text in der Zeile oder ihren Kindern
+local function TextOf(fs)
+    if type(fs) ~= "table" or type(fs.GetObjectType) ~= "function" or type(fs.GetText) ~= "function" then return nil end
+    local ok, kind = pcall(fs.GetObjectType, fs)
+    if not ok or kind ~= "FontString" then return nil end
+    local ok2, t = pcall(fs.GetText, fs)
+    return ok2 and type(t) == "string" and t or nil
+end
+function C.CatLabel(row)
+    local l = rawget(row, "Label")
+    if type(l) == "table" and type(l.GetFont) == "function" then return l end
+    local best, len = nil, 0
+    local function Scan(fr)
+        if type(fr) ~= "table" or type(fr.GetRegions) ~= "function" then return end
+        local regs = { fr:GetRegions() }
+        for i = 1, #regs do
+            local t = TextOf(regs[i])
+            if t and #t > len then best, len = regs[i], #t end
+        end
+    end
+    Scan(row)
+    -- GetChildren direkt, nie ueber pcall (siehe C.SideOffset)
+    if type(row.GetChildren) == "function" then
+        local kids = { row:GetChildren() }
+        for i = 1, #kids do Scan(kids[i]) end
+    end
+    return best
+end
+
 function C.FitCategory(row)
-    local l = Label(row)
+    local l = C.CatLabel(row)
     if not (l and type(l.GetFont) == "function" and type(l.SetFont) == "function" and type(l.GetWidth) == "function") then return end
     -- Schrift des Spiels einmal je Zeile merken (das Spiel setzt sie beim Neubelegen nicht neu)
     local d = C.cats[row]
@@ -856,7 +916,7 @@ function C.DecorateRow(row, fresh)
     if show then d.coin:SetPoint("RIGHT", d.fs, "LEFT", -3, 0) else d.coin:SetPoint("RIGHT", row, "RIGHT", -8, 0) end
     d.coin:SetShown(best and true or false)
     d.r, d.g, d.b = nil, nil, nil
-    if text ~= nil then d.r, d.g, d.b = C.NameColor(c) end
+    if text ~= nil and IsOn("craftListColor") then d.r, d.g, d.b = C.NameColor(c) end   -- ab 0.20.0 nur als Option
     ApplyColor(row, d)
     FitLabel(row, d)
 end
@@ -1273,7 +1333,8 @@ end
 ---------------------------------------------------------------------------
 local function MatName(m, k) return (k and k > 1 and (k .. "× ") or "") .. (ns.ItemName(m.id) or ("#" .. m.id)) end
 local function M(v) return v and Money(v) or (GREY .. "?|r") end
-local SRC_KEY = { stock = "CRAFT_SRC_STOCK", vendor = "CRAFT_SRC_VENDOR", ah = "CRAFT_SRC_AH", none = "CRAFT_SRC_NONE" }
+local SRC_KEY = { stock = "CRAFT_SRC_STOCK", vendor = "CRAFT_SRC_VENDOR", ah = "CRAFT_SRC_AH", none = "CRAFT_SRC_NONE",
+    craft = "CRAFT_SRC_CRAFT" }
 
 -- Text der Spalte Quelle
 function C.SrcText(line)
@@ -1305,6 +1366,7 @@ function C.LineTipLines(line)
     else
         t[#t + 1] = { L.CRAFT_TT_AH_UNIT, m.ah and Money(m.ah) or (GREY .. L.CRAFT_TT_NO_OFFER .. "|r") }
         t[#t + 1] = { L.CRAFT_TT_VENDOR_UNIT, m.vendor and ((m.vsrc == "est" and "~" or "") .. Money(m.vendor)) or (GREY .. L.CRAFT_TT_NONE .. "|r") }
+        if m.craft then t[#t + 1] = { L.CRAFT_TT_CRAFT_UNIT, Money(m.craft) } end
         t[#t + 1] = { L.CRAFT_TT_STOCK, tostring(m.have) }
         local note = VendorNote(m)
         if note then t[#t + 1] = note end
@@ -1708,6 +1770,7 @@ function C.MenuSpec()
     local function Radio(key, text, opts, hint) s[#s + 1] = { kind = "radio", key = key, text = text, opts = opts, hint = hint } end
     T(L.CRAFT_M_LIST)
     Chk("craftList", L.CRAFT_O_LIST, L.CRAFT_O_LIST_HINT)
+    Chk("craftListColor", L.CRAFT_O_COLOR, L.CRAFT_O_COLOR_HINT)
     Radio("craftListWhich", L.CRAFT_O_WHICH, { { "all", L.CRAFT_W_ALL }, { "profit", L.CRAFT_W_PROFIT },
         { "top3", L.CRAFT_W_TOP:format(3) }, { "top5", L.CRAFT_W_TOP:format(5) }, { "top10", L.CRAFT_W_TOP:format(10) } })
     Radio("craftListMode", L.CRAFT_O_MODE, { { "money", L.CRAFT_MODE_MONEY }, { "pct", L.CRAFT_MODE_PCT } })
@@ -1956,6 +2019,30 @@ function C.Probe()
         pcall(sb.ForEachFrame, sb, function(row) n = n + 1; if RowRecipeID(row) then hit = hit + 1 end end)
     end
     Add("Rezeptliste: " .. (sb and (n .. " Zeilen, " .. hit .. " mit Rezept") or "fehlt"))
+    -- ab 0.20.0: erste Ueberschrift der Liste (fuer einzeilige Ueberschriften, C.FitCategory)
+    local cat
+    if sb and type(sb.ForEachFrame) == "function" then
+        pcall(sb.ForEachFrame, sb, function(row) if not cat and not RowRecipeID(row) then cat = row end end)
+    end
+    if cat then
+        local l = C.CatLabel(cat)
+        local parts = { "Ueberschrift: Label " .. (rawget(cat, "Label") and "ja" or "nein") }
+        if l then
+            local ok, font, size = pcall(l.GetFont, l)
+            local function V(fn) local o, v = pcall(fn, l) return o and tostring(v) or "?" end
+            parts[#parts + 1] = "Text \"" .. tostring(TextOf(l)) .. "\""
+            parts[#parts + 1] = "Breite " .. (l.GetWidth and V(l.GetWidth) or "?")
+            parts[#parts + 1] = "Textbreite " .. ((l.GetUnboundedStringWidth or l.GetStringWidth) and V(l.GetUnboundedStringWidth or l.GetStringWidth) or "?")
+            parts[#parts + 1] = "Schrift " .. (ok and tostring(size) or "?")
+            parts[#parts + 1] = "Umbruch " .. (l.CanWordWrap and V(l.CanWordWrap) or "?")
+            parts[#parts + 1] = "Zeilen " .. (l.GetNumLines and V(l.GetNumLines) or "?")
+            local d = C.cats[cat]
+            parts[#parts + 1] = "gesetzt " .. tostring(d and d.set)
+        else
+            parts[#parts + 1] = "keine Schrift gefunden"
+        end
+        Add(table.concat(parts, ", "))
+    end
     if ns.Measure and ns.Measure.ProbeLines then for _, l in ipairs(ns.Measure.ProbeLines()) do Add(l) end end
     if ns.Cooldowns then for _, l in ipairs(ns.Cooldowns.ProbeLines()) do Add(l) end end   -- ab 0.15.0
     Add("Gewaehlt: " .. tostring(C.SelectedRecipe()) .. ", Rezepte gelesen: " .. #(C.open or {}))

@@ -289,6 +289,9 @@ mod.db.titleButton = true
   -- Rezeptliste: Gewinn, Goldmuenze am besten Rezept (ab 0.12.0 ohne gruenen Pfeil)
   check(not Cr.deco[rows[1]], "Kategorie-Zeile bleibt leer")
   local d11, d12, dg = Cr.deco[rows[2]], Cr.deco[rows[3]], Cr.deco[rows[4]]
+  -- ab 0.20.0: Namen in normaler Farbe, Faerben nur als Option
+  check(mod.db.craftListColor == false and not rows[2].Label.color and Cr.deco[rows[2]].fs.shown, "0.20.0: Name in normaler Farbe, Spalte Gewinn steht")
+  Cr.Set("craftListColor", true)
   -- ab 0.12.0: Name gefaerbt, ab 0.19.0 steht der Betrag wieder immer (Spalte Gewinn)
   check(d11 and d11.fs.shown and d11.fs.text:find("60e060", 1, true) and rows[2].Label.color[2] > 0.8 and rows[2].Label.color[1] < 0.5,
       "0.19.0: Name gruen, Betrag in der Spalte Gewinn")
@@ -419,6 +422,27 @@ mod.db.titleButton = true
   ProfessionsFrame.CraftingPage.SelectRecipe = function(_, info) selected = info.recipeID end
   check(Cr.JumpTo(11) and selected == 11 and b.calc.r == 11, "0.17.0: Rueckfall ueber die Seite")
   ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe, ProfessionsFrame.CraftingPage.SelectRecipe = nil, nil
+  -- ab 0.20.0: selbst herstellbares Material zaehlt mit seinen Herstellkosten, wenn sie guenstiger sind
+  Cr.List()[3002] = { r = 13, n = 1, m = { [3001] = 2 }, o = { 3001 }, out = 3002 }
+  check(Cr.CraftUnit(3002) == 20 and Cr.CraftUnit(3001) == nil, "0.20.0: Herstellkosten je Stueck aus den Kaufpreisen der Zutaten")
+  local hc = Cr.CalcFull(Cr.ReadRecipe(11), 3100, {})
+  local fl
+  for _, l in ipairs(hc.lines) do if l.mat.id == 3002 then fl = l end end
+  check(fl and fl.src == "craft" and fl.cost == 20 and hc.cost == 40 and Cr.SrcText(fl) == "Selbst",
+      "0.20.0: Faden selbst hergestellt 20c statt 30c im AH (" .. tostring(fl and fl.src) .. ", " .. tostring(hc.cost) .. ")")
+  local ft = Cr.LineTipLines(fl)
+  local hasCraft = false
+  for _, x in ipairs(ft) do if type(x) == "table" and x[1] == "Selbst hergestellt je Stück" and x[2] == "20c" then hasCraft = true end end
+  check(hasCraft, "0.20.0: Tooltip nennt die Herstellkosten")
+  AH[3001] = 20
+  Cr.List()[3002].n = 1
+  hc = Cr.CalcFull(Cr.ReadRecipe(11), 3100, {})
+  for _, l in ipairs(hc.lines) do if l.mat.id == 3002 then fl = l end end
+  check(fl.src == "ah" and fl.cost == 30, "0.20.0: teurer selbst hergestellt, dann der Kaufpreis")
+  AH[3001] = 10
+  Cr.List()[3002].m = { [3002] = 1 }
+  check(Cr.CraftUnit(3002) == 30 and Cr.crafting[3002] == nil, "0.20.0: Kreis wird abgebrochen, die Zutat zum Kaufpreis")
+  Cr.list = nil
   Cr.byRecipe[13], Cr.known[13], recipes[13] = nil, nil, nil
   now = now + 5
   -- ab 0.12.0: Zeilen im Bereich mit Bildlauf, Scrollbar erst, wenn der Platz bis zu den Knoepfen nicht reicht
