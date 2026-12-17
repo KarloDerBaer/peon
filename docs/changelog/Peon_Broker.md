@@ -2,6 +2,23 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.191.0
+
+Kurz: In „Nach Rezept“ kannst du eine Zutat jetzt auch dann kaufen, wenn Broker sie selbst herstellen will. Der Knopf „Trotzdem kaufen“ fragt vorher nach.
+Kurz: Selbst herstellen ist immer die Vorgabe. Ist Kaufen günstiger, zeigt Broker eine Münze und links den Knopf „Kaufen statt herstellen“.
+Kurz: Rezepte mit Abklingzeit (zum Beispiel Transmutationen) stellt Broker nur so oft her, wie es bis „Fertig bis“ geht. Den Rest kaufst du. Dazu braucht es Peon Profession ab 0.15.0.
+Kurz: Die Zutaten stehen als Baum, auch Zwischenprodukte lassen sich auf- und zuklappen. Gekauft wird mit echten Knöpfen.
+
+- 0.191.0 (17.12.2026, Konzept `Peon_Broker_Nach_Rezept_2.md`, KarloDerBaer):
+  - **Behoben, Zutaten zum Herstellen ließen sich nicht kaufen** (`Buy.OrderRows`, `Buy.BuyRow`, `Buy.ToShop`, `Orders.Plan`): Herstellen-Zeilen hatten keinen Knopf, der Doppelklick öffnete das Einkaufen nicht, und ein Kauf zählte nicht als unterwegs. Jetzt Knopf „Trotzdem kaufen“ mit Rückfrage (`Buy.AskCraftBuy`), das Einkaufen öffnet mit der fehlenden Menge (`Orders.Missing` mit `craftNeed`), Käufe zählen sofort (`Orders.OnPurchase`).
+  - **Geändert, Herstellen als Vorgabe:** Ohne eigene Wahl steht jedes Zwischenprodukt, das ein eigener Charakter kann, auf Herstellen. Ist Kaufen günstiger, steht eine Münze hinter dem Namen und links „Kaufen ist günstiger, spart etwa …“ mit dem Knopf **Kaufen statt herstellen**. Broker schaltet nie selbst um.
+  - **Neu, Abklingzeit:** Für Rezepte mit Abklingzeit fragt Broker Profession (`mod:CraftsUntil`), wie oft es bis **Fertig bis** geht (je Rezept links, Jetzt, in 1 Std., in 4 Std., Morgen, Ohne Grenze, Vorgabe Jetzt, `till` am Auftrag). Der Rest steht als eigene Zeile „(Rest kaufen)“ darunter und wird wie jede Zutat gekauft. Die Spalte Status zeigt „bereit“ oder wann die nächste bereit ist. Die Twinks zählen nur mit Haken „Twinks berücksichtigen“.
+  - **Geändert, Anzeige zum Herstellen:** links Beruf und Charaktere ohne Regelsatz („Alchimie: <Name>, <Name>“), Abklingzeit, wie oft bis Fertig bis, wann die nächste bereit ist. Der Tooltip nennt beide Preise.
+  - **Neu, Twinks im Tooltip:** Der Tooltip einer Zutat zeigt immer, welcher Twink sie herstellen kann (mit Stand der Abklingzeit) und wer sie im Vorrat hat, auch wenn die Twinks für das Rezept nicht mitzählen.
+  - **Geändert, Ebenen als Baum:** Die Rezeptzeile ist farbig hinterlegt mit Trennstrich darüber, Zwischenprodukte leicht grün mit eigenem Plus und Minus (`folds` am Auftrag, `Orders.SetFoldPath`), Zutaten mit einem Punkt davor.
+  - **Geändert, echte Knöpfe** in der Spalte Kaufen (Kern-API 32): „2 kaufen …“, „Alle kaufen …“, „Abfragen“, „Rest kaufen“, „Trotzdem kaufen“. Außerhalb des Auktionshauses gesperrt. Mit älterem Kern bleibt der goldene Text.
+  - Tests: `test_broker.lua` (Abklingzeit mit und ohne Grenze, Rest kaufen, Twinks, Fertig bis, Baum und Zuklappen, Knöpfe, Trotzdem kaufen, Hinweis Kaufen ist günstiger, Tooltip mit Twinks). Die Tests für 0.184 rechnen jetzt mit Herstellen als Vorgabe.
+
 ## 0.190.0
 
 Kurz: Die Marktlage auf der Seite Verkaufen zeigt bei Einzelware wieder echte Werte. Vorher standen dort schnell über 1000 Stück je Minute, auch bei selten gehandelten Gegenständen.

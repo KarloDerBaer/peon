@@ -3,7 +3,7 @@
 ## Notes: Help with crafting, shopping, viewing and finding recipes: costs and profit in the profession window, codex for recipes and gathering zones.
 ## Notes-deDE: Hilfe beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten: Kosten und Gewinn im Berufsfenster, Codex für Rezepte und Sammelgebiete.
 ## Author: KarloDerBaer
-## Version: 0.12.0
+## Version: 0.15.0
 ## Dependencies: Peon
 ## OptionalDeps: Peon_Broker, Peon_Ledger, Peon_Fishing
 ## Group: Peon
@@ -14,6 +14,7 @@
 Locales.lua
 LocalesCraft.lua
 LocalesCodex.lua
+LocalesCooldowns.lua
 Profession.lua
 CodexData.lua
 Prices.lua
@@ -23,6 +24,7 @@ Gather.lua
 Craft.lua
 Window.lua
 Codex.lua
+Cooldowns.lua
 Friends.lua
 CraftBar.lua
 AltClick.lua

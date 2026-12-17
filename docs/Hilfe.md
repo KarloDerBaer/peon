@@ -23,7 +23,7 @@ Helfer fürs Auktionshaus mit eigenem Fenster und Reitern direkt im Auktionshaus
 - **Komplettscan:** Knopf oben im Auktionshaus oder `/broker scan`. Danach kennt Broker die Preise des ganzen Markts.
 - **Reiter:** Markt (Preise und Suche), Verkaufen (Rat zum Preis, erkennt Lockangebote), Auktionen, Einkaufen (Einkaufslisten), Fokus (ein Gegenstand genau beobachtet, Modi Aufkauf und Schnellkauf), Beobachten (Preisalarm), Chancen (vom Peon Manager und aus dem Radar-Scan, Unterreiter Markttausch mit der Auswahl des Managers für eigenes und neutrales Haus, einschalten in den Einstellungen der Chancen), Mehr (Gegenstand, Vergleich mit dem neutralen Haus mit Suche und anderes).
 - **Tooltip:** zeigt Preise, Trend und Bestand. Die Teile stellst du unter Peon > Broker ein.
-- **Nach Rezept** im Reiter Listen: deine Rezepte mit ihren Zutaten. Links stellst du die Menge ein und mit „Twinks berücksichtigen“, ob der Vorrat deiner anderen Charaktere mitzählt. Die Spalte Status sagt, ob der Preis gerade günstig, normal oder teuer ist. Der Knopf in der Spalte Kaufen kauft eine Zutat mit einem Klick, der Knopf in der Zeile des Rezepts kauft mit jedem Klick die nächste fehlende Zutat. Plus und Minus klappen die Zutaten auf und zu. Decken deine Twinks den Rest, kannst du ihn über „Rest bei Twinks“ trotzdem kaufen.
+- **Nach Rezept** im Reiter Listen: deine Rezepte mit ihren Zutaten. Links stellst du die Menge ein und mit „Twinks berücksichtigen“, ob der Vorrat deiner anderen Charaktere mitzählt. Die Spalte Status sagt, ob der Preis gerade günstig, normal oder teuer ist. Der Knopf in der Spalte Kaufen kauft eine Zutat mit einem Klick, der Knopf in der Zeile des Rezepts kauft mit jedem Klick die nächste fehlende Zutat. Plus und Minus klappen die Zutaten auf und zu, auch bei Zwischenprodukten. Decken deine Twinks den Rest, kannst du ihn über „Rest bei Twinks“ trotzdem kaufen. Was ein eigener Charakter herstellen kann, steht auf „Selbst herstellen“. Ist Kaufen günstiger, zeigt eine Münze das an. Mit „Trotzdem kaufen“ kaufst du es trotzdem. Bei Rezepten mit Abklingzeit stellst du beim Rezept „Fertig bis“ ein, den Rest kauft Broker.
 - **Tasten:** „Fokus: kaufen“ und „Fokus: nächster Treffer des Radars“.
 - Mit dem Peon Manager und seinem Modul Peon Broker Client bekommt Broker zusätzlich Preise aus der Blizzard-API und Chancen.
 
@@ -52,8 +52,9 @@ Taschen, Bank und Gildenbank in je einem eigenen Fenster.
 
 Hilfe beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten.
 
-- `/prof` öffnet das Fenster Peon Berufe mit dem Codex.
+- `/prof` öffnet das Fenster Peon Berufe mit dem Codex und den Abklingzeiten.
 - **Berufsfenster:** zeigt Kosten und Gewinn je Rezept.
+- **Abklingzeiten** (dritter Knopf im Codex): wann Rezepte wie Transmutationen auf deinen Charakteren wieder bereit sind. Ist eines bereit, meldet Profession es im Chat mit Ton (Einstellungen unter Peon > Profession).
 - **Einkaufsliste** im Berufsfenster: Mit dem Haken kommt das Rezept in Broker auf die Einkaufsliste (Reiter Listen, „Nach Rezept“). Die Menge trägst du dort ein. Ohne Haken ist es wieder herunter.
 - **Codex:** alle Rezepte mit Herkunft, Sammelgebiete für Erze, Kräuter und Fische, dazu die Rezepte deiner Freunde und Gilde (`/prof freunde`).
 - `/prof vergessen` liest die Rezepte neu, wenn etwas falsch zugeordnet ist.

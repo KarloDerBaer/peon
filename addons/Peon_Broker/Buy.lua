@@ -502,33 +502,71 @@ function B.OrderRows()
             local w = O.Ways()[r.key]
             r.way = w and B.Way(w, r.key, r.stock) or 0
             if r.how == "craft" then
-                r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. nm .. " " .. GREEN .. L.ORD_CRAFT_MARK .. "|r"
+                -- ab 0.191: Plus oder Minus zum Zuklappen, Zahl zum Herstellen, Uhr bei Abklingzeit, Muenze wenn Kaufen
+                -- guenstiger ist. Ein Knopf kauft trotzdem (Kauffehler bis 0.189).
+                local mark = (Num(r.craftQty) and r.buyQty and r.buyQty > 0) and L.ORD_CRAFT_N:format(r.craftQty) or L.ORD_CRAFT_MARK
+                r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. nm .. " " .. GREEN .. mark .. "|r"
+                    .. (r.cd and (" " .. B.CD_ICON) or "") .. (r.cheaper and (" " .. B.CHEAP_ICON) or "")
                 r.best, r.bestVendor, r.live = r.cost, false, true
+                r.cdText = B.CraftCdText(r)
+                r.cell, r.act, r.btn = B.CraftCell(r)
             else
-                r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. nm
+                r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. GREY .. B.LEAF .. "|r " .. nm
+                if r.part then r.name = r.name .. " " .. GREY .. L.ORD_PART_MARK .. "|r" end   -- ab 0.191: Rest wegen Abklingzeit
                 r.best, r.bestVendor, r.live = O.Price(r.key)
                 r.total = plan.total[r.key]
                 if r.bestVendor then r.vendorP = r.best end
                 r.missing = plan.buy[r.key] or 0
                 r.plan = B.OrderPlan(r, r.need)
-                r.cell, r.act = B.BuyCell(r)
+                r.cell, r.act, r.btn = B.BuyCell(r)
                 r.status, r.band = B.StatusOf(r)
             end
         end
     end
     -- Knopf je Rezept: Gesamtpreis der noch fehlenden Zutaten
-    for _, h in pairs(heads) do h.cell, h.act = B.OrderCell(h, plan.rows) end
+    for _, h in pairs(heads) do h.cell, h.act, h.btn = B.OrderCell(h, plan.rows) end
     return plan.rows
 end
 
--- ohne die Zutaten zugeklappter Rezepte
+-- ab 0.191: Zeichen vor einer Zutat, Uhr bei Abklingzeit, Muenze wenn Kaufen guenstiger ist
+B.LEAF = "\194\183"   -- Mittelpunkt (in Blizzards Schrift)
+B.CD_ICON = "|TInterface\\Icons\\INV_Misc_PocketWatch_01:12:12|t"
+B.CHEAP_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12|t"
+
+-- ohne die Zutaten zugeklappter Rezepte, ab 0.191 auch zugeklappter Zwischenprodukte
 function B.OrderViewRows(rows)
-    local out, fold = {}, {}
+    local out, fold, closed = {}, {}, {}
     for _, r in ipairs(rows or B.OrderRows()) do
         if r.kind == "order" then fold[r.order] = r.fold; out[#out + 1] = r
-        elseif not fold[r.order] then out[#out + 1] = r end
+        elseif not fold[r.order] then
+            local hidden = false
+            local p = r.parent
+            while p and not hidden do
+                if closed[r.order .. ":" .. p] then hidden = true end
+                p = p:match("^(.*)/[^/]+$")
+            end
+            if r.fold and r.path then closed[r.order .. ":" .. r.path] = true end
+            if not hidden then out[#out + 1] = r end
+        end
     end
     return out
+end
+
+-- ab 0.191: Abklingzeit einer Herstellen-Zeile als kurzer Text fuer die Spalte Status
+function B.CraftCdText(r)
+    if not r.cd then return nil end
+    if r.need and r.need <= 0 then return nil end
+    if Num(r.nextReady) and r.nextReady > time() and (r.crafts or 0) <= 0 then
+        return "|cffff9933" .. L.ORD_CD_AT:format(date("%H:%M", r.nextReady)) .. "|r"
+    end
+    return "|cff8ccf4d" .. L.ORD_CD_READY .. "|r"
+end
+
+-- ab 0.191: Knopf einer Herstellen-Zeile: trotzdem kaufen (mit Rueckfrage), was hergestellt werden soll
+function B.CraftCell(r)
+    if (r.need or 0) <= 0 or (r.craftQty or 0) <= 0 then return "", nil, nil end
+    local col = AHOpen() and GOLD or GREY
+    return col .. L.ORD_CELL_CRAFTBUY .. "|r", "craftbuy", L.ORD_CELL_CRAFTBUY
 end
 
 -- Was ein Klick kaufen wuerde: { qty, cost, commodity, auctionID, price }, nil ohne Abfrage. Ab 0.189 ohne Preisgrenze:
@@ -580,15 +618,16 @@ end
 
 -- Text und Handlung der Spalte Kaufen fuer eine Zutat zum Kaufen: act "buy" (kaufen), "ask" (abfragen),
 -- "rest" (Rest bei Twinks), nil (nichts)
+-- ab 0.191 dazu der Text fuer den Knopf (Kern-API 32), nil = kein Knopf
 function B.BuyCell(r)
     if r.need <= 0 then
-        if (r.alt or 0) > 0 then return "|cff66bbff" .. L.ORD_CELL_REST .. "|r", "rest" end
+        if (r.alt or 0) > 0 then return "|cff66bbff" .. L.ORD_CELL_REST .. "|r", "rest", L.ORD_BTN_REST end
         return GREY .. L.ORD_CELL_DONE .. "|r", nil
     end
     if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(r.best), nil end
-    if not B.live[r.key] then return (AHOpen() and GOLD or GREY) .. L.ORD_CELL_ASK .. "|r", "ask" end
+    if not B.live[r.key] then return (AHOpen() and GOLD or GREY) .. L.ORD_CELL_ASK .. "|r", "ask", L.ORD_CELL_ASK end
     local p = r.plan
-    if p and p.qty > 0 then return GOLD .. L.ORD_CELL_BUY:format(p.qty, Money(p.cost)) .. "|r", "buy" end
+    if p and p.qty > 0 then return GOLD .. L.ORD_CELL_BUY:format(p.qty, Money(p.cost)) .. "|r", "buy", L.ORD_BTN_BUY:format(p.qty, Money(p.cost)) end
     return GREY .. L.ORD_CELL_NONE .. "|r", "ask"
 end
 
@@ -606,11 +645,12 @@ function B.OrderCell(h, rows)
     end
     if n == 0 then return GREY .. L.ORD_CELL_READY .. "|r", nil end
     if ask then
-        if AHOpen() then return GOLD .. L.ORD_CELL_ASK .. "|r", "all" end
-        return GREY .. ((Num(h.cost) and h.cost > 0) and L.ORD_CELL_ABOUT:format(Money(h.cost)) or L.ORD_CELL_ASK) .. "|r", "all"
+        if AHOpen() then return GOLD .. L.ORD_CELL_ASK .. "|r", "all", L.ORD_CELL_ASK end
+        local about = (Num(h.cost) and h.cost > 0) and L.ORD_CELL_ABOUT:format(Money(h.cost)) or L.ORD_CELL_ASK
+        return GREY .. about .. "|r", "all", about
     end
     if sum <= 0 then return GREY .. L.ORD_CELL_NONE .. "|r", nil end
-    return GOLD .. L.ORD_CELL_ALL:format(Money(sum)) .. "|r", "all"
+    return GOLD .. L.ORD_CELL_ALL:format(Money(sum)) .. "|r", "all", L.ORD_BTN_ALL:format(Money(sum))
 end
 
 -- Zutaten, die Nach Rezept abfragen soll: zum Kaufen, mit Fehlt oder Rest bei Twinks, jede einmal, nicht vom Haendler
@@ -632,6 +672,7 @@ function B.OrderAct(r)
     if r.act == "ask" then return B.AskRow(r) end
     if r.act == "rest" then return B.AskRest(r) end
     if r.act == "all" then return B.BuyOrder(r) end
+    if r.act == "craftbuy" then return B.AskCraftBuy(r) end   -- ab 0.191
     return false
 end
 
@@ -644,8 +685,9 @@ function B.AskRow(r)
 end
 
 -- Eine Zeile kaufen (Knopf in der Spalte Kaufen). plan = anderer Plan (Rest bei Twinks), pre = schon bestaetigt
+-- ab 0.191: eine Herstellen-Zeile nur mit festem Plan aus der Rueckfrage (B.AskCraftBuy)
 function B.BuyRow(r, plan, pre)
-    if not (r and r.kind == "mat") or r.how == "craft" then return false end
+    if not (r and r.kind == "mat") or (r.how == "craft" and not (plan and pre)) then return false end
     if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
     B.selected = r
     if B.itemList then B.itemList:Select(r) end
@@ -680,6 +722,20 @@ function B.AskRest(r)
     local plan = B.OrderPlan(r, r.alt)
     if not plan or plan.qty < 1 then mod:Print(L.BUY_NOTHING); return false end
     local text = L.ORD_REST_ASK:format(r.alt, r.plain or "?", plan.qty, Money(plan.cost))
+    Peon.UI.Confirm(text, L.ORD_REST_YES, CANCEL or L.ORD_REST_NO, function()
+        mod:Call("Einkaufen", B.BuyRow, r, plan, true)
+    end)
+    return true
+end
+
+-- ab 0.191 (Kauffehler bis 0.189): eine Zutat, die hergestellt werden soll, trotzdem kaufen. Rueckfrage mit Preis.
+function B.AskCraftBuy(r)
+    if not (r and r.kind == "mat" and r.how == "craft" and (r.craftQty or 0) > 0) then return false end
+    if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
+    if not B.live[r.key] then B.AskRow(r); mod:Print(L.ORD_ASKING); return false end
+    local plan = B.OrderPlan(r, r.craftQty)
+    if not plan or plan.qty < 1 then mod:Print(L.BUY_NOTHING); return false end
+    local text = L.ORD_CRAFTBUY_ASK:format(r.craftQty, r.plain or "?", plan.qty, Money(plan.cost))
     Peon.UI.Confirm(text, L.ORD_REST_YES, CANCEL or L.ORD_REST_NO, function()
         mod:Call("Einkaufen", B.BuyRow, r, plan, true)
     end)
@@ -1421,6 +1477,8 @@ function B.UpdateView()
     if B.countRow then B.countRow:SetShown(false); B.countBox:SetShown(false) end
     if B.craftCheck then B.craftCheck:SetShown(false); B.craftBy:SetShown(false) end
     if B.altCheck then B.altCheck:SetShown(false) end
+    if B.cheapBtn then B.cheapBtn:SetShown(false) end
+    if B.tillDrop then B.tillDrop:SetShown(false); B.tillLabel:SetShown(false) end
     if orders and row and row.kind == "mat" and row.canCraft then
         -- ab 0.184: Zutat, die ein eigener Charakter herstellen kann: Haken Herstellen
         B.itemBar:Show()
@@ -1432,7 +1490,8 @@ function B.UpdateView()
         B.craftCheck:SetShown(true)
         B.craftCheck:SetChecked(row.how == "craft")
         B.craftBy:SetShown(true)
-        B.craftBy:SetText(GREY .. L.ORD_BY:format(table.concat(row.by or {}, ", ")) .. "|r")
+        B.craftBy:SetText(B.CraftInfoText(row))   -- ab 0.191: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis
+        if B.cheapBtn then B.cheapBtn:SetShown(row.how == "craft" and row.cheaper == true) end
     elseif orders and row and row.kind == "order" then
         B.itemBar:Show()
         B.filling = true
@@ -1448,6 +1507,13 @@ function B.UpdateView()
         if B.altCheck then
             B.altCheck:SetShown(o ~= nil and ns.Stock.Ledger() ~= nil)
             B.altCheck:SetChecked(o ~= nil and o.alts == true)
+        end
+        -- ab 0.191: Fertig bis, nur wenn ein Zwischenprodukt eine Abklingzeit hat
+        if B.tillDrop and o and B.OrderHasCd(o.id) then
+            B.tillDrop:SetShown(true); B.tillLabel:SetShown(true)
+            B.tillDrop.fallbackKey = ns.Orders.TillKey(o)
+            if B.tillDrop.fallback then B.tillDrop:SetText(B.TillName(ns.Orders.TillKey(o))) end
+            if B.tillDrop.GenerateMenu then pcall(B.tillDrop.GenerateMenu, B.tillDrop) end
         end
         B.filling = false
     elseif orders then
@@ -1612,7 +1678,7 @@ end
 -- ab 0.136: Doppelklick: im Einkaufen oeffnen, die Menge steht auf dem, was in dieser Liste noch fehlt
 function B.ToShop(r)
     if B.OrdersOn() then   -- ab 0.183: Zutat eines Auftrags, Menge = was allen Auftraegen fehlt
-        if not (r and r.kind == "mat" and r.how ~= "craft") then return false end   -- ab 0.184: Herstellen kauft nicht
+        if not (r and r.kind == "mat") then return false end   -- ab 0.191 auch Herstellen (Kauffehler bis 0.189)
         local nm = ns.Data.ItemName(r.key, ns.Data.Lookup(r.key)) or ns.GetItemInfo(r.key)
         return ns.Go.Focus({ key = r.key, name = nm or r.name, from = "list", list = "orders" })
     end
@@ -1638,13 +1704,92 @@ function B.OverColumn(col, width)
 end
 function B.OverFold() return B.OverColumn(1, B.FOLD_W) end
 
--- ab 0.189: Zutaten eines Rezepts auf- oder zuklappen
+-- ab 0.191: Plus oder Minus eines Zwischenprodukts steht nach der Einrueckung
+B.INDENT_PX = 10
+function B.OverFoldAt(depth) return B.OverColumn(1, B.FOLD_W + (tonumber(depth) or 1) * B.INDENT_PX) end
+
+-- ab 0.189: Zutaten eines Rezepts auf- oder zuklappen, ab 0.191 auch eines Zwischenprodukts
 function B.ToggleFold(r)
+    if r and r.kind == "mat" and r.how == "craft" and r.path then return ns.Orders.SetFoldPath(r.order, r.path, not r.fold) end
     if not (r and r.kind == "order") then return false end
     return ns.Orders.SetFold(r.order, not r.fold)
 end
 
 B.DEL_ICON = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14|t"
+
+-- ab 0.191: Dauer als Text ("1 Std.", "30 Min.", "2 Tage")
+function B.DurText(sec)
+    if not Num(sec) or sec <= 0 then return "?" end
+    if sec >= 86400 and sec % 86400 == 0 then return L.ORD_DUR_DAYS:format(sec / 86400) end
+    if sec >= 3600 then
+        local h, m = math.floor(sec / 3600), math.floor((sec % 3600) / 60)
+        return m > 0 and L.ORD_DUR_HM:format(h, m) or L.ORD_DUR_H:format(h)
+    end
+    return L.ORD_DUR_M:format(math.max(1, math.floor(sec / 60 + 0.5)))
+end
+
+function B.TillName(key)
+    return L["ORD_TILL_" .. string.upper(key or "now")] or tostring(key)
+end
+
+-- Hat ein Auftrag ein Zwischenprodukt mit Abklingzeit?
+function B.OrderHasCd(orderId)
+    for _, r in ipairs(ns.Orders.Plan().rows) do
+        if r.order == orderId and r.kind == "mat" and r.cd then return true end
+    end
+    return false
+end
+
+-- ab 0.191: Text unter "Selbst herstellen": Beruf mit Charakteren (ohne Regelsatz), Abklingzeit, Hinweis auf Kaufen
+function B.CraftInfoText(r)
+    local lines = {}
+    local who = (type(r.names) == "table" and #r.names > 0) and table.concat(r.names, ", ") or table.concat(r.by or {}, ", ")
+    lines[#lines + 1] = GREY .. (r.profName and L.ORD_BY_PROF:format(r.profName, who) or L.ORD_BY:format(who)) .. "|r"
+    if r.cd then
+        lines[#lines + 1] = GREY .. L.ORD_CD_LINE:format(B.DurText(r.cd)) .. "|r"
+        if r.how == "craft" and Num(r.crafts) then
+            lines[#lines + 1] = GREY .. L.ORD_CD_CAP:format(B.TillName(r.till), r.crafts) .. "|r"
+        end
+        if Num(r.nextReady) and r.nextReady > time() then
+            lines[#lines + 1] = GREY .. L.ORD_CD_NEXT:format(date("%H:%M", r.nextReady)) .. "|r"
+        end
+    end
+    if r.cheaper and r.how == "craft" and Num(r.saveUnit) then
+        local n = math.max(1, tonumber(r.craftQty) or tonumber(r.need) or 1)
+        lines[#lines + 1] = GOLD .. L.ORD_CHEAPER:format(Money(r.saveUnit * n)) .. "|r"
+    end
+    return table.concat(lines, "\n")
+end
+
+-- ab 0.191: im Tooltip immer die Twinks: wer die Zutat herstellen kann (mit Abklingzeit) und wer sie im Vorrat hat.
+-- Ob sie mitzaehlen, sagt der Haken Twinks beruecksichtigen des Rezepts.
+function B.TwinkLines(r)
+    local out = {}
+    local me = rawget(_G, "UnitName") and UnitName("player")
+    local function Mine(name) return type(me) == "string" and not Peon.IsSecret(me) and name == me end
+    if r.canCraft then
+        local cd = r.cd and ns.Orders.Cooldown(r.recipe)
+        if cd then
+            for _, c in ipairs(cd.chars or {}) do
+                if not c.me then
+                    local st
+                    if not c.known then st = L.ORD_TW_CD_UNKNOWN
+                    elseif Num(c.ready) and c.ready > time() then st = L.ORD_TW_CD_AT:format(date("%H:%M", c.ready))
+                    else st = L.ORD_TW_CD_READY end
+                    out[#out + 1] = { L.ORD_TW_CAN:format(c.name or "?") .. ", " .. st, 0.4, 0.9, 0.4 }
+                end
+            end
+        else
+            for _, name in ipairs(type(r.names) == "table" and r.names or r.by or {}) do
+                if not Mine(name) then out[#out + 1] = { L.ORD_TW_CAN:format(name), 0.4, 0.9, 0.4 } end
+            end
+        end
+    end
+    for _, x in ipairs(ns.Stock.OthersList(r.key) or {}) do
+        out[#out + 1] = { "  " .. (x.warband and L.ORD_TIP_WARBAND or x.name) .. ": " .. tostring(x.n), 0.85, 0.85, 0.85 }
+    end
+    return out
+end
 
 -- Tooltip einer Zeile: Gegenstand, darunter Vorrat, unterwegs, Haendler
 function B.RowTooltip(row, r)
@@ -1663,11 +1808,16 @@ function B.RowTooltip(row, r)
     end
     W.ShowItemTooltip(row, r.key, function(GT)
         if Num(r.stock) then GT:AddLine((r.kind and L.ORD_TIP_STOCK or L.BUY_TIP_STOCK):format(r.stock), 0.85, 0.85, 0.85) end
-        -- ab 0.189 (7.3): Rest bei Twinks, die Twinks mit Anzahl
-        if r.kind == "mat" and Num(r.alt) and r.alt > 0 then
-            GT:AddLine(L.ORD_TIP_REST:format(r.alt), 0.4, 0.73, 1, true)
-            for _, x in ipairs(ns.Stock.OthersList(r.key)) do
-                GT:AddLine("  " .. (x.warband and L.ORD_TIP_WARBAND or x.name) .. ": " .. tostring(x.n), 0.85, 0.85, 0.85)
+        -- ab 0.189 (7.3): Rest bei Twinks, ab 0.191 die Twinks immer (Herstellen mit Abklingzeit, Vorrat)
+        if r.kind == "mat" then
+            if Num(r.alt) and r.alt > 0 then GT:AddLine(L.ORD_TIP_REST:format(r.alt), 0.4, 0.73, 1, true) end
+            local tw = B.TwinkLines(r)
+            if #tw > 0 then
+                local o = ns.Orders.Find(r.order)
+                if not (Num(r.alt) and r.alt > 0) then
+                    GT:AddLine((o and o.alts) and L.ORD_TW_HEAD_ON or L.ORD_TW_HEAD_OFF, 0.6, 0.9, 1, true)
+                end
+                for _, l in ipairs(tw) do GT:AddLine(l[1], l[2], l[3], l[4]) end
             end
         end
         -- ab 0.189 (7.1): ueblicher Bereich zur Bewertung
@@ -1679,14 +1829,23 @@ function B.RowTooltip(row, r)
         if r.done then GT:AddLine(L.BUY_TIP_DONE, 0.7, 0.7, 0.7, true) end
         if r.kind == "mat" and Num(r.total) and r.total ~= r.wish then GT:AddLine(L.ORD_TIP_TOTAL:format(r.total), 0.85, 0.85, 0.85, true) end
         -- ab 0.184: Herstellen oder herstellbar
+        -- ab 0.191: Beruf und Namen ohne Regelsatz, Abklingzeit, beide Preise, Rest kaufen
+        local who = (type(r.names) == "table" and #r.names > 0) and table.concat(r.names, ", ") or table.concat(r.by or {}, ", ")
+        local byText = r.profName and L.ORD_BY_PROF:format(r.profName, who) or L.ORD_BY:format(who)
         if r.how == "craft" then
             if Num(r.crafts) then GT:AddLine(L.ORD_TIP_CRAFT:format(r.crafts), 0.4, 0.9, 0.4, true) end
-            GT:AddLine(L.ORD_BY:format(table.concat(r.by or {}, ", ")), 0.7, 0.7, 0.7, true)
+            if Num(r.buyQty) and r.buyQty > 0 then GT:AddLine(L.ORD_TIP_PART:format(r.craftQty or 0, r.need or 0, r.buyQty), 1, 0.6, 0.2, true) end
+            GT:AddLine(byText, 0.7, 0.7, 0.7, true)
+            if r.cd then GT:AddLine(L.ORD_CD_LINE:format(B.DurText(r.cd)), 0.7, 0.7, 0.7, true) end
+            if Num(r.buyUnit) and Num(r.craftUnit) then
+                GT:AddLine(L.ORD_TIP_PRICES:format(Money(r.buyUnit), Money(r.craftUnit)), 0.85, 0.85, 0.85, true)
+            end
+            if r.cheaper then GT:AddLine(L.ORD_TIP_CHEAPER, 1, 0.82, 0, true) end
             GT:AddLine(r.auto and L.ORD_TIP_AUTO or L.ORD_TIP_OWN, 0.6, 0.6, 0.6, true)
             return
         end
         if r.canCraft then
-            GT:AddLine(L.ORD_TIP_CAN:format(table.concat(r.by or {}, ", ")), 0.4, 0.9, 0.4, true)
+            GT:AddLine(L.ORD_TIP_CAN:format(who), 0.4, 0.9, 0.4, true)
             GT:AddLine(r.auto and L.ORD_TIP_AUTO or L.ORD_TIP_OWN, 0.6, 0.6, 0.6, true)
         end
         GT:AddLine(L.BUY_TIP_DOUBLE, 0.6, 0.6, 0.6, true)
@@ -1790,7 +1949,7 @@ function B.Build(c)
     local ib = CreateFrame("Frame", nil, left)
     ib:SetPoint("TOPLEFT", 0, -44)
     ib:SetPoint("RIGHT", left, "RIGHT", 0, 0)
-    ib:SetHeight(150)
+    ib:SetHeight(190)   -- ab 0.191 mit Fertig bis
     B.itemBar = ib
     local div = UI.Divider(ib, B.LEFT_W - 24)
     div:SetPoint("TOPLEFT", 12, 0)
@@ -1823,6 +1982,29 @@ function B.Build(c)
     end, { L.ORD_F_ALTS, L.ORD_F_ALTS_TIP })
     B.altCheck:SetPoint("TOPLEFT", 20, -100)
     B.altCheck:SetShown(false)
+    -- ab 0.191: Kaufen statt herstellen, wenn Kaufen guenstiger ist (Broker schaltet nie selbst um)
+    B.cheapBtn = UI.Button(ib, L.ORD_BTN_INSTEAD, B.LEFT_W - 52, function()
+        local r = B.selected
+        if not (B.OrdersOn() and r and r.kind == "mat" and r.canCraft) then return end
+        mod:Call("Einkaufsliste", ns.Orders.SetHow, r.order, r.key, "buy")
+    end)
+    B.cheapBtn:SetPoint("TOPLEFT", B.craftBy, "BOTTOMLEFT", -4, -6)
+    B.cheapBtn:SetShown(false)
+    -- ab 0.191: Fertig bis (Abklingzeit) je Rezept, Vorgabe Jetzt
+    B.tillLabel = UI.Text(ib, "label", L.ORD_F_TILL)
+    B.tillLabel:SetPoint("TOPLEFT", 26, -140)
+    local tillItems = {}
+    for _, t in ipairs(ns.Orders.TILL) do tillItems[#tillItems + 1] = { t[1], B.TillName(t[1]) } end
+    B.tillDrop = UI.Dropdown(ib, 120, tillItems, function()
+        local o = B.selected and B.selected.kind == "order" and ns.Orders.Find(B.selected.order)
+        return o and ns.Orders.TillKey(o) or "now"
+    end, function(key)
+        local r = B.selected
+        if r and r.kind == "order" then mod:Call("Einkaufsliste", ns.Orders.SetTill, r.order, key) end
+    end)
+    B.tillDrop:SetPoint("LEFT", B.tillLabel, "RIGHT", 8, 0)
+    if UI.SetTooltip then UI.SetTooltip(B.tillDrop, { L.ORD_F_TILL, L.ORD_F_TILL_TIP }) end
+    B.tillLabel:SetShown(false); B.tillDrop:SetShown(false)
     -- ab 0.68 (H4, Konzept 6.6): Beobachtung mit Grenze nach oben ("verkaufen ab"), an der Stelle des Ziels
     B.upBox = UI.Input(ib, 80)
     B.upRow = UI.FormRow(ib, L.BUY_F_UP, B.upBox, B.FORM_X, -34, L.BUY_F_UP_SUB)
@@ -1878,6 +2060,7 @@ function B.Build(c)
               end },
             { key = "limit", title = L.BUY_COL_LIMIT, width = 100, align = "RIGHT",
               format = function(v, r)
+                  if r and r.cdText then return r.cdText end   -- ab 0.191: Abklingzeit einer Herstellen-Zeile
                   if r and r.kind then return B.StatusText(r.status) end   -- ab 0.189: Nach Rezept, Spalte Status
                   return B.Dim(v and Money(v) or "–", r)
               end },
@@ -1888,17 +2071,29 @@ function B.Build(c)
                   if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(v) end
                   return B.Dim(Money(v), r, not r.live)
               end,
+              -- ab 0.191 (Kern-API 32): echter Knopf statt goldenem Text, gesperrt ausserhalb des Auktionshauses
+              button = function(r) if r and r.kind and r.act and r.btn then return r.btn, AHOpen() end end,
+              onButton = function(r) if r then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r) end end,
               sort = function(r) return r.best or math.huge end },
             { key = "del", title = "", width = 30, align = "CENTER", nosort = true,
               format = function(_, r) return (r and r.kind == "mat") and "" or B.DEL_ICON end },
         },
         sortKey = "name", icon = true, empty = L.BUY_LIST_EMPTY,
+        -- ab 0.191: Rezeptzeile abgesetzt (Hintergrund, Trennstrich), Zwischenprodukte leicht gruen
+        rowBg = function(r)
+            if not (r and r.kind) then return nil end
+            if r.kind == "order" then return 1, 0.82, 0, 0.10 end
+            if r.how == "craft" then return 0.4, 0.9, 0.4, 0.06 end
+            return nil
+        end,
+        rowLine = function(r) return r and r.kind == "order" and (r.__index or 1) > 1 end,
         -- ab 0.136: Klick waehlt, Klick auf x loescht, Doppelklick oeffnet das Einkaufen, Rechtsklick das Menue
         onClick = function(r, button)
             if button == "RightButton" then ns.Go.Menu(r, B.panel); return end
             if B.OverDelete() then B.clickKey = nil; mod:Call("Einkaufsliste", B.DeleteRow, r); return end
             if r.act and B.OverColumn(B.BUY_COL) then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r); return end   -- ab 0.185, 0.189
             if r.kind == "order" and B.OverFold() then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.189
+            if r.how == "craft" and r.path and B.OverFoldAt(r.depth) then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.191
             local now = GetTime and GetTime() or 0
             if B.clickKey == r.key and B.clickOrder == r.order and now - (B.clickT or 0) <= (ns.Go.DOUBLE or 0.4) then
                 B.clickKey = nil

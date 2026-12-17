@@ -20,6 +20,24 @@
 --     breit, dass Blizzard den Gegenstands-Tooltip zur Seite schob – bei jedem Neuaufbau (Flackern).
 --  6. Geheime Aufrufkette (ab 0.7.2): In Forever liefert debugstack im Kampf/in Instanzen teils einen
 --     geheimen Text. Der wird nicht durchsucht (sonst Lua-Fehler), der Tooltip bleibt dann unangetastet.
+--  7. Vergleich anordnen (ab 0.8.1): Blizzard ruft SetShown der Vergleichs-Tooltips mitten in
+--     TooltipComparisonManager:AnchorShoppingTooltips auf und liest gleich danach ihre Breite. Wird dort
+--     geordnet, ruft Peon_Tooltip kein Show auf (wie Blizzard selbst nach den Vergleichszeilen). Vorher
+--     sprang der Gegenstands-Tooltip im Berufsfenster, das den Tooltip in jedem Bild neu aufbaut.
+--  8. Verschieben fuer den Vergleich (ab 0.8.3): Passen die Vergleichs-Tooltips nicht neben den Gegenstands-
+--     Tooltip, schiebt Blizzard ihn mit SetAnchorType(Art, Versatz) zur Seite. Den Versatz rechnet Blizzard von
+--     der aktuellen Stelle aus, setzt ihn aber als neuen Gesamtversatz. Wird der Tooltip in jedem Bild neu
+--     aufgebaut (Berufsfenster), springt er so hin und her: -272, dann fast 0, dann wieder -272 (Aufnahme
+--     /ttp vergleich, 17.12.2026). Peon_Tooltip rechnet den Versatz waehrend des Anordnens zum bisherigen dazu.
+--  9. Erste Bilder (ab 0.8.6): Blizzard waehlt Lage und Seite der Vergleiche im ersten Bild nach dem Oeffnen oft
+--     anders als danach (alte Breite des vorigen Tooltips, Vergleiche erst rechts, ein bis zwei Bilder spaeter
+--     links). Wird der Tooltip in jedem Bild neu aufgebaut, sieht man das als Sprung. Peon_Tooltip laesst Tooltip
+--     und Vergleiche nach dem Oeffnen unsichtbar (Alpha 0), bis ihre Lage zwei Bilder lang gleich bleibt,
+--     hoechstens 8 Bilder. 0.8.5 verbarg nur bei anderer Breite, das reichte nicht. Show setzt die Alpha
+--     eines Tooltips wieder auf 1, darum wird sie nach jedem Show und SetShown neu auf 0 gesetzt (ab 0.8.7).
+--     Auffrischen zaehlt nicht als Oeffnen (ab 0.8.8): Viele Fenster rufen alle 0,2 Sekunden SetOwner fuer denselben
+--     Besitzer erneut auf (UpdateTooltip, etwa im Auktionshaus). War der Tooltip im Bild davor schon zu sehen und
+--     der Besitzer ist derselbe, wird nicht verborgen, sonst flackert er.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -338,12 +356,172 @@ local function OnAddLine(tt)
     end
 end
 
+---------------------------------------------------------------------------
+-- Verschieben fuer den Vergleich (ab 0.8.3, siehe 8. oben)
+---------------------------------------------------------------------------
+local SHOPPING = { ShoppingTooltip1 = true, ShoppingTooltip2 = true,
+    ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true }
+local offsets = setmetatable({}, { __mode = "k" })   -- Tooltip -> { x, y }, zuletzt gesetzter Versatz
+local anchorAt                                       -- GetTime(), solange Blizzard die Vergleiche anordnet
+local fixing = false
+local SHOP_OF = { GameTooltip = { "ShoppingTooltip1", "ShoppingTooltip2" },
+    ItemRefTooltip = { "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" } }
+local ownerAt = setmetatable({}, { __mode = "k" })   -- Tooltip -> GetTime() beim letzten SetOwner (neu geoeffnet)
+local ownerOf = setmetatable({}, { __mode = "k" })   -- Tooltip -> Besitzer beim letzten SetOwner
+local wasShown = setmetatable({}, { __mode = "k" })  -- Tooltip -> am Anfang dieses Bildes zu sehen
+local SETTLE_MAX = 8
+local settle                                         -- { tt, n, last } solange auf ruhige Lage gewartet wird
+local veiled = setmetatable({}, { __mode = "k" })    -- Frame -> Alpha vor dem Verbergen
+
+local function Now() return GetTime and GetTime() or 0 end
+local function Num(v) return type(v) == "number" and not IsSecret(v) end
+
+-- Vergleichs-Tooltip wird geleert oder gezeigt: Blizzard ordnet gleich an (bis AnchorShoppingTooltips fertig ist)
+local function MarkCompare(tt)
+    local name = tt and tt.GetName and tt:GetName()
+    if name and SHOPPING[name] then anchorAt = Now() end
+end
+ns.ItemMarkCompare = MarkCompare
+
+local function OnSetOwner(tt, owner, _, x, y)
+    -- derselbe Besitzer bei sichtbarem Tooltip: nur Auffrischen, nicht neu geoeffnet
+    local refresh = owner ~= nil and ownerOf[tt] == owner and wasShown[tt]
+    ownerOf[tt] = owner
+    ownerAt[tt] = not refresh and Now() or nil
+    offsets[tt] = { x = Num(x) and x or 0, y = Num(y) and y or 0 }
+end
+
+local function OnSetAnchorType(tt, a, x, y)
+    if fixing then return end
+    if not (Num(x) or x == nil) or not (Num(y) or y == nil) then offsets[tt] = nil return end
+    x, y = x or 0, y or 0
+    local prev = offsets[tt]
+    if not (prev and anchorAt and anchorAt == Now()) then
+        offsets[tt] = { x = x, y = y }
+        return
+    end
+    -- Blizzard meint den Versatz von der aktuellen Stelle aus, unter einem Punkt ist es nur Rundung
+    local nx, ny = prev.x, prev.y
+    if math.abs(x) >= 1 or math.abs(y) >= 1 then nx, ny = prev.x + x, prev.y + y end
+    offsets[tt] = { x = nx, y = ny }
+    if nx ~= x or ny ~= y then
+        fixing = true
+        local ok, err = pcall(tt.SetAnchorType, tt, a, nx, ny)
+        fixing = false
+        if not ok then mod:ReportError("Vergleich", err) end
+    end
+end
+
+-- Erste Bilder verbergen, bis die Lage ruhig ist (siehe 9. oben)
+local function Frames(tt)
+    local out = { tt }
+    for _, n in ipairs(SHOP_OF[tt:GetName() or ""] or {}) do
+        local f = rawget(_G, n)
+        if f then out[#out + 1] = f end
+    end
+    return out
+end
+
+local function Unveil(tt)
+    for _, f in ipairs(Frames(tt)) do
+        local a = veiled[f]
+        if a ~= nil then veiled[f] = nil; f:SetAlpha(a) end
+    end
+end
+
+local function Veil(tt)
+    for _, f in ipairs(Frames(tt)) do
+        if veiled[f] == nil then
+            local a = f.GetAlpha and f:GetAlpha()
+            veiled[f] = Num(a) and a or 1
+            f:SetAlpha(0)
+        end
+    end
+end
+
+-- Show und SetShown setzen die Alpha zurueck: waehrend des Wartens wieder auf 0
+local function Reveil(f)
+    if settle and veiled[f] ~= nil then f:SetAlpha(0) end
+end
+
+local function Where(tt)
+    local out = {}
+    for _, f in ipairs(Frames(tt)) do
+        local l, t = f:GetLeft(), f:GetTop()
+        local shown = f:IsShown()
+        out[#out + 1] = (shown and "a" or "-") .. (Num(l) and ("%.0f"):format(l) or "?") .. "/" .. (Num(t) and ("%.0f"):format(t) or "?")
+    end
+    return table.concat(out, " ")
+end
+
+-- je Bild: zeigen, sobald die Lage zwei Bilder lang gleich ist (oder nach SETTLE_MAX Bildern)
+function ns.CompareSettleTick()
+    local st = settle
+    if not st then return end
+    local ok, where = pcall(Where, st.tt)
+    st.n = st.n + 1
+    if not ok or not st.tt:IsShown() or st.n > SETTLE_MAX or (st.n > 1 and where == st.last) then
+        settle = nil
+        Unveil(st.tt)
+        return
+    end
+    st.last = where
+end
+
+-- je Bild am Anfang: merken, welche Tooltips zu sehen sind, dann auf ruhige Lage pruefen
+function ns.CompareFrameTick()
+    for n in pairs(SHOP_OF) do
+        local t = rawget(_G, n)
+        if t then wasShown[t] = t:IsShown() and true or false end
+    end
+    if settle then ns.CompareSettleTick() end
+end
+
+-- Blizzard hat die Vergleiche angeordnet: im selben Bild wie SetOwner heisst das, der Tooltip ist neu
+local function OnAnchored(M)
+    local tt = M and M.tooltip
+    if not (tt and SHOP_OF[tt:GetName() or ""] and ownerAt[tt] == Now()) then return end
+    if settle and settle.tt == tt and settle.at == Now() then return end
+    if settle and settle.tt ~= tt then Unveil(settle.tt) end
+    settle = { tt = tt, n = 0, at = Now() }
+    Veil(tt)
+end
+
+function ns.HookCompareAnchor()
+    if ns.compareHooked then return end
+    local M = rawget(_G, "TooltipComparisonManager")
+    if type(M) ~= "table" or type(M.AnchorShoppingTooltips) ~= "function" then return end
+    ns.compareHooked = true
+    hooksecurefunc(M, "AnchorShoppingTooltips", function(self)
+        anchorAt = nil
+        local ok, err = pcall(OnAnchored, self)
+        if not ok then mod:ReportError("Vergleich", err) end
+    end)
+    local ticker = CreateFrame("Frame")
+    ticker:SetScript("OnUpdate", function()
+        local ok, err = pcall(ns.CompareFrameTick)
+        if not ok then settle = nil; mod:ReportError("Vergleich", err) end
+    end)
+    for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+        local tt = _G[n]
+        if tt and type(tt.SetAnchorType) == "function" and type(tt.SetOwner) == "function" then
+            hooksecurefunc(tt, "SetOwner", OnSetOwner)
+            hooksecurefunc(tt, "SetAnchorType", OnSetAnchorType)
+            for _, f in ipairs(Frames(tt)) do
+                if type(f.Show) == "function" then hooksecurefunc(f, "Show", Reveil) end
+                if type(f.SetShown) == "function" then hooksecurefunc(f, "SetShown", Reveil) end
+            end
+        end
+    end
+end
+
 local function HideSeps(rec)
     for _, tex in ipairs(rec.seps) do tex:Hide() end
 end
 
 -- Tooltip wird geleert: Schrift/Umbruch der veraenderten Zeilen zuruecksetzen, Zustand neu
 local function OnCleared(tt)
+    MarkCompare(tt)
     local rec = recs[tt]
     if not rec then return end
     local name = tt:GetName()
@@ -772,7 +950,8 @@ local function WrapLines(tt, name)
     return changed
 end
 
-function Arrange(tt, rec)
+-- noShow (ab 0.8.1): aus SetShown der Vergleichs-Tooltips, dort kein Show (siehe 7. oben)
+function Arrange(tt, rec, noShow)
     local db = DB()
     if not db or (tt.IsForbidden and tt:IsForbidden()) then return end
     local name = tt:GetName()
@@ -823,7 +1002,7 @@ function Arrange(tt, rec)
     rec.busy = true
     local ok, err = pcall(function()
         if same then
-            if WrapLines(tt, name) then tt:Show() end
+            if WrapLines(tt, name) and not noShow then tt:Show() end
             return
         end
         local total = rec.total
@@ -873,7 +1052,7 @@ function Arrange(tt, rec)
             end
         end
         WrapLines(tt, name)
-        tt:Show()   -- Groesse neu berechnen
+        if not noShow then tt:Show() end   -- Groesse neu berechnen
     end)
     rec.busy = false
     if not ok then error(err, 0) end
@@ -928,15 +1107,21 @@ local function HookTooltip(tt)
     hooksecurefunc(tt, "AddDoubleLine", OnAddLine)
     tt:HookScript("OnTooltipCleared", OnCleared)
     -- spaete Zeilen sofort ordnen, wenn der Tooltip gezeigt wird (gleiches Bild, kein Flackern)
-    local function OnShowCall(t, shown)
-        if shown == false then return end
+    local function ArrangePending(t, noShow)
         local rec = recs[t]
         if rec and rec.pending and not rec.busy and rec.done and rec.isItem and Active() then
-            mod:Call("Items", Arrange, t, rec)
+            mod:Call("Items", Arrange, t, rec, noShow)
         end
     end
-    if type(tt.Show) == "function" then hooksecurefunc(tt, "Show", OnShowCall) end
-    if type(tt.SetShown) == "function" then hooksecurefunc(tt, "SetShown", OnShowCall) end
+    if type(tt.Show) == "function" then hooksecurefunc(tt, "Show", function(t) ArrangePending(t, false) end) end
+    -- SetShown ruft Blizzard beim Anordnen der Vergleichs-Tooltips auf: ordnen ohne Show (ab 0.8.1)
+    if type(tt.SetShown) == "function" then
+        hooksecurefunc(tt, "SetShown", function(t, shown)
+            if shown == false then return end
+            MarkCompare(t)
+            ArrangePending(t, true)
+        end)
+    end
     tt:HookScript("OnHide", function(t)
         local rec = recs[t]
         if rec then HideSeps(rec) end
@@ -966,6 +1151,8 @@ mod:On("LOGIN", function()
     BuildTypeNames()
     BuildPatterns()
     ns.ItemEnsureOrder()
+    local okC, errC = pcall(ns.HookCompareAnchor)
+    if not okC then mod:ReportError("Vergleich", errC) end
     local TDP = TooltipDataProcessor
     if not (TDP and Enum and Enum.TooltipDataType) then return end
     local function tracked(tt) return tt and recs[tt] ~= nil end
@@ -976,7 +1163,10 @@ mod:On("LOGIN", function()
     end
     if TDP.AddTooltipPostCall and Enum.TooltipDataType.Item then
         TDP.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-            if tracked(tt) then OnItemPost(tt, data) end
+            if tracked(tt) then
+                OnItemPost(tt, data)
+                if ns.VgNote then ns.VgNote("Peon", tt) end
+            end
         end)
     end
 end)

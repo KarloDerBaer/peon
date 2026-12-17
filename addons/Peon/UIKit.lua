@@ -756,7 +756,10 @@ end
 -- o.columns = { { key, title, width (nil = waechst), align, format(v, item), sort(item) } }
 -- o.panel = Bereich (UI.Panel mit header = true), o.empty = Text bei leerer Liste
 -- o.rowBg(item) -> r, g, b, a: eigene Hintergrundfarbe (API 19), o.rowLine(item) -> true: Trennstrich oben (API 21)
+-- API 32: Spalte mit Knopf. column.button(item) -> Text, aktiv (false = gesperrt), nil = kein Knopf (dann wie bisher
+-- format), column.onButton(item, knopf) beim Klick. Der Knopf ist ein echter Blizzard-Knopf (UIPanelButtonTemplate).
 ---------------------------------------------------------------------------
+UI.CELL_BUTTON_H = 18   -- Knopf in einer Zeile (API 32)
 function UI.Table(panel, o)
     local t = { o = o, items = {}, sortKey = o.sortKey, sortDesc = o.sortDesc, selected = nil }
     local header = CreateFrame("Frame", nil, panel)
@@ -854,6 +857,23 @@ function UI.Table(panel, o)
                 fs:SetJustifyH(c.align or "LEFT")
                 if fs.SetWordWrap then fs:SetWordWrap(false) end
                 row.cells[ci] = fs
+                -- API 32: Knopf in der Zelle
+                if c.button then
+                    row.buttons = row.buttons or {}
+                    local b = UI.TryFrame("Button", nil, row, "UIPanelButtonTemplate") or CreateFrame("Button", nil, row)
+                    b:SetHeight(UI.CELL_BUTTON_H)
+                    b:SetScript("OnClick", function(self) if c.onButton then c.onButton(row.data, self) end end)
+                    b:SetScript("OnEnter", function()
+                        row.hl:Show()
+                        if o.onEnter then o.onEnter(row, row.data) end
+                    end)
+                    b:SetScript("OnLeave", function()
+                        row.hl:Hide()
+                        if GameTooltip then GameTooltip:Hide() end
+                    end)
+                    b:Hide()
+                    row.buttons[ci] = b
+                end
             end
             if o.icon then row.icon = UI.ItemIcon(row) end
             row:SetScript("OnEnter", function(self)
@@ -894,6 +914,22 @@ function UI.Table(panel, o)
                 fs:SetWidth(math.max(1, w - pad - 6))
                 local v = item[c.key]
                 local text = c.format and c.format(v, item) or (v ~= nil and tostring(v) or "")
+                -- API 32: Knopf statt Text, wenn column.button einen Text liefert
+                local b = row.buttons and row.buttons[ci]
+                if b then
+                    local bt, on = c.button(item)
+                    if bt then
+                        b:ClearAllPoints()
+                        b:SetPoint("LEFT", row, "LEFT", x + 3, 0)
+                        b:SetWidth(math.max(20, w - 8))
+                        b:SetText(bt)
+                        if on == false then b:Disable() else b:Enable() end
+                        b:Show()
+                        text = ""
+                    else
+                        b:Hide()
+                    end
+                end
                 fs:SetText(text)
                 if c.color then fs:SetTextColor(c.color(item)) else fs:SetTextColor(1, 1, 1) end
                 x = x + w - 2

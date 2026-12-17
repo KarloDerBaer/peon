@@ -113,6 +113,8 @@ function C.ByOut()
 end
 
 -- { r, out, n, m = { [id] = Menge }, o = Reihenfolge, by = { Namen }, prof, mine } oder nil.
+-- Ab 0.15.0 dazu names = { Namen ohne Regelsatz, gleiche Reihenfolge wie by, bei gleichen Namen mit Regelsatz },
+-- profName = Name des Berufs, cd = Dauer der Abklingzeit in Sekunden (nil = keine, Cooldowns.lua).
 -- Bevorzugt ein Rezept des eingeloggten Charakters, sonst die kleinste Rezeptnummer.
 function C.RecipeFor(itemID)
     itemID = tonumber(itemID)
@@ -144,8 +146,15 @@ function C.RecipeFor(itemID)
     local by = {}
     for name in pairs(e.by) do by[#by + 1] = name end
     table.sort(by)
-    return { r = tonumber(best.x.id) or best.x.id, out = e.out, n = Num(e.n) and e.n > 0 and e.n or 1, m = m, o = o,
-             by = by, prof = best.x.key, mine = bestMine, name = e.name }
+    local names, count = {}, {}
+    for _, who in ipairs(by) do local s = who:match("^([^-]+)") or who; count[s] = (count[s] or 0) + 1 end
+    for i, who in ipairs(by) do local s = who:match("^([^-]+)") or who; names[i] = count[s] > 1 and who or s end
+    local r = tonumber(best.x.id) or best.x.id
+    local cdi = ns.Cooldowns and ns.Cooldowns.Info(r)
+    return { r = r, out = e.out, n = Num(e.n) and e.n > 0 and e.n or 1, m = m, o = o,
+             by = by, prof = best.x.key, mine = bestMine, name = e.name,
+             names = names, profName = ns.ProfName and ns.ProfName(best.x.key) or nil,
+             cd = cdi and (cdi.dur or (cdi.day and 86400) or 0) or nil }
 end
 
 -- NPC unter der Maus oder im Gespraech: Nummer aus der GUID, Name, Ort des Spielers
@@ -568,8 +577,11 @@ function W.BuildCodex(c)
     W.cxRecBtn:SetPoint("LEFT", 8, 0)
     W.cxFarmBtn = U.Button(bar, L.CX_FARMING, 90, function() mod.db.codexMode = "farm"; mod:Call("Codex", W.Refresh) end)
     W.cxFarmBtn:SetPoint("LEFT", W.cxRecBtn, "RIGHT", 4, 0)
+    -- ab 0.15.0: Abklingzeiten (Cooldowns.lua) als dritter Knopf, seit 0.12.0 hat das Fenster keine Reiter mehr
+    W.cxCdBtn = U.Button(bar, L.TAB_CD, 100, function() mod.db.codexMode = "cooldowns"; mod:Call("Codex", W.Refresh) end)
+    W.cxCdBtn:SetPoint("LEFT", W.cxFarmBtn, "RIGHT", 4, 0)
     W.cxSearch = U.SearchBox(bar, 200, function(text) W.cxText = text; W.cxPick = nil; W.Later() end)
-    W.cxSearch:SetPoint("LEFT", W.cxFarmBtn, "RIGHT", 16, 0)
+    W.cxSearch:SetPoint("LEFT", W.cxCdBtn, "RIGHT", 16, 0)
     local groups = {}
     for _, g in ipairs(C.GROUPS) do groups[#groups + 1] = { g[1], L.CX_GROUP[g[1]] } end
     W.cxGroup = U.Dropdown(bar, 130, groups, function() return mod.db.codexGroup end,
@@ -649,6 +661,7 @@ function W.BuildCodex(c)
             GameTooltip:Show()
         end })
     W.cxZonesPanel = zp
+    ns.Cooldowns.Build(c, bar)
 end
 
 function W.CodexRecipeTip(row, item)
@@ -709,15 +722,23 @@ end
 function W.FillCodex(prof)
     W.CodexFollow(prof)
     local farm = mod.db.codexMode == "farm"
-    W.cxRecBtn:SetEnabled(farm)
+    local cd = mod.db.codexMode == "cooldowns"   -- ab 0.15.0
+    W.cxRecBtn:SetEnabled(farm or cd)
     W.cxFarmBtn:SetEnabled(not farm)
-    W.cxRecPanel:SetShown(not farm)
+    W.cxCdBtn:SetEnabled(not cd)
+    W.cxRecPanel:SetShown(not farm and not cd)
     W.cxFarmPanel:SetShown(farm)
     W.cxZonesPanel:SetShown(farm)
     W.cxGroup:SetShown(farm)
-    W.cxProf:SetShown(not farm)
+    W.cxProf:SetShown(not farm and not cd)
+    W.cxSearch:SetShown(not cd)
+    ns.Cooldowns.panel:SetShown(cd)
     local text = W.cxText
-    if farm then
+    if cd then
+        W.cxHint:SetText("")
+        ns.Cooldowns.Fill()
+        return
+    elseif farm then
         W.cxHint:SetText("")
         W.cxFarmRows = C.Farm(mod.db.codexGroup, text)
         W.cxFarm:SetData(W.cxFarmRows)

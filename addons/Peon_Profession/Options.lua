@@ -21,7 +21,12 @@ function ns.CreateOptions()
 
     local right = page:Column(330, -60)
     page:Add(right, page:Header(L.HDR_CRAFT_WIN), 6)
-    page:Add(right, page:Check("titleButton", L.TITLE_BUTTON, L.TITLE_BUTTON_HINT))
+    page:Add(right, page:Check("titleButton", L.TITLE_BUTTON, L.TITLE_BUTTON_HINT), 16)
+    -- ab 0.15.0: Abklingzeiten (Cooldowns.lua)
+    page:Add(right, page:Header(L.HDR_CD), 6)
+    page:Add(right, page:Check("cdWarn", L.CD_WARN, L.CD_WARN_HINT), 4)
+    page:Add(right, page:Check("cdWarnAlts", L.CD_WARN_ALTS, L.CD_WARN_ALTS_HINT), 4)
+    page:Add(right, page:Check("cdCenter", L.CD_CENTER, L.CD_CENTER_HINT))
 
     page:AddResetButton(L.SLASH_HINT, left, right)
     page:Register()

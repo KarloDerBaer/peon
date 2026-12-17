@@ -151,7 +151,7 @@ do
     if c.button then buttons = buttons + 1 end
     if c.key == nil and c.label and not c.button and c.hint then checks = checks + 1 end
   end
-  check(not (p.tabList and #p.tabList > 0) and buttons == 1 and checks == 4, "0.12.0: keine Reiter, ein Knopf, vier Schalter mit Tooltip (" .. checks .. ")")
+  check(not (p.tabList and #p.tabList > 0) and buttons == 1 and checks == 7, "0.12.0: keine Reiter, ein Knopf, vier Schalter mit Tooltip, ab 0.15.0 drei fuer Abklingzeiten (" .. checks .. ")")
 end
 fire("PLAYER_LOGIN")
 check(cats.Peon and cats.Peon.subs[#cats.Peon.subs - 1] == "Profession" and cats.Peon.subs[#cats.Peon.subs] == "Profile", "Seite unter Peon > Profession, danach die Profile des Kerns")
@@ -315,6 +315,14 @@ mod.db.titleButton = true
   -- Block unter den Reagenzien
   local b = Cr.block
   check(b and b.shown and b.points[1][2] == form.Reagents, "Block unter den Reagenzien")
+  -- ab 0.12.0: Materialliste zu Beginn zugeklappt, zu steht die Summe der Kosten, Hinweis ueber der Liste
+  check(mod.db.craftMatOpen == false and b.matHead.shown and not b.scroll.shown and not b.head.shown and b.matHead.sum.text == "50c",
+      "0.12.0: Materialliste zugeklappt mit Summe")
+  check(b.hint.shown and b.hint.points[1][2] == b and b.hint.points[1][5] > b.matHead.points[1][5], "0.12.0: Hinweis ueber der Materialliste")
+  local hClosed = b.h
+  b.matHead.scripts.OnClick(b.matHead)
+  check(mod.db.craftMatOpen == true and b.scroll.shown and b.head.shown and b.matHead.sum.text == "" and b.h > hClosed,
+      "0.12.0: Klick klappt die Materialliste auf (gemerkt)")
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
   check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
@@ -333,11 +341,42 @@ mod.db.titleButton = true
   Box(cbtn, 300, 420, 300, 278)
   Cr.dirty = true
   Cr.Tick()
-  check(b.scrolls and b.scroll.h == 45 and b.h == 83 + 45 + 4 and b.body.h > 45,
+  check(b.scrolls and b.scroll.h == 45 and b.h == 123 + 45 + 4 and b.body.h > 45,
       "0.12.0: zu wenig Platz, Bereich endet ueber den Knoepfen und scrollt (" .. tostring(b.scroll.h) .. ", " .. tostring(b.h) .. ")")
   Box(cbtn, 600, 700, 300, 278)
   check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: Knopf neben dem Block zaehlt nicht, dann die Unterkante des Formulars")
   ProfessionsFrame.CraftingPage.CreateButton = nil
+  -- ab 0.12.0: Forevers Haken "Rezept listen" rueckt in die Titelzeile des Blocks, ausgeschaltet zurueck
+  local lbtn = Vis(Box(CreateFrame("CheckButton"), 300, 320, 140, 120))
+  lbtn.GetObjectType = function() return "CheckButton" end
+  lbtn.GetNumPoints = function(s) return #s.points end
+  lbtn.GetPoint = function(s, i) local p = s.points[i or 1] if p then return unpack(p) end end
+  lbtn:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -20, 10)
+  form.GetChildren = function() return b, lbtn end
+  -- ab 0.14.0: Aussehen wird uebernommen (Groesse, Kasten aus Atlas, Schrift und Farbe)
+  lbtn.GetSize = function() return 16, 16 end
+  local ltex = { GetAtlas = function() return "checkbox-minimal" end }
+  lbtn.GetNormalTexture = function() return ltex end
+  lbtn.Text = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 10, "" end, GetFontObject = function() return "GameFontNormalSmall" end,
+    GetTextColor = function() return 0.6, 0.6, 0.6, 1 end, GetPoint = function() return "LEFT", lbtn, "RIGHT", 2, 0 end }
+  local myTex = { SetAtlas = function(s, a) s.atlas = a end, SetAllPoints = function() end }
+  b.listCheck.SetNormalTexture = function(s) s.normal = myTex end
+  b.listCheck.GetNormalTexture = function(s) return s.normal end
+  b.listText.SetFontObject = function(s, f) s.fontObj = f end
+  b.listText.SetFont = function(s, f, n) s.fontSize = n end
+  b.listText.SetTextColor = function(s, r, g, bl) s.tc = { r, g, bl } end
+  Cr.dirty = true
+  Cr.Tick()
+  check(b.listCheck.w == 16 and myTex.atlas == "checkbox-minimal" and b.listText.fontObj == "GameFontNormalSmall"
+      and b.listText.fontSize == 10 and b.listText.tc[1] == 0.6 and b.listText.points[1][2] == b.listCheck and b.listText.points[1][4] == 2,
+      "0.14.0: Haken Einkaufsliste sieht aus wie Rezept listen")
+  check(Cr.listBtn == lbtn and lbtn.points[1][1] == "LEFT" and (lbtn.points[1][2] == b.title or lbtn.points[1][2] == b.listText),
+      "0.12.0: Haken Rezept listen hinter Einkaufsliste")
+  check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: der versetzte Haken begrenzt den Block nicht")
+  Cr.Set("craftBlock", false)
+  check(#lbtn.points == 1 and lbtn.points[1][1] == "BOTTOMRIGHT" and lbtn.points[1][2] == form, "0.12.0: Block aus, Haken wieder am alten Platz")
+  Cr.Set("craftBlock", true)
+  check(lbtn.points[1][1] == "LEFT", "0.12.0: Block an, Haken wieder im Block")
   -- ab 0.12.0: Name eines Materials kommt nach, der Block zeigt ihn ohne neue Rechnung
   check(b.rows[1].name.text == "#3002", "0.12.0: unbekannter Name vorerst als Nummer")
   NAMES[3002] = "Grober Faden"
@@ -944,6 +983,106 @@ end)()
   C_TooltipInfo, SpellIsTargeting, ClickTargetTradeButton = nil, nil, nil
   C_Item.GetItemInfoInstant = keepInstant
   IsPlayerSpell, IsAltKeyDown, C_Container = nil, nil, nil
+end)()
+
+-- 0.15.0: Abklingzeiten (Cooldowns.lua, Konzept Peon_Profession_Cooldowns.md)
+;(function()
+  local CD = ns.Cooldowns
+  local clock = 1800000000
+  local keepTime, keepTS = time, C_TradeSkillUI.GetRecipeCooldown
+  time = function() return clock end
+  local REM = { [102] = 1200 }
+  C_TradeSkillUI.GetRecipeCooldown = function(id) return REM[id] or 0, false, 0, 0 end
+  GetSpellBaseCooldown = function(id) if id == 102 then return 3600000, 0 end return 0, 1500 end
+  check(CD and mod.Cooldown and mod.CraftsUntil, "0.15.0: Cooldowns.lua und Schnittstelle")
+  fire("TRADE_SKILL_SHOW")
+  local me = ns.Codex.Me()
+  local info = mod.db.cdRecipes[102]
+  check(info and info.dur == 3600 and info.prof == 171 and info.out == 2458 and mod.db.cdRecipes[101] == nil, "0.15.0: Rezept mit Abklingzeit beim Lesen erkannt")
+  check(mod.db.cds[me][102].ready == clock + 1200, "0.15.0: Bereitschaft als Uhrzeit gespeichert")
+  -- Twink kann es auch, Zeit unbekannt
+  mod.db.recipes[171][102].by["Twink-Welt"] = true
+  local ci = mod:Cooldown(102)
+  check(ci and ci.dur == 3600 and #ci.chars == 2, "0.15.0: alle Charaktere, die das Rezept koennen")
+  local mine, twink
+  for _, c in ipairs(ci.chars) do if c.me then mine = c else twink = c end end
+  check(mine.known and mine.ready == clock + 1200 and twink.name == "Twink" and not twink.known, "0.15.0: eigener bekannt, Twink unbekannt, Name ohne Regelsatz")
+  check(mod:Cooldown(101) == nil, "0.15.0: ohne Abklingzeit nil")
+  -- Wie oft bis wann
+  check(mod:CraftsUntil(102, clock, true) == 0, "0.15.0: jetzt noch nicht bereit")
+  check(mod:CraftsUntil(102, clock + 1200, true) == 1, "0.15.0: einmal, wenn bereit")
+  check(mod:CraftsUntil(102, clock + 1200 + 7200, true) == 3, "0.15.0: dazu einmal je volle Dauer")
+  local n, list, nextR = mod:CraftsUntil(102, clock, false)
+  check(n == 1 and #list == 2 and nextR == clock + 1200, "0.15.0: unbekannter Twink zaehlt als bereit, naechste Bereitschaft")
+  check(mod:CraftsUntil(102, nil, false) == nil and mod:CraftsUntil(101, clock) == nil, "0.15.0: ohne Grenze oder ohne Abklingzeit nil")
+  -- Rezept fuer Broker mit Abklingzeit, Namen und Beruf
+  ns.Codex.byOut = nil
+  local rf = mod:RecipeFor(2458)
+  check(rf and rf.cd == 3600 and rf.profName == "Alchimie" and rf.names[1] == "Testchar" and rf.names[2] == "Twink", "0.15.0: RecipeFor mit Abklingzeit, Beruf und Namen")
+  check(mod:RecipeFor(5997).cd == nil, "0.15.0: RecipeFor ohne Abklingzeit")
+  -- Texte
+  check(CD.When(clock + 600) == "in 10 Min." and CD.When(clock - 5) == "bereit" and CD.When(0, false) == "unbekannt", "0.15.0: Zeit als Text")
+  check(CD.DurText(3600) == "1 Std." and CD.DurText(5400) == "1 Std. 30 Min." and CD.DurText(86400 * 3) == "3 Tag(e)" and CD.DurText(nil, true) == "Tageswechsel", "0.15.0: Dauer als Text")
+  -- Meldung, wenn bereit
+  local played = {}
+  PlaySound = function(id) played[#played + 1] = id end
+  out = {}
+  check(CD.Check(false) == 0, "0.15.0: noch nichts bereit")
+  clock = clock + 1300
+  check(CD.Check(false) == 1 and out[#out]:find("ist wieder bereit", 1, true) and out[#out]:find("Testchar", 1, true) and #played == 1, "0.15.0: Meldung im Chat mit Ton")
+  check(CD.Check(false) == 0, "0.15.0: nur einmal je Bereitschaft")
+  -- Twink: Meldung fuer Twinks abschaltbar, Glocke je Rezept
+  mod.db.cds["Twink-Welt"] = { [102] = { ready = clock - 10, seen = clock - 100 } }
+  mod.db.cdWarnAlts = false
+  check(CD.Check(false) == 0, "0.15.0: Twinks ohne Meldung, wenn abgeschaltet")
+  mod.db.cdWarnAlts = true
+  mod.db.cds["Twink-Welt"][102].ready = clock - 5
+  CD.SetBell("Twink-Welt", 102, false)
+  check(CD.Check(false) == 0 and mod.db.cdBell["Twink-Welt/102"] == false, "0.15.0: Glocke aus")
+  CD.SetBell("Twink-Welt", 102, true)
+  mod.db.cds["Twink-Welt"][102].ready = clock - 1
+  mod.db.cds[me][102].ready = clock - 1
+  out = {}
+  check(CD.Check(true) == 2 and #out == 1 and out[1]:find("2 Rezepte", 1, true), "0.15.0: beim Einloggen zusammengefasst")
+  -- Bildschirmmitte nur mit Haken
+  local center
+  UIErrorsFrame = { AddMessage = function(_, t) center = t end }
+  mod.db.cdCenter = true
+  mod.db.cds[me][102].ready = clock
+  CD.Check(false)
+  check(center and center:find("bereit", 1, true), "0.15.0: zusaetzlich in der Bildschirmmitte")
+  mod.db.cdCenter, UIErrorsFrame, PlaySound = false, nil, nil
+  -- Herstellen liest die Abklingzeit neu
+  REM[102] = 3600
+  CD.OnCast("player", 102)
+  check(mod.db.cds[me][102].ready == clock + 3600, "0.15.0: nach dem Herstellen neu gelesen")
+  REM[104] = 0
+  CD.OnCast("player", 104)
+  check(mod.db.cdRecipes[104] == nil, "0.15.0: Rezept ohne Abklingzeit bleibt draussen")
+  -- Abklingzeiten im Codex (ab 0.15.0 dritter Knopf, das Fenster hat keine Reiter mehr)
+  ns.Window.Open(171)
+  check(ns.Window.cxCdBtn and not ns.Cooldowns.panel.shown, "0.15.0: Knopf Abklingzeiten in der Leiste des Codex")
+  ns.Window.cxCdBtn.scripts.OnClick(ns.Window.cxCdBtn)
+  local items = ns.Cooldowns.table.items
+  check(mod.db.codexMode == "cooldowns" and ns.Cooldowns.panel.shown and not ns.Window.cxRecPanel.shown and not ns.Window.cxSearch.shown,
+    "0.15.0: Abklingzeiten statt Rezepten")
+  check(#items == 2 and ns.Window.status.text.text:find("2 Rezepte mit Abklingzeit", 1, true), "0.15.0: Abklingzeiten mit einer Zeile je Charakter")
+  check(items[1].sort == 0 and items[1].whenT:find("bereit", 1, true), "0.15.0: bereite oben")
+  local twRow
+  for _, it in ipairs(items) do if it.who == "Twink-Welt" then twRow = it end end
+  ns.Cooldowns.table.o.columns[6].onButton(twRow)
+  check(mod.db.cdBell["Twink-Welt/102"] == false, "0.15.0: Knopf schaltet die Meldung")
+  -- Pruefen
+  local pl = table.concat(CD.ProbeLines(), "|")
+  check(pl:find("GetRecipeCooldown da", 1, true) and pl:find("GetSpellBaseCooldown da", 1, true), "0.15.0: /prof pruefen nennt die Funktionen")
+  -- vergessen
+  CD.ForgetMe()
+  check(mod.db.cds[me] == nil and mod.db.cds["Twink-Welt"], "0.15.0: vergessen nur fuer diesen Charakter")
+  mod.db.recipes[171][102].by["Twink-Welt"] = nil
+  mod.db.cds, mod.db.cdRecipes, mod.db.cdBell, mod.db.cdDone = {}, {}, {}, {}
+  time, C_TradeSkillUI.GetRecipeCooldown, GetSpellBaseCooldown = keepTime, keepTS, nil
+  ns.Window.cxRecBtn.scripts.OnClick(ns.Window.cxRecBtn)
+  check(mod.db.codexMode == "recipes" and not ns.Cooldowns.panel.shown and ns.Window.cxRecPanel.shown, "0.15.0: zurueck zu den Rezepten")
 end)()
 
 -- Starter-Text und Slash
