@@ -357,6 +357,9 @@ mod.db.titleButton = true
   form.GetRecipeInfo = function() return { recipeID = selected } end
   local function RowFor(id)
     local r = CreateFrame("Button")
+    r.Label = CreateFrame("FontString")
+    r.Label.SetVertexColor = function(s, ...) s.color = { ... } end
+    r.Label.GetVertexColor = function(s) return unpack(s.color or { 1, 0.82, 0 }) end
     r.GetElementData = function() return { GetData = function() return id and { recipeInfo = { recipeID = id } } or { categoryInfo = {} } end } end
     return r
   end
@@ -377,10 +380,17 @@ mod.db.titleButton = true
   -- Rezeptliste: Gewinn, Goldmuenze am besten Rezept, gruener Pfeil am Rezept des Guides
   check(not Cr.deco[rows[1]], "Kategorie-Zeile bleibt leer")
   local d11, d12, dg = Cr.deco[rows[2]], Cr.deco[rows[3]], Cr.deco[rows[4]]
-  check(d11 and d11.fs.shown and d11.fs.text:find("60e060", 1, true), "Liste: Gewinn gruen")
-  check(d12 and d12.fs.text:find("ff9933", 1, true), "Liste: orange, wenn Verkaufen mehr bringt")
+  -- ab 0.12.0: Name gefaerbt, Betrag nur beim Ueberfahren
+  check(d11 and not d11.fs.shown and rows[2].Label.color[2] > 0.8 and rows[2].Label.color[1] < 0.5, "0.12.0: Name gruen, Betrag versteckt")
+  check(d12 and not d12.fs.shown and rows[3].Label.color[1] == 1 and rows[3].Label.color[2] == 0.6, "0.12.0: Name orange, wenn Verkaufen mehr bringt")
   check(Cr.best == 3100 and d11.coin.shown and not d12.coin.shown, "0.2.0: Goldmuenze am besten Rezept")
+  check(d11.coin.points[1][2] == rows[2] and d11.coin.points[1][3] == "RIGHT", "0.12.0: Muenze rechts in der Zeile ohne Betrag")
+  rows[2].scripts.OnEnter(rows[2])
+  check(d11.fs.shown and d11.fs.text:find("60e060", 1, true), "0.12.0: Betrag gruen beim Ueberfahren")
   check(d11.coin.points[1][2] == d11.fs and d11.coin.points[1][3] == "LEFT", "0.2.0: Muenze direkt vor dem Gewinn")
+  rows[2].scripts.OnLeave(rows[2])
+  check(not d11.fs.shown, "0.12.0: Betrag weg, wenn die Maus die Zeile verlaesst")
+  check(not rows[1].Label.color, "0.12.0: Kategorie-Zeile behaelt ihre Farbe")
   check(Cr.guideID == 102 and dg and dg.arrow.shown and not d11.arrow.shown, "0.2.0: gruener Pfeil am Rezept des Guides")
   check(dg.arrow.points[1][1] == "RIGHT" and dg.arrow.points[1][3] == "LEFT" and dg.arrow.points[1][4] < 0, "0.2.0: Pfeil links neben der Zeile")
   Cr.Set("craftGuideMark", false)
@@ -390,14 +400,52 @@ mod.db.titleButton = true
   check(not d11.coin.shown, "Muenze abschaltbar")
   Cr.Set("craftListBest", true)
   Cr.Set("craftListMode", "pct")
+  rows[2].scripts.OnEnter(rows[2])
   check(d11.fs.text:find("%%"), "Liste in Prozent vom Material")
+  rows[2].scripts.OnLeave(rows[2])
   Cr.Set("craftListMode", "money")
+  Cr.Set("craftList", false)
+  check(rows[2].Label.color[1] == 1 and rows[2].Label.color[2] == 0.82, "0.12.0: ausgeschaltet bekommt der Name seine alte Farbe zurueck")
+  Cr.Set("craftList", true)
   -- Block unter den Reagenzien
   local b = Cr.block
   check(b and b.shown and b.points[1][2] == form.Reagents, "Block unter den Reagenzien")
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
   check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
+  -- ab 0.12.0: Zeilen im Bereich mit Bildlauf, Scrollbar erst, wenn der Platz bis zu den Knoepfen nicht reicht
+  check(b.rows[1].points[1][2] == b.body and b.total.points[1][2] == b.body and b.scroll.points[1][2] == b,
+      "0.12.0: Zeilen und Gesamt liegen im Bereich mit Bildlauf")
+  local function Box(f, l, r, t, bo) f.GetLeft = function() return l end f.GetRight = function() return r end
+    f.GetTop = function() return t end f.GetBottom = function() return bo end return f end
+  Box(form.Reagents, 100, 440, 500, 400)
+  Box(form, 100, 500, 600, 100)
+  local cbtn = Vis(Box(CreateFrame("Button"), 300, 420, 150, 128))
+  ProfessionsFrame.CraftingPage.CreateButton = cbtn
+  Cr.dirty = true
+  Cr.Tick()
+  check(not b.scrolls and Cr.BlockRoom(form, form.Reagents, 340) == 234, "0.12.0: genug Platz, keine Scrollbar (" .. tostring(Cr.BlockRoom(form, form.Reagents, 340)) .. ")")
+  Box(cbtn, 300, 420, 300, 278)
+  Cr.dirty = true
+  Cr.Tick()
+  check(b.scrolls and b.scroll.h == 45 and b.h == 83 + 45 + 4 and b.body.h > 45,
+      "0.12.0: zu wenig Platz, Bereich endet ueber den Knoepfen und scrollt (" .. tostring(b.scroll.h) .. ", " .. tostring(b.h) .. ")")
+  Box(cbtn, 600, 700, 300, 278)
+  check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: Knopf neben dem Block zaehlt nicht, dann die Unterkante des Formulars")
+  ProfessionsFrame.CraftingPage.CreateButton = nil
+  -- ab 0.12.0: Name eines Materials kommt nach, der Block zeigt ihn ohne neue Rechnung
+  check(b.rows[1].name.text == "#3002", "0.12.0: unbekannter Name vorerst als Nummer")
+  NAMES[3002] = "Grober Faden"
+  local computes, keepCompute = 0, Cr.Compute
+  Cr.Compute = function(...) computes = computes + 1 return keepCompute(...) end
+  fire("GET_ITEM_INFO_RECEIVED", 4711, true)
+  Cr.Tick()
+  check(b.rows[1].name.text == "#3002", "0.12.0: fremder Gegenstand zeichnet nicht neu")
+  fire("GET_ITEM_INFO_RECEIVED", 3002, true)
+  Cr.Tick()
+  check(b.rows[1].name.text == "Grober Faden" and computes == 0, "0.12.0: Name nachgeladen, Block neu gezeichnet ohne Neurechnung")
+  Cr.Compute = keepCompute
+  NAMES[3002] = nil
   Cr.Set("craftTwinks", false)
   check(Cr.calc[3100].mats[2].have == 3, "Twinks aus (Zahnrad): nur dieser Charakter")
   Cr.Set("craftTwinks", true)

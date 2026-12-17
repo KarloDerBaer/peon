@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.12.0
+
+Kurz: Im Berufsfenster scrollt die Materialliste jetzt, statt über die Knöpfe zu laufen. In der Rezeptliste sind die Namen nach Gewinn gefärbt, den Betrag siehst du, wenn du mit der Maus über das Rezept fährst.
+
+- 0.12.0 (17.12.2026, Wünsche von KarloDerBaer):
+  - **Behoben, Materialliste lief aus dem Fenster** (`Craft.BlockRoom`, `Craft.FitBody`): Bei Rezepten mit vielen Materialien schob der Block unter den Reagenzien seine Zeilen über die Knöpfe „Erstellen“ und „Alle erstellen“. Zeilen, Gesamt und Hinweis liegen jetzt in einem Bereich mit Bildlauf. Reicht der Platz bis zu den Knöpfen nicht, bekommt er eine Scrollbar. Ergebniszeile und Spaltenköpfe bleiben stehen.
+  - **Behoben, Nummer statt Name beim Material** (`Craft.MatLabel`, `Craft.OnItemInfo`): Kannte das Spiel einen Gegenstand noch nicht, blieb „#Nummer“ stehen. Sobald das Spiel den Namen nachlädt (`GET_ITEM_INFO_RECEIVED`), zeichnet sich der Block neu, ohne alles neu zu rechnen.
+  - **Geändert, Gewinn in der Rezeptliste** (`Craft.NameColor`, `Craft.DecorateRow`, Wahl KarloDerBaer): Der Betrag rechts überdeckte lange Rezeptnamen. Jetzt ist der Name gefärbt (grün Gewinn, rot Verlust, orange: Material zu verkaufen bringt mehr), der Betrag erscheint nur, solange die Maus über der Zeile ist, und der Name endet dann vor dem Betrag. Welche Rezepte gefärbt werden, bestimmen die Einstellungen wie bisher. Ausgeschaltet bekommt der Name seine Farbe vom Spiel zurück. Der Haken heißt jetzt „Rezeptnamen nach Gewinn färben“.
+  - Tests: Scrollbar nur bei zu wenig Platz, Knopf neben dem Block zählt nicht, Name nachgeladen ohne Neurechnung, Farbe, Betrag beim Überfahren, Farbe zurück beim Ausschalten (`test_profession.lua`).
+
 ## 0.11.0
 
 Kurz: Im Berufsfenster steht jetzt ein Haken „Einkaufsliste“. Er zeigt, ob das Rezept auf deiner Einkaufsliste in Peon Broker steht. Die Menge stellst du in Broker ein.
