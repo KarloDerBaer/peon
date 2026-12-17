@@ -679,6 +679,36 @@ do
   GetTime = oldGT
 end
 
+-- 20) 0.8.5: Vorher war ein schmalerer Tooltip offen. Blizzard ordnet im ersten Bild mit dessen Breite an (238 statt
+--     461), Lage und Seite stimmen ein Bild lang nicht. Dieses Bild bleibt unsichtbar, im naechsten wieder sichtbar.
+do
+  local now = 2000
+  local oldGT = GetTime
+  GetTime = function() return now end
+  GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1
+  -- Nachbau aus 19) bleibt: AnchorShoppingTooltips ruft SetAnchorType, die Haken von Peon_Tooltip haengen daran
+  local function build(wAtAnchor, wFinal)
+    now = now + 1
+    GameTooltip.w = wAtAnchor
+    GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+    ShoppingTooltip1:ClearLines()
+    TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+    GameTooltip.w = 271; GameTooltip:Show()          -- Zwischenstand beim Ordnen
+    GameTooltip.w = wFinal; GameTooltip:Show()
+  end
+  build(238, 461)
+  check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.5: erstes Bild mit alter Breite unsichtbar")
+  build(461, 461)
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.5: naechstes Bild mit richtiger Breite sichtbar")
+  build(238, 461)
+  runTimers()
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.5: ohne Neuaufbau spaetestens im naechsten Bild sichtbar")
+  GameTooltip.alpha = 1
+  build(461, 461)
+  check(GameTooltip.alpha == 1, "0.8.5: gleiche Breite, nichts verborgen")
+  GetTime = oldGT
+end
+
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") or l:find("Error") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")
