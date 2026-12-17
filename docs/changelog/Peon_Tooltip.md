@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.8
+
+Kurz: Der Tooltip eines Gegenstands flackert im Auktionshaus nicht mehr, wenn daneben Vergleichs-Tooltips offen sind.
+
+- 0.8.8 (17.12.2026, Fehler von KarloDerBaer: seit 0.8.6 flackert der Tooltip in der Liste des Auktionshauses):
+  - **Behoben, Folge von 0.8.6:** Viele Fenster frischen ihren Tooltip alle 0,2 Sekunden auf und rufen dabei `SetOwner` für denselben Besitzer erneut auf (`UpdateTooltip`, etwa im Auktionshaus). 0.8.6 hielt das für ein neues Öffnen und verbarg den Tooltip jedes Mal für zwei bis drei Bilder. Jetzt wird nur verborgen, wenn der Tooltip im Bild davor nicht zu sehen war oder einen anderen Besitzer hatte.
+  - Tests: `test_tooltip_items.lua` Abschnitt 20 ergänzt.
+
 ## 0.8.7
 
 Kurz: Der Tooltip eines Gegenstands bleibt im Berufsfenster beim Öffnen wirklich unsichtbar, bis er an seiner endgültigen Stelle steht.
