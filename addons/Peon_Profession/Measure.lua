@@ -1,9 +1,8 @@
 -- Peon_Profession - Measure.lua
--- Liest beim Oeffnen des Berufsfensters die erlernten Rezepte mit Farbe und Material (je Charakter in mod.db.known)
--- und misst (accountweit, nur lokal):
---   colors[recipeID][Farbe] = { von, bis }   bei welchen Stufen das Rezept orange (0), gelb (1), gruen (2), grau (3) war
---   ups[recipeID] = { von, bis }             bei welchen Stufen dieses Rezept wirklich Punkte gab
--- /prof messungen vergleicht das mit den Routen (Konzept Abschnitt 3, Punkt 3).
+-- Liest beim Oeffnen des Berufsfensters die erlernten Rezepte mit Farbe und Material (je Charakter in mod.db.known).
+-- Bis 0.11.0 mass es dazu Farben und Punkte je Rezept (colors, ups), verglich sie mit den Routen (/prof messungen)
+-- und meldete Meilensteine des Guides mit Ton. Das ist ab 0.12.0 mit den Guides entfernt (KarloDerBaer, 17.12.2026),
+-- die gemessenen Werte bleiben ungenutzt gespeichert.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -12,20 +11,10 @@ local mod = ns.mod
 local M = {}
 ns.Measure = M
 
-M.UP_WINDOW = 15   -- Sekunden: so lange gilt eine Herstellung als Ursache eines Punkts
 M.SETTLE = 0.4     -- ab 0.4.1: Sekunden Ruhe im Berufsfenster, bevor die Rezepte gelesen werden
-M.sig = {}         -- ab 0.4.1: [Beruf] = { sig, base } Rezept des Guides und Stufe der letzten Meldung
 
 local function Num(v) return type(v) == "number" and not Peon.IsSecret(v) end
 local function TS() return rawget(_G, "C_TradeSkillUI") end
-local function Now() return GetTime and GetTime() or 0 end
-
-local function Extend(t, k, v)
-    local r = t[k]
-    if type(r) ~= "table" then t[k] = { v, v }; return end
-    if v < r[1] then r[1] = v end
-    if v > r[2] then r[2] = v end
-end
 
 -- Offener Beruf: Schluessel (Skill-Linie), Stufe, Hoechstwert. nil bei fremden, Gilden- oder NPC-Berufen.
 function M.OpenProfession()
@@ -133,8 +122,7 @@ function M.ReadRecipe(id, info)
 end
 
 -- ab 0.4.1: Gehoert das Rezept zum Beruf? Beim Wechsel im Berufsfenster (etwa von Gifte zu Kochkunst) meldet das Spiel
--- schon den neuen Beruf, die Rezeptliste ist aber noch die alte. So landeten Gifte unter Kochkunst und der Guide schlug
--- "Sofort wirkendes Gift" als Ersatz vor. Rueckgabe: true, false (sicher ein anderer Beruf) oder nil (unbekannt).
+-- schon den neuen Beruf, die Rezeptliste ist aber noch die alte. So landeten Gifte unter Kochkunst. Rueckgabe: true, false (sicher ein anderer Beruf) oder nil (unbekannt).
 local function Matches(key, id, name)
     if Num(id) and id == key then return true end
     if type(name) == "string" and not Peon.IsSecret(name) and name ~= "" then
@@ -169,17 +157,17 @@ function M.Belongs(recipeID, key)
     return nil
 end
 
--- Alle erlernten Rezepte des offenen Berufs lesen, Farben messen
+-- Alle erlernten Rezepte des offenen Berufs lesen
 function M.ReadAll()
     local ts = TS()
     if not (ts and ts.GetAllRecipeIDs and ts.GetRecipeInfo) then return 0 end
-    local key, skill, max = M.OpenProfession()
+    local key, skill = M.OpenProfession()
     if not key then return 0 end
     local ok, ids = pcall(ts.GetAllRecipeIDs)
     if not ok or type(ids) ~= "table" then return 0 end
     local known = mod.db.known
     known[key] = type(known[key]) == "table" and known[key] or {}
-    local list, colors, n = known[key], mod.db.colors, 0
+    local list, n = known[key], 0
     -- ab 0.4.1: fremde Rezepte, die frueher hier gelandet sind, wieder entfernen
     M.foreign = 0
     for id in pairs(list) do
@@ -197,89 +185,15 @@ function M.ReadAll()
                 local rec = M.ReadRecipe(id, info)
                 list[id] = rec
                 n = n + 1
-                if skill and rec.c then
-                    colors[id] = type(colors[id]) == "table" and colors[id] or {}
-                    Extend(colors[id], rec.c, skill)
-                end
             end
         end
     end
     if ns.Codex then ns.Codex.Learned(key, list) end   -- ab 0.5.0: fuer den Codex, alle Charaktere
     if ns.Friends then ns.Friends.OwnChanged() end      -- ab 0.6.0: neuer Stand fuer Freunde
-    if skill then mod.char.skills[key] = skill end
     M.key, M.skill = key, skill
     M.readAt = GetTime and GetTime() or 0   -- ab 0.8.1: Craft.ReadAll liest nicht gleich noch einmal
     mod:Dbg(("Berufe: %d Rezepte gelesen (%s, Stufe %s, %d fremde verworfen)"):format(n, tostring(key), tostring(skill), M.foreign))
-    if skill then M.CheckMilestone(key, skill, max) end   -- neue Farben koennen das Rezept des Guides wechseln
     return n
-end
-
--- ab 0.4.1: Meilensteine. Wechselt das Rezept des Guides (Schritt zu Ende, Rezept nicht mehr orange oder gelb, ein
--- Ersatz kommt) oder ist der Hoechstwert erreicht, gibt es einen Ton und eine Chatzeile (Einstellung stepSound).
--- Kennung: Schritt und aktives Rezept. Text: was jetzt kommt.
-function M.GuideSig(key, skill, max)
-    local G = ns.Guide
-    if not (G and G.Route(key)) or not Num(skill) then return nil end
-    if Num(max) and max > 0 and max < 300 and skill >= max then
-        return "max" .. max, L.MILESTONE_MAX:format(ns.ProfName(key), max)
-    end
-    local step, i = G.CraftStepAt(key, skill)
-    if not step then return "done", L.MILESTONE_DONE:format(ns.ProfName(key), skill) end
-    local v = G.View(key, step, skill, i)
-    if not v then return nil end
-    if v.gather then
-        local names = {}
-        for _, id in ipairs(v.gather) do names[#names + 1] = ns.ItemName(id) or ("#" .. id) end
-        return "g" .. i, L.MILESTONE_GATHER:format(table.concat(names, ", "), v.to)
-    end
-    local _, rid, item = G.Active(v)
-    local spell = v.alt and v.alt.id or v.spell
-    local name = G.RecipeName(item, spell, v.alt and v.alt.rec or v.rec)
-    if not (v.item or v.spell or v.alt) then name = L.FREE_STEP end
-    if v.smelt and not v.alt then name = L.SMELT_ROW:format(name) end
-    return i .. ":" .. tostring(rid or item or "-"), L.MILESTONE_NEXT:format(name, v.to)
-end
-
-function M.CheckMilestone(key, skill, max)
-    local ok, sig, text = pcall(M.GuideSig, key, skill, max)
-    if not ok or not sig then return false end
-    local old = M.sig[key]
-    if not old then M.sig[key] = { sig = sig, base = skill }; return false end
-    local prev = old.sig
-    old.sig = sig
-    if prev == sig or skill <= old.base then return false end
-    old.base = skill   -- hoechstens eine Meldung je Stufe
-    M.Alert(text)
-    return true
-end
-
-function M.InitMilestones()
-    for _, p in ipairs(ns.ReadProfessions()) do
-        M.sig[p.key] = nil
-        M.CheckMilestone(p.key, p.skill, p.max)
-    end
-end
-
-M.SOUNDS = {
-    { key = "ready", kit = "READY_CHECK", id = 8960 },   -- id = Rueckfall, falls SOUNDKIT den Namen nicht kennt
-    { key = "raid", kit = "RAID_WARNING", id = 8959 },
-    { key = "tell", kit = "TELL_MESSAGE", id = 3081 },
-    { key = "levelup", kit = "LEVELUPSOUND", id = 888 },
-}
-
--- Ton (Kanal "Master" wie bei Broker) und Chatzeile. force = Probe aus den Optionen
-function M.Alert(text, force)
-    if not force and not mod.db.stepSound then return end
-    if text then mod:Print(text) end
-    if not PlaySound then return end
-    local key = mod.db.stepSoundKey or "ready"
-    for _, s in ipairs(M.SOUNDS) do
-        if s.key == key then
-            local id = (SOUNDKIT and SOUNDKIT[s.kit]) or s.id
-            pcall(PlaySound, id, "Master")
-            return
-        end
-    end
 end
 
 -- ab 0.4.1: /prof vergessen: gemerkte Rezepte dieses Charakters loeschen, beim naechsten Oeffnen neu lesen
@@ -295,32 +209,9 @@ function M.Forget()
     return n
 end
 
--- Herstellung merken (Ursache fuer den naechsten Punkt)
-function M.OnCast(unit, spellID)
-    if unit ~= "player" or not Num(spellID) then return end
-    for key, list in pairs(mod.db.known) do
-        if type(list) == "table" and list[spellID] then M.last = { id = spellID, key = key, t = Now() }; return end
-    end
-end
-
--- Stufen vergleichen: Punkt bekommen kurz nach einer Herstellung -> ups[recipeID] erweitern
+-- Stufe geaendert: Fenster und Leiste von Peon_Panel neu zeichnen
 function M.OnSkills()
-    local skills = mod.char.skills
-    for _, p in ipairs(ns.ReadProfessions()) do
-        local old = skills[p.key]
-        if type(old) == "number" and p.skill > old and p.skill - old <= 5 then
-            local l = M.last
-            if l and l.key == p.key and Now() - l.t <= M.UP_WINDOW then
-                Extend(mod.db.ups, l.id, old)
-                Extend(mod.db.ups, l.id, p.skill - 1)
-            end
-        end
-        if type(old) == "number" and p.skill > old then M.CheckMilestone(p.key, p.skill, p.max) end   -- ab 0.4.1
-        skills[p.key] = p.skill
-    end
     if ns.Window and ns.Window.IsOpen() then ns.Window.Refresh() end
-    if ns.CraftBar then ns.CraftBar.Update() end
-    if ns.Craft then ns.Craft.dirty = true end   -- Pfeil des Guides wandert mit der Stufe
     if ns.RefreshLauncher then ns.RefreshLauncher() end   -- Stufe in der Leiste von Peon_Panel
 end
 
@@ -331,9 +222,6 @@ function M.OnShow()
 end
 
 function M.Init()
-    for _, p in ipairs(ns.ReadProfessions()) do
-        if mod.char.skills[p.key] == nil then mod.char.skills[p.key] = p.skill end
-    end
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_SHOW", function() M.OnShow() end)
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_LIST_UPDATE", function()
         -- kommt oft hintereinander. Ab 0.4.1 erst lesen, wenn eine Weile Ruhe ist: Vorher las die Sperre "einmal je
@@ -343,48 +231,5 @@ function M.Init()
         local function Run() if token == M.token then M.OnShow() end end
         if C_Timer and C_Timer.After then C_Timer.After(M.SETTLE, Run) else Run() end
     end)
-    -- ab 0.4.1: Meilensteine erst ab hier, gemessen an der Stufe beim Einloggen
-    mod:Call("Meilensteine", M.InitMilestones)
-    pcall(mod.RegisterEvent, mod, "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID) M.OnCast(unit, spellID) end)
     pcall(mod.RegisterEvent, mod, "SKILL_LINES_CHANGED", function() mod:Call("Stufen", M.OnSkills) end)
-end
-
--- Abweichungen der Messungen von den Routen im Chat
-function M.Report()
-    local lines = {}
-    for _, key in ipairs(ns.ORDER) do
-        local known = ns.Guide.Known(key)
-        local used = {}
-        for _, s in ipairs(ns.Guide.Steps(key)) do   -- ab 0.4.0 mit Verhuetten
-            local id = ns.Guide.KnownFor(key, s)
-            id = id or s.spell
-            if id then
-                used[id] = true
-                -- Abweichung: im Schritt schon nicht mehr orange (gelb, gruen, grau gemessen) oder ueber das Ende hinaus orange
-                local col = mod.db.colors[id]
-                local name = ns.Guide.RecipeName(s.item, s.spell, known[id])
-                local worse
-                for c = 1, 3 do
-                    local r = col and col[c]
-                    if r and r[1] < s.to and r[2] >= s.from and (not worse or r[1] < worse[2]) then worse = { c, r[1] } end
-                end
-                if worse then
-                    lines[#lines + 1] = L.MEASURE_LINE:format(ns.ProfName(key), s.from, s.to, name, L.COLOR[worse[1]], worse[2])
-                end
-                local o = col and col[0]
-                if o and o[2] >= s.to then
-                    lines[#lines + 1] = L.MEASURE_LINE:format(ns.ProfName(key), s.from, s.to, name, L.COLOR[0], o[2])
-                end
-            end
-        end
-        for id, r in pairs(mod.db.ups) do
-            if known[id] and not used[id] and type(r) == "table" then
-                lines[#lines + 1] = L.MEASURE_UP:format(ns.ProfName(key), ns.Guide.RecipeName(known[id].out, id, known[id]), r[1], r[2])
-            end
-        end
-    end
-    mod:Print(L.MEASURE_HDR)
-    if #lines == 0 then mod:Print(L.MEASURE_NONE) end
-    for _, l in ipairs(lines) do mod:Print(l) end
-    return lines
 end

@@ -132,7 +132,7 @@ end
 function F.Own()
     local out = {}
     for _, p in ipairs(ns.ReadProfessions()) do
-        local ids = SortedIds(ns.Guide.Known(p.key))
+        local ids = SortedIds(ns.Known(p.key))
         if #ids > 0 and #ids <= F.MAX_IDS then out[p.key] = { s = p.skill, ids = ids, h = Hash(ids) } end
     end
     return out

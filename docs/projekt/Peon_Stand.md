@@ -1,6 +1,6 @@
 # Peon: Stand je Modul
 
-Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.8.0 / Warhorn 0.7.0 / Tribute 0.4.0.
+Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.0 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.12.0 / Warhorn 0.7.0 / Tribute 0.4.0.
 
 Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und was wirklich noch offen ist. Kurz halten, höchstens etwa 15 Zeilen je Modul.
 
@@ -180,17 +180,18 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Offen: Fenster „Einstellen“ übersichtlicher und im Peon-Design, Konzept `docs\konzepte\bags\Peon_Bags_Einstellen.md` (von KarloDerBaer angenommen am 02.12.2026). E1 in 0.18.0, E2 in 0.19.0, E3 und E4 in 0.20.0 gebaut. Liegt KarloDerBaer zur Prüfung vor.
 - Offen: Gildenbank speichern und zeigen (Ledger-Konzept S6, erst wenn mit einer Gildenbank prüfbar). Ledger 0.18.0 nutzt `ShowSaved` und `HasSaved` für Taschen und Bank.
 
-## Peon_Profession – 0.11.0 (Berufe)
+## Peon_Profession – 0.12.0 (Berufe)
 
 - Konzepte: `docs\konzepte\profession\Peon_Profession_Konzept.md`, `Peon_Profession_Codex.md`.
-- Dateien: siehe `Peon_Profession.toc`, dazu `Media\guide_arrow.tga` (aus `scripts\profession_media.js`). `Routes.lua` stammt aus `tools\plg_convert.lua` (MIT-Hinweis im Kopf) und wird von Hand gepflegt.
-- Reiter Guide, Route, Material, Verlauf, Codex. Kosten und Gewinn im Berufsfenster (`Craft.lua`, früher Broker), Leiste am Berufsfenster. Ab 0.8.1 fragt eine Rechnung jedes Material nur einmal (`Craft.memo`), ein Rezept, das das Spiel beim Lesen nicht meldet, wird nur einmal nachgelesen (`Craft.asked`).
+- Ab 0.12.0 ohne die Guides zum Leveln (KarloDerBaer, 17.12.2026): Profession hilft beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten.
+- Dateien: siehe `Peon_Profession.toc`. `CodexData.lua` (Rezepte mit Lernstufe und Material, Sammelgebiete, Lernstufen `ns.Learn`) stammt aus den früheren Routen (`tools\plg_convert.lua`, MIT-Hinweis im Kopf) und wird von Hand gepflegt.
+- Fenster Peon Berufe: links die Berufe, rechts der Codex, keine Reiter. Kosten und Gewinn im Berufsfenster (`Craft.lua`, früher Broker), Knopf „Peon Profession“ in der Titelleiste. Ab 0.8.1 fragt eine Rechnung jedes Material nur einmal (`Craft.memo`), ein Rezept, das das Spiel beim Lesen nicht meldet, wird nur einmal nachgelesen (`Craft.asked`).
 - Alt + Klick in der Tasche (`AltClick.lua`, ab 0.7.0): Entzaubern (Waffen und Rüstung ab grün) und Schlossknacken (verschlossene Kassetten, Schurke, auch im Feld „Wird nicht gehandelt“ des Handelsfensters) über einen sicheren Knopf an der Stelle des Platzes (nicht daran gehängt, Schicht DIALOG, wirkt beim Loslassen, ab 0.7.3). Debug-Zeilen zu Maus, Klick und Knopf mit `/peon debug profession`. Einstellung `altClick`.
-- SavedVariables: `PeonProfessionDB` (Konto): Einstellungen, Berufsfenster (`craft…`), Messungen `colors`, `ups`, Codex `nodes`, `recipes`, `teach`, `sold`, `npcs`. `PeonProfessionCharDB` (je Charakter): `sel`, `known`, `skills`, `target`, `friends` (Rezepte von Freunden und Gilde, höchstens 200, 30 Tage).
+- SavedVariables: `PeonProfessionDB` (Konto): Einstellungen, Berufsfenster (`craft…`), Codex `nodes`, `recipes`, `teach`, `sold`, `npcs`, `friends` (Rezepte von Freunden und Gilde, höchstens 200, 30 Tage). `PeonProfessionCharDB` (je Charakter): `sel`, `known`. Ungenutzt liegen seit 0.12.0: `colors`, `ups`, `windowTab`, `histDays`, `stepSound`, `stepSoundKey`, `craftBar`, `craftGuideMark`, je Charakter `skills` und `target`.
 - Braucht Peon API 18, für die Rezepte der Freunde API 24 (Dienst `recipes`). Nutzt Broker (Preise, Einkaufsliste), Ledger (Vorrat der Twinks), Fishing (`CatchZones`).
 - Berufsfenster ab 0.11.0 (Broker 0.189): Haken „Einkaufsliste“ statt Knopf mit Menü (`Craft.SetOnList`, `Craft.OnList`, über `broker:HasOrder`, `AddOrder`, `RemoveOrder`), Menge nur in Broker. Der Haken Twinks am Block entfällt, `craftTwinks` bleibt im Zahnrad für die Rechnung.
-- Optionsseite (ab 0.8.0, Leitfaden für Einstellungen): Reiter Allgemein und Anzeige. Kosten und Gewinn im Berufsfenster nur im Zahnrad am Block.
-- Befehle: `/prof`, `/prof optionen`, `/prof messungen`, `/prof pruefen`, `/prof vergessen`, `/prof stellen`, `/prof freunde`, `/prof altklick` (ab 0.8.2), `/peon profession`, `/peon debug profession`.
+- Optionsseite (ab 0.8.0, Leitfaden für Einstellungen): ab 0.12.0 ohne Reiter (Fenster öffnen, Minimap, alle Berufe, Alt + Klick, Knopf in der Titelleiste). Kosten und Gewinn im Berufsfenster nur im Zahnrad am Block.
+- Befehle: `/prof`, `/prof optionen`, `/prof pruefen`, `/prof vergessen`, `/prof stellen`, `/prof freunde`, `/prof altklick` (ab 0.8.2), `/peon profession`, `/peon debug profession`.
 - Offen (Fehlerbericht 89): Alt + Klick im Handel wählt das Feld direkt über `ClickTargetTradeButton`, das kann im Kampf Blizzards Aktionsleiste sperren. Vorerst nur Aufzeichnung (`altLog`, `/prof altklick`), KarloDerBaer möchte keine zwei Klicks. Tritt der Fehler wieder auf, wird die Aufzeichnung ausgewertet.
 - Offen: Gibt es in Forever `GetProfessionInfoByRecipeID` oder `GetTradeSkillLineForRecipe` (Ergebnis von `/prof pruefen`)? Als nächster Dienst über `Peon.Comm` die Sammelstellen (`nodes`, fremde Stellen getrennt von den eigenen). Anzeige auf Welt- und Minikarte zurückgestellt (KarloDerBaer, 17.11.2026).
 

@@ -1,5 +1,7 @@
 # Peon_Profession: Konzept Codex und Sammelstellen
 
+> **Hinweis (17.12.2026):** Die Guides sind ab Peon_Profession 0.12.0 entfernt. Was der Codex bisher aus den Routen der Guides nahm (Rezepte mit Lernstufe und Material, Gebiete für Erze, Kräuter und Leder), steht seitdem in `CodexData.lua`. Wo unten „Route“ oder „Guide“ als Quelle steht, ist diese Liste gemeint.
+
 Stand: 17.11.2026, abgestimmt mit KarloDerBaer (Abschnitt 7). Gebaut in Profession 0.5.0 mit Fishing 1.7.0. Der Datenaustausch zwischen Peon-Nutzern hat ein eigenes Konzept: `docs/konzepte/kern/Peon_Comm_Konzept.md`.
 
 ## 1. Idee
