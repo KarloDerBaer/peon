@@ -104,6 +104,15 @@ Gelegenheiten fallen in den kurzen Prüfungen nur zufällig auf und taugen nicht
 - **Kennzahl:** Einbrüche je Stunde beobachteter Zeit, unter 30 Min. vorläufig (grau).
 - **Anzeige:** Fokus Zeile „Langfristig“, Chancen und Beobachten Spalte „Einbr./Std.“ (in Beobachten statt Gekauft), Tooltips. In den Chancen stehen bei gleicher Bewegung die mit mehr Einbrüchen oben.
 
+## 8. Auswahl im Limitkauf ab 0.192.0 (KarloDerBaer 17.12.2026)
+
+Anlass: Limitkauf schlug Arkanitbarren vor (teuer, Nachschub, aber kein Einbruch) und hielt Gegenstände mit 0/0 in der Liste. Die Regeln aus 2.1 gelten weiter, die Reihenfolge ist neu:
+
+1. Gegenstände mit bekanntem Absatz unter **Absatz je Tag mindestens** (`qcMinSales`, Vorgabe 20 Stück) fallen weg. Ohne Wert vom Manager bleiben sie drin.
+2. **Gewinn je Stunde** (`QuickChances.Score`) nur nach sicherer Messung (ab 30 Min. über den Zeitraum der Gelegenheiten): Einbrüche je Stunde mal Menge je Einbruch mal Gewinn je Stück. Gewinn je Stück = üblicher Preis (Median der Tiefstpreise je Stunde) nach Abzug des Anteils des Hauses minus mittlerer Preis der gemerkten Einbrüche. Je Stunde zählen höchstens Absatz je Tag ÷ 24 Stück. Neuer Nachschub und die kurzen Prüfungen zählen nicht.
+3. Zwei Drittel der Plätze für Gegenstände mit Gewinn, mindestens 3 Plätze für ungemessene (nach Absatz, ohne Wert nach Menge). Gemessen ohne Gewinn steht ganz hinten.
+4. Spalte **Gewinn/Std.** in der Liste („-“ noch nicht sicher gemessen, „0“ kein Gewinn nach Gebühr).
+
 ## 5. Spätere Ideen (nicht umgesetzt, nur nach Zustimmung)
 
 1. Vorschläge, die schon beobachtet werden, mit einem Zeichen markieren.

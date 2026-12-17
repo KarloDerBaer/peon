@@ -2,6 +2,18 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.192.0
+
+Kurz: Chancen, Limitkauf schlägt jetzt nur Gegenstände vor, bei denen sich günstige Einbrüche nach der Gebühr des Auktionshauses lohnen und die sich wieder verkaufen. Teure Ware mit viel Nachschub, aber ohne Einbrüche (zum Beispiel Arkanitbarren), steht nicht mehr oben.
+Kurz: Neue Spalte „Gewinn/Std.“ zeigt, warum ein Gegenstand vorgeschlagen wird. Neue Einstellung „Absatz je Tag mindestens“ (Vorgabe 20 Stück).
+
+- 0.192.0 (17.12.2026, KarloDerBaer: „Warum werden Arkanitbarren beim Limitkauf vorgeschlagen?“):
+  - **Behoben, Auswahl der Limitkauf-Vorschläge** (`QuickChances.Score`, `QuickChances.Candidates`): Bis 0.191 rechnete der mögliche Gewinn je Stunde mit 5 % des Preises je Ereignis, zählte jedes zehnte neue Angebot als Ereignis und nahm ohne 30 Min. Beobachtung die kurzen Prüfungen (gut 10 Sekunden) hochgerechnet auf eine Stunde. Teure Ware mit Nachschub gewann so, ohne einen einzigen Einbruch. 5 % Gewinn fraß zudem schon der Anteil des Hauses. Jetzt zählen nur sicher gemessene Einbrüche je Stunde (ab 30 Min., `QuickStats.Get`) mal Menge je Einbruch mal Gewinn je Stück nach Gebühr (`QuickChances.DipGain`: üblicher Preis aus dem Median der Tiefstpreise je Stunde über den Zeitraum der Gelegenheiten, abzüglich Anteil des Hauses, minus mittlerer Preis der gemerkten Einbrüche, `QuickStats.DipStats`). Je Stunde zählen höchstens so viele Stück, wie sich wieder verkaufen (Absatz je Tag vom Manager ÷ 24). Neue Angebote und kurze Prüfungen zählen nicht mehr für den Gewinn.
+  - **Behoben, gemessen ohne Gewinn belegte Plätze:** Gegenstände ohne Einbruch oder ohne Gewinn nach Gebühr (Gewinn 0) stehen jetzt hinter den ungemessenen ganz unten. Vorher hielten sie die Plätze der gemessenen, und neue Gegenstände kamen nicht zum Prüfen.
+  - **Neu, Absatz je Tag mindestens** (`qcMinSales`, Vorgabe 20 Stück, Einstellungen der Chancen): Gegenstände mit bekanntem Absatz darunter fallen weg. Ohne Wert vom Manager bleiben sie drin. Die Plätze für ungemessene vergibt Broker nach Absatz, ohne Wert nach Menge.
+  - **Neu, Spalte Gewinn/Std.** im Unterreiter Limitkauf: „-“ heißt noch nicht 30 Min. beobachtet, „0“ kein Gewinn nach Gebühr.
+  - Tests: `test_broker.lua` (Gewinn nach Gebühr, Deckel durch den Absatz, Reihenfolge mit ungemessenen und Gewinn 0, Mindestabsatz, `DipStats`, Spalten, Fensterhöhe 1010).
+
 ## 0.191.0
 
 Kurz: In „Nach Rezept“ kannst du eine Zutat jetzt auch dann kaufen, wenn Broker sie selbst herstellen will. Der Knopf „Trotzdem kaufen“ fragt vorher nach.

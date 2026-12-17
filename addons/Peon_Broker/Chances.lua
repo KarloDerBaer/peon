@@ -599,6 +599,10 @@ function C.Build(c)
             -- ab 0.122: Gelegenheiten langfristig (QuickStats.lua)
             { key = "dips", title = L.QS_COL, width = 74, align = "RIGHT",
               format = function(_, r) return ns.QuickStats.Cell(r.key) end },
+            -- ab 0.192: moeglicher Gewinn je Stunde nach Gebuehr (QuickChances.Score), "-" = noch nicht sicher gemessen
+            { key = "gain", title = L.QC_COL_GAIN, width = 84, align = "RIGHT",
+              format = function(v) return v and (v > 0 and Money(v) or (GREY .. "0|r")) or (GREY .. "-|r") end,
+              sort = function(r) return r.gain or -1 end },
             { key = "baits", title = L.QC_COL_BAITS, width = 80, align = "RIGHT",
               format = function(v) return (v and v > 0) and (GOLD .. tostring(v) .. "|r") or "" end },
             { key = "state", title = L.CH_COL_STATE, width = 110, align = "RIGHT",

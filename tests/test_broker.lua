@@ -3830,7 +3830,7 @@ end)()
   end
   local more, pkg
   for _, c in ipairs(f.controls) do if c.row[2] == "chancesMore" then more = c end; if c.row[2] == "chancesTabPkg" then pkg = c end end
-  check(reserve and notify and more == nil and pkg == nil and f.h == 960, "0.105/0.140/0.182: ein Fenster fuer Chancen und Radar, Unterreiter einzeln statt Weitere Chancen, ohne Pakete (Hoehe " .. tostring(f.h) .. ")")
+  check(reserve and notify and more == nil and pkg == nil and f.h == 1010, "0.105/0.140/0.182/0.192: ein Fenster fuer Chancen und Radar, Unterreiter einzeln statt Weitere Chancen, ohne Pakete (Hoehe " .. tostring(f.h) .. ")")
   local vendor, spec
   for _, c in ipairs(f.controls) do
     if c.row[2] == "radarVendorOn" then vendor = c end
@@ -5767,10 +5767,40 @@ end)()
   do
     local keepCount, keepRes, keepQS = mod.db.qcCount, QC.res, ns.QuickStats.Get
     mod.db.qcCount = 4
-    ns.QuickStats.Get = function(key) if key == 7995 then return { sure = true, perHour = 6, baitsPerHour = 0 } end end
-    check(QC.Score(7995, 300) == 90 and QC.Score(7991, 500) == nil, "0.177.0: 6 Einbrueche je Std. mal 5 % von 3s = 90 Kupfer, ungemessen nil")
+    -- ab 0.192: Gewinn je Std. nach Gebuehr aus sicher gemessenen Einbruechen, gedeckelt durch den Absatz
+    local QS, G = ns.QuickStats, ns.Pages
+    local keepLow, keepDip, keepSales = QS.LowStats, QS.DipStats, G.SalesPerDay
+    local dipP, sales = 250, {}
+    QS.Get = function(key)
+      if key == 7995 then return { sure = true, perHour = 6, baitsPerHour = 0 } end
+      if key == 7993 then return { sure = true, perHour = 0, baitsPerHour = 0 } end   -- wie Arkanitbarren: kein Einbruch
+      if key == 7991 then return { sure = false, perHour = 50, baitsPerHour = 0 } end   -- unter 30 Min.: ungemessen
+    end
+    QS.LowStats = function(key) if key == 7995 then return 300, 320 end end
+    QS.DipStats = function(key) if key == 7995 then return dipP, 4, 3 end end
+    G.SalesPerDay = function(key) return sales[key] end
+    QC.res = {}
+    check(QC.Score(7995, 300) == 840 and QC.Score(7991, 500) == nil and QC.Score(7993, 800) == 0,
+      "0.192.0: 6 Einbrueche je Std. x 4 Stueck x (3s - 5 % - 2s 50c) = 840 Kupfer, unter 30 Min. nil, ohne Einbruch 0: "
+      .. tostring(QC.Score(7995, 300)))
+    sales[7995] = 48
+    check(QC.Score(7995, 300) == 70, "0.192.0: hoechstens der Absatz je Stunde (2 Stueck x 35c)")
     QC.Candidates(true)
-    check(keys() == "7995,7991,7993", "0.177.0: Restgut mit Einbruechen zuerst, dann nach Menge: " .. keys())
+    check(keys() == "7995,7991,7993", "0.192.0: mit Gewinn zuerst, dann ungemessene, gemessen ohne Gewinn zuletzt: " .. keys())
+    sales[7991] = 10
+    QC.Candidates(true)
+    check(keys() == "7995,7993", "0.192.0: Absatz unter 20 je Tag faellt weg: " .. keys())
+    sales[7991], dipP = nil, 290
+    QC.Candidates(true)
+    check(QC.Score(7995, 300) == 0 and keys() == "7991,7993,7995", "0.192.0: Einbruch ohne Gewinn nach Gebuehr zaehlt nicht: " .. keys())
+    QS.LowStats, QS.DipStats, G.SalesPerDay = keepLow, keepDip, keepSales
+    -- QuickStats.DipStats: Mittel der gemerkten Einbrueche
+    local st = QS.Store(true)
+    local keepSt = st[7995]
+    st[7995] = { [QS.Today()] = { s = 0, e = 2, b = 0, f = 0, dl = { { p = 200, q = 4, t = 1 }, { p = 300, q = 6, t = 2 } } } }
+    local mp, mq, mn = QS.DipStats(7995)
+    check(mp == 250 and mq == 5 and mn == 2 and QS.DipStats(7993) == nil, "0.192.0: DipStats mittlerer Preis 250, Menge 5, 2 Einbrueche")
+    st[7995] = keepSt
     ns.QuickStats.Get = keepQS
     mod.db.qcCount = keepCount
     QC.Candidates(true)
@@ -5851,8 +5881,8 @@ end)()
   if C.qlist then
     local t = {}
     for _, c in ipairs(C.qlist.o.columns) do t[#t + 1] = plain(c.title) end
-    check(table.concat(t, ",") == "Gegenstand,Günstigster,Menge,Zu / Ab je Min.,Markt,Einbr./Std.,Lockangebote,Zustand" and C.tabs and #C.tabs == 4,
-      "0.119: vier Unterreiter (ab 0.127 Markttausch, ab 0.182 ohne Pakete), Liste Schnellkauf mit eigenen Spalten: " .. table.concat(t, ","))
+    check(table.concat(t, ",") == "Gegenstand,Günstigster,Menge,Zu / Ab je Min.,Markt,Einbr./Std.,Gewinn/Std.,Lockangebote,Zustand" and C.tabs and #C.tabs == 4,
+      "0.119: vier Unterreiter (ab 0.127 Markttausch, ab 0.182 ohne Pakete, ab 0.192 Gewinn/Std.), Liste Schnellkauf mit eigenen Spalten: " .. table.concat(t, ","))
   end
   -- Menue
   local made = {}

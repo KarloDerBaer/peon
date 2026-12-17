@@ -176,6 +176,28 @@ function QS.LastDip(key, secs, minQty)
     return best.p, best.t, best.q
 end
 
+-- ab 0.192 (KarloDerBaer 17.12.2026, Auswahl im Limitkauf): Mittel der gemerkten Einbrueche ueber quickStatDays.
+-- Rueckgabe mittlerer Preis, mittlere neue Menge, Anzahl oder nil (keiner gemerkt)
+function QS.DipStats(key)
+    local st = QS.Store(false)
+    local days = st and key ~= nil and st[key]
+    if type(days) ~= "table" then return nil end
+    local today, n = QS.Today(), QS.Days()
+    local sp, sq, cnt = 0, 0, 0
+    for day, d in pairs(days) do
+        local age = type(day) == "number" and today - day or n
+        if age >= 0 and age < n and type(d) == "table" and type(d.dl) == "table" then
+            for _, x in ipairs(d.dl) do
+                if Num(x.p) and x.p > 0 then
+                    sp, sq, cnt = sp + x.p, sq + (Num(x.q) and x.q or 0), cnt + 1
+                end
+            end
+        end
+    end
+    if cnt == 0 then return nil end
+    return sp / cnt, sq / cnt, cnt
+end
+
 -- Einbruch in Abfrage s gegenueber prev? ref = Tiefstpreis davor (ab 0.124, Vorgabe Tiefstpreis von prev).
 -- Rueckgabe Preisstufe oder nil
 function QS.Dip(prev, s, ref)
