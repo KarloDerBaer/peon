@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.3
+
+Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster nicht mehr hin und her, wenn daneben Vergleichs-Tooltips offen sind.
+
+- 0.8.3 (17.12.2026, Fehler von KarloDerBaer, ausgewertet mit der Aufnahme `/ttp vergleich`):
+  - **Behoben, Ursache gemessen:** Passen die Vergleichs-Tooltips nicht neben den Gegenstands-Tooltip, schiebt Blizzard ihn mit `SetAnchorType(Art, Versatz)` zur Seite (`TooltipComparisonManager:AnchorShoppingTooltips`). Den Versatz rechnet Blizzard von der aktuellen Stelle aus, setzt ihn aber als neuen Gesamtversatz. Das Berufsfenster baut den Tooltip in jedem Bild neu auf, ohne ihn neu zu verankern. Die Aufnahme zeigt darum abwechselnd Versatz -272 (Tooltip 272 Punkte nach links) und im nächsten Bild fast 0 (wieder zurück), weil nach dem Verschieben ein Rest unter einem Punkt bleibt. Jetzt rechnet Peon_Tooltip während des Anordnens den Versatz zum bisherigen dazu, ein Rest unter einem Punkt ändert nichts. Andere Aufrufe von `SetAnchorType` bleiben unverändert, `SetOwner` beginnt wieder bei 0. Gilt für `GameTooltip` und `ItemRefTooltip`.
+  - Die Änderung aus 0.8.1 (kein `Show` beim Anordnen) war nicht die Ursache, sie bleibt, weil Blizzard dort selbst auch kein `Show` aufruft. `/ttp vergleich` bleibt für die Fehlersuche.
+  - Tests: `test_tooltip_items.lua` Abschnitt 19 (spielt das Hin und Her aus der Aufnahme nach).
+
 ## 0.8.2
 
 Kurz: Neuer Befehl /ttp vergleich. Er zeichnet für die Fehlersuche 3 Sekunden lang auf, wo Gegenstands- und Vergleichs-Tooltips stehen.

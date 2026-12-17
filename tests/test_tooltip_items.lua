@@ -635,6 +635,50 @@ do
   PeonTooltipDB.itemHidden["b:desc"] = nil
 end
 
+-- 19) 0.8.3: Blizzard schiebt den Gegenstands-Tooltip fuer den Vergleich mit SetAnchorType zur Seite. Den Versatz
+--     rechnet Blizzard von der aktuellen Stelle aus, setzt ihn aber als Gesamtversatz. Baut das Berufsfenster den
+--     Tooltip in jedem Bild neu auf, sprang er: -272, fast 0, -272 ... (Aufnahme /ttp vergleich, 17.12.2026).
+do
+  local now = 1000
+  local oldGT = GetTime
+  GetTime = function() return now end
+  -- Nachbau: Lage = Symbol + Versatz auf ganze Punkte gerundet, Bildschirm 2293, Tooltip 461, Vergleiche 499
+  local calls = {}
+  GameTooltip.SetOwner = function(self, owner, a, x, y) self.off = x or 0 end
+  GameTooltip.SetAnchorType = function(self, a, x, y) self.off = x or 0; calls[#calls + 1] = x end
+  local function L() return math.floor(1605.4 + (GameTooltip.off or 0) + 0.5) end
+  TooltipComparisonManager = { AnchorShoppingTooltips = function(self)
+    local slide = 2293 - (L() + 461.3 + 499)   -- Breite mit Nachkommastellen, Lage auf ganze Punkte: Rest bleibt
+    if slide ~= 0 then GameTooltip:SetAnchorType("ANCHOR_RIGHT", slide, 0) end
+  end }
+  local function frame()
+    now = now + 1
+    ShoppingTooltip1:ClearLines()             -- Blizzard baut den Vergleich neu auf (SetItemTooltip)
+    TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+    return L()
+  end
+  -- ohne Peon_Tooltip: springt
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  local raw = {}
+  for i = 1, 4 do raw[i] = frame() end
+  check(raw[1] ~= raw[2] and raw[1] == raw[3] and raw[2] == raw[4], "0.8.3: Vorbedingung - Blizzard allein springt (" .. table.concat(raw, " ") .. ")")
+  -- mit Peon_Tooltip: bleibt stehen
+  ns.HookCompareAnchor()
+  check(ns.compareHooked, "0.8.3: Haken an Blizzards Anordnen gesetzt")
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  local pos = {}
+  for i = 1, 6 do pos[i] = frame() end
+  check(pos[1] == 1333 and pos[2] == 1333 and pos[6] == 1333, "0.8.3: Tooltip bleibt an einer Stelle (" .. table.concat(pos, " ") .. ")")
+  -- ausserhalb des Anordnens gilt der Versatz wie gesetzt
+  now = now + 1
+  GameTooltip:SetAnchorType("ANCHOR_RIGHT", 5, 0)
+  check(GameTooltip.off == 5, "0.8.3: anderer Aufruf von SetAnchorType bleibt unveraendert")
+  -- neuer Besitzer: Versatz beginnt wieder bei 0
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  check(frame() == 1333 and frame() == 1333, "0.8.3: nach SetOwner wieder einmal verschoben und stabil")
+  GetTime = oldGT
+end
+
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") or l:find("Error") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")

@@ -24,6 +24,11 @@
 --     TooltipComparisonManager:AnchorShoppingTooltips auf und liest gleich danach ihre Breite. Wird dort
 --     geordnet, ruft Peon_Tooltip kein Show auf (wie Blizzard selbst nach den Vergleichszeilen). Vorher
 --     sprang der Gegenstands-Tooltip im Berufsfenster, das den Tooltip in jedem Bild neu aufbaut.
+--  8. Verschieben fuer den Vergleich (ab 0.8.3): Passen die Vergleichs-Tooltips nicht neben den Gegenstands-
+--     Tooltip, schiebt Blizzard ihn mit SetAnchorType(Art, Versatz) zur Seite. Den Versatz rechnet Blizzard von
+--     der aktuellen Stelle aus, setzt ihn aber als neuen Gesamtversatz. Wird der Tooltip in jedem Bild neu
+--     aufgebaut (Berufsfenster), springt er so hin und her: -272, dann fast 0, dann wieder -272 (Aufnahme
+--     /ttp vergleich, 17.12.2026). Peon_Tooltip rechnet den Versatz waehrend des Anordnens zum bisherigen dazu.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -342,12 +347,72 @@ local function OnAddLine(tt)
     end
 end
 
+---------------------------------------------------------------------------
+-- Verschieben fuer den Vergleich (ab 0.8.3, siehe 8. oben)
+---------------------------------------------------------------------------
+local SHOPPING = { ShoppingTooltip1 = true, ShoppingTooltip2 = true,
+    ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true }
+local offsets = setmetatable({}, { __mode = "k" })   -- Tooltip -> { x, y }, zuletzt gesetzter Versatz
+local anchorAt                                       -- GetTime(), solange Blizzard die Vergleiche anordnet
+local fixing = false
+
+local function Now() return GetTime and GetTime() or 0 end
+local function Num(v) return type(v) == "number" and not IsSecret(v) end
+
+-- Vergleichs-Tooltip wird geleert oder gezeigt: Blizzard ordnet gleich an (bis AnchorShoppingTooltips fertig ist)
+local function MarkCompare(tt)
+    local name = tt and tt.GetName and tt:GetName()
+    if name and SHOPPING[name] then anchorAt = Now() end
+end
+ns.ItemMarkCompare = MarkCompare
+
+local function OnSetOwner(tt, _, _, x, y)
+    offsets[tt] = { x = Num(x) and x or 0, y = Num(y) and y or 0 }
+end
+
+local function OnSetAnchorType(tt, a, x, y)
+    if fixing then return end
+    if not (Num(x) or x == nil) or not (Num(y) or y == nil) then offsets[tt] = nil return end
+    x, y = x or 0, y or 0
+    local prev = offsets[tt]
+    if not (prev and anchorAt and anchorAt == Now()) then
+        offsets[tt] = { x = x, y = y }
+        return
+    end
+    -- Blizzard meint den Versatz von der aktuellen Stelle aus, unter einem Punkt ist es nur Rundung
+    local nx, ny = prev.x, prev.y
+    if math.abs(x) >= 1 or math.abs(y) >= 1 then nx, ny = prev.x + x, prev.y + y end
+    offsets[tt] = { x = nx, y = ny }
+    if nx ~= x or ny ~= y then
+        fixing = true
+        local ok, err = pcall(tt.SetAnchorType, tt, a, nx, ny)
+        fixing = false
+        if not ok then mod:ReportError("Vergleich", err) end
+    end
+end
+
+function ns.HookCompareAnchor()
+    if ns.compareHooked then return end
+    local M = rawget(_G, "TooltipComparisonManager")
+    if type(M) ~= "table" or type(M.AnchorShoppingTooltips) ~= "function" then return end
+    ns.compareHooked = true
+    hooksecurefunc(M, "AnchorShoppingTooltips", function() anchorAt = nil end)
+    for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+        local tt = _G[n]
+        if tt and type(tt.SetAnchorType) == "function" and type(tt.SetOwner) == "function" then
+            hooksecurefunc(tt, "SetOwner", OnSetOwner)
+            hooksecurefunc(tt, "SetAnchorType", OnSetAnchorType)
+        end
+    end
+end
+
 local function HideSeps(rec)
     for _, tex in ipairs(rec.seps) do tex:Hide() end
 end
 
 -- Tooltip wird geleert: Schrift/Umbruch der veraenderten Zeilen zuruecksetzen, Zustand neu
 local function OnCleared(tt)
+    MarkCompare(tt)
     local rec = recs[tt]
     if not rec then return end
     local name = tt:GetName()
@@ -944,6 +1009,7 @@ local function HookTooltip(tt)
     if type(tt.SetShown) == "function" then
         hooksecurefunc(tt, "SetShown", function(t, shown)
             if shown == false then return end
+            MarkCompare(t)
             ArrangePending(t, true)
         end)
     end
@@ -976,6 +1042,8 @@ mod:On("LOGIN", function()
     BuildTypeNames()
     BuildPatterns()
     ns.ItemEnsureOrder()
+    local okC, errC = pcall(ns.HookCompareAnchor)
+    if not okC then mod:ReportError("Vergleich", errC) end
     local TDP = TooltipDataProcessor
     if not (TDP and Enum and Enum.TooltipDataType) then return end
     local function tracked(tt) return tt and recs[tt] ~= nil end
