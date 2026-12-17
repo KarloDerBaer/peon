@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.6
+
+Kurz: Der Tooltip eines Gegenstands erscheint im Berufsfenster gleich an seiner endgültigen Stelle, die Vergleichs-Tooltips springen nicht mehr von einer Seite auf die andere.
+
+- 0.8.6 (17.12.2026, Fehler von KarloDerBaer: mit 0.8.5 springt es weiter, neue Aufnahme mit `/ttp vergleich`):
+  - **Behoben, Ursache gemessen:** Nicht nur die Breite stimmt im ersten Bild nicht. Blizzard setzt die Vergleichs-Tooltips beim Öffnen zuerst rechts neben den Tooltip und ein bis zwei Bilder später links davon, auch ohne vorigen Tooltip. Weil das Berufsfenster in jedem Bild neu aufbaut, sieht man diesen Seitenwechsel als Sprung. Jetzt bleiben Tooltip und Vergleichs-Tooltips nach dem Öffnen unsichtbar (Alpha 0), bis ihre Lage zwei Bilder lang gleich ist, höchstens 8 Bilder. Das sind meist zwei bis drei Bilder, kaum sichtbar. Geschlossene Tooltips bekommen ihre Alpha sofort zurück. Das Verbergen aus 0.8.5 (nur bei anderer Breite) ist darin aufgegangen.
+  - Tests: `test_tooltip_items.lua` Abschnitt 20 neu gefasst.
+
 ## 0.8.5
 
 Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster auch dann nicht mehr kurz, wenn vorher ein anderer Tooltip offen war.
