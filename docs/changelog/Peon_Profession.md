@@ -2,18 +2,56 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
-## 0.12.0
+## 0.15.0
 
-Kurz: Neuer Reiter „Abklingzeiten“: Er zeigt für alle deine Charaktere, wann Rezepte mit Abklingzeit (zum Beispiel Transmutationen) wieder bereit sind.
+Kurz: Neu im Fenster Peon Berufe: Der Knopf „Abklingzeiten“ neben „Rezepte“ und „Farming“ zeigt für alle deine Charaktere, wann Rezepte mit Abklingzeit (zum Beispiel Transmutationen) wieder bereit sind.
 Kurz: Wird ein Rezept wieder bereit, meldet Profession es im Chat mit Ton, auch für Twinks. In den Einstellungen geht die Meldung zusätzlich in der Bildschirmmitte.
 
-- 0.12.0 (17.12.2026, Konzept `Peon_Profession_Cooldowns.md`, KarloDerBaer):
+- 0.15.0 (17.12.2026, Konzept `Peon_Profession_Cooldowns.md`, KarloDerBaer):
   - **Neu, Abklingzeiten erkennen** (`Cooldowns.lua`): beim Lesen des Berufsfensters (`C_TradeSkillUI.GetRecipeCooldown`, Dauer aus `GetSpellBaseCooldown`), nach dem Herstellen (alle Rezepte mit Abklingzeit des Charakters, so stimmen geteilte Abklingzeiten) und beim Einloggen (Abklingzeit des Zaubers). Gespeichert als Uhrzeit für das ganze Konto (`cdRecipes`, `cds`).
-  - **Neu, Reiter Abklingzeiten:** je Rezept und Charakter eine Zeile mit Beruf, Dauer, Bereit (bereit, in 38 Min., um 15:40, morgen 09:15, unbekannt) und einem Knopf für die Meldung (`cdBell`). Bereite oben.
-  - **Neu, Meldung** (`Cooldowns.Check`, alle 30 Sek.): Chatzeile mit dem Ton der Meilensteine, auch für Twinks. Beim Einloggen fasst Profession mehrere zusammen. Einstellungen unter Allgemein: Meldung (an), Auch für Twinks (an), Zusätzlich in der Bildschirmmitte (aus).
+  - **Neu, Abklingzeiten im Fenster** (dritter Knopf in der Leiste des Codex, `codexMode` „cooldowns“, seit 0.12.0 hat das Fenster keine Reiter mehr): je Rezept und Charakter eine Zeile mit Beruf, Dauer, Bereit (bereit, in 38 Min., um 15:40, morgen 09:15, unbekannt) und einem Knopf für die Meldung (`cdBell`). Bereite oben.
+  - **Neu, Meldung** (`Cooldowns.Check`, alle 30 Sek.): Chatzeile mit dem Ton der Bereitschaftsabfrage, auch für Twinks. Beim Einloggen fasst Profession mehrere zusammen. Einstellungen unter Allgemein: Meldung (an), Auch für Twinks (an), Zusätzlich in der Bildschirmmitte (aus).
   - **Neu, Schnittstelle für Broker:** `mod:Cooldown(r)`, `mod:CraftsUntil(r, bis, nurIch)`. `mod:RecipeFor` liefert zusätzlich `names` (ohne Regelsatz), `profName` und `cd`.
   - **Neu, `/prof pruefen`** nennt die Funktionen des Spiels für Abklingzeiten und die Werte der bekannten Rezepte. `/prof vergessen` nimmt auch die Abklingzeiten des Charakters heraus.
-  - Tests: `test_profession.lua` (Erkennen, Uhrzeit, Twinks, CraftsUntil, Texte, Meldung mit Glocke und Twinks, Reiter, Prüfung, vergessen).
+  - Tests: `test_profession.lua` (Erkennen, Uhrzeit, Twinks, CraftsUntil, Texte, Meldung mit Glocke und Twinks, Knopf im Codex, Prüfung, vergessen).
+
+## 0.14.0
+
+Kurz: Der Haken „Einkaufsliste“ im Berufsfenster sieht jetzt genauso aus wie „Rezept listen“ daneben.
+
+- 0.14.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Geändert, Aussehen des Hakens Einkaufsliste** (`Craft.StyleListCheck`): Größe, Bilder des Kastens und Schrift samt Farbe und Abstand der Beschriftung kommen einmal von Forevers Haken „Rezept listen“. Ohne diesen Haken bleibt das bisherige Aussehen.
+  - Tests: Aussehen übernommen (`test_profession.lua`).
+
+## 0.13.0
+
+Kurz: Im Berufsfenster steht der Haken „Rezept listen“ jetzt oben neben „Einkaufsliste“. Der Hinweis „Herstellen bringt mehr“ steht über der Materialliste, und die Materialliste klappst du mit einem Klick auf und zu.
+
+- 0.13.0 (17.12.2026, Wünsche von KarloDerBaer):
+  - **Geändert, Haken „Rezept listen“ in der Titelzeile des Blocks** (`Craft.FindListButton`, `Craft.PlaceListButton`, `Craft.RestoreListButton`): Forevers Haken lag unten im Rezept und wurde von der Materialliste überdeckt. Er rückt hinter „Einkaufsliste“. Gefunden wird er als sichtbarer Haken unter den Reagenzien, nur sein Anker ändert sich. Ist der Block aus, kommt er an den alten Platz zurück. Die Scrollbar richtet sich nicht mehr nach ihm.
+  - **Geändert, Hinweis über der Materialliste:** „Herstellen bringt mehr“ oder „Material verkaufen bringt mehr“ steht jetzt unter Kosten, Ertrag, Gewinn und scrollt nicht mit. Die Höhe richtet sich nach dem Umbruch, vorher konnte ein zweizeiliger Hinweis überstehen.
+  - **Neu, Materialliste auf- und zuklappbar** (`craftMatOpen`, Standard zu): Kopfzeile „Material (Anzahl)“ mit Plus und Minus, zugeklappt steht rechts die Summe der Kosten. Die Wahl wird gemerkt.
+  - Tests: zugeklappt mit Summe, Klick klappt auf, Hinweis über der Liste, Haken hinter Einkaufsliste und zurück (`test_profession.lua`).
+
+## 0.12.0
+
+Kurz: Die Guides zum Leveln der Berufe sind entfernt. Profession hilft jetzt beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten. Das Fenster Peon Berufe zeigt den Codex.
+Kurz: Im Berufsfenster scrollt die Materialliste jetzt, statt über die Knöpfe zu laufen. In der Rezeptliste sind die Namen nach Gewinn gefärbt, den Betrag siehst du, wenn du mit der Maus über das Rezept fährst.
+
+- 0.12.0 (17.12.2026, Entscheidung und Wünsche KarloDerBaer):
+  - **Entfernt, Guides:** Reiter Guide und Route, Zielstufe und die Knöpfe „Auf Einkaufsliste: Schritt“ und „bis Ziel“ (`Guide.lua`, `Window.lua`). Das Fenster hat keine Reiter mehr und zeigt den Codex.
+  - **Entfernt, Reiter Material und Verlauf** (`History.lua`, in `Prices.lua` Vorrat, Verlauf und Einkaufsliste). Beide rechneten über den Plan bis zur Zielstufe.
+  - **Entfernt, Leiste über dem Berufsfenster** mit dem nächsten Rezept des Guides und die Einstellung dazu (`CraftBar.lua`). Der Knopf „Peon Profession“ in der Titelleiste bleibt.
+  - **Entfernt, grüner Pfeil** am Rezept des Guides in der Rezeptliste mit Schalter im Zahnrad (`Craft.lua`, `Media\guide_arrow.tga`, `scripts/profession_media.js`).
+  - **Entfernt, Ton und Chatzeile bei Meilensteinen** und damit der Reiter Anzeige der Einstellungen (`Measure.lua`, `Options.lua`).
+  - **Entfernt, Messungen** von Farben und Punkten je Rezept und `/prof messungen` (`Measure.lua`).
+  - **Entfernt, Hinweise auf Bücher für den Rang Experte** (`Books.lua`). Wegpunkte für den Codex bleiben.
+  - **Geändert, Codex-Daten:** Rezepte mit Lernstufe und Material sowie Gebiete für Erze, Kräuter und Leder stehen jetzt in `CodexData.lua` (vorher `Routes.lua`), ohne Mengen zum Leveln. In Farming heißt die Quelle „ab Stufe …“ statt „Guide ab …“, im Rezept-Tooltip „Gibt Punkte ab etwa …“.
+  - **Geändert:** `mod:Step` liefert immer nil. Gespeicherte Werte der Guides (Zielstufen, Messungen, Einstellungen) bleiben ungenutzt liegen.
+  - **Behoben, Materialliste lief aus dem Fenster** (`Craft.BlockRoom`, `Craft.FitBody`): Bei Rezepten mit vielen Materialien schob der Block unter den Reagenzien seine Zeilen über die Knöpfe „Erstellen“ und „Alle erstellen“. Zeilen, Gesamt und Hinweis liegen jetzt in einem Bereich mit Bildlauf. Reicht der Platz bis zu den Knöpfen nicht, bekommt er eine Scrollbar. Ergebniszeile und Spaltenköpfe bleiben stehen.
+  - **Behoben, Nummer statt Name beim Material** (`Craft.MatLabel`, `Craft.OnItemInfo`): Kannte das Spiel einen Gegenstand noch nicht, blieb „#Nummer“ stehen. Sobald das Spiel den Namen nachlädt (`GET_ITEM_INFO_RECEIVED`), zeichnet sich der Block neu, ohne alles neu zu rechnen.
+  - **Geändert, Gewinn in der Rezeptliste** (`Craft.NameColor`, `Craft.DecorateRow`, Wahl KarloDerBaer): Der Betrag rechts überdeckte lange Rezeptnamen. Jetzt ist der Name gefärbt (grün Gewinn, rot Verlust, orange: Material zu verkaufen bringt mehr), der Betrag erscheint nur, solange die Maus über der Zeile ist, und der Name endet dann vor dem Betrag. Welche Rezepte gefärbt werden, bestimmen die Einstellungen wie bisher. Ausgeschaltet bekommt der Name seine Farbe vom Spiel zurück. Der Haken heißt jetzt „Rezeptnamen nach Gewinn färben“.
+  - Tests: Guide, Leiste, Pfeil und Meilensteine sind weg, Codex-Daten gültig, Verhütten bleibt im Codex, Optionsseite ohne Reiter, Scrollbar nur bei zu wenig Platz, Knopf neben dem Block zählt nicht, Name nachgeladen ohne Neurechnung, Farbe, Betrag beim Überfahren, Farbe zurück beim Ausschalten (`test_profession.lua`).
 
 ## 0.11.0
 

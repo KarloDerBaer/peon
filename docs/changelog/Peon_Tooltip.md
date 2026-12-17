@@ -2,6 +2,71 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.8
+
+Kurz: Der Tooltip eines Gegenstands flackert im Auktionshaus nicht mehr, wenn daneben Vergleichs-Tooltips offen sind.
+
+- 0.8.8 (17.12.2026, Fehler von KarloDerBaer: seit 0.8.6 flackert der Tooltip in der Liste des Auktionshauses):
+  - **Behoben, Folge von 0.8.6:** Viele Fenster frischen ihren Tooltip alle 0,2 Sekunden auf und rufen dabei `SetOwner` für denselben Besitzer erneut auf (`UpdateTooltip`, etwa im Auktionshaus). 0.8.6 hielt das für ein neues Öffnen und verbarg den Tooltip jedes Mal für zwei bis drei Bilder. Jetzt wird nur verborgen, wenn der Tooltip im Bild davor nicht zu sehen war oder einen anderen Besitzer hatte.
+  - Tests: `test_tooltip_items.lua` Abschnitt 20 ergänzt.
+
+## 0.8.7
+
+Kurz: Der Tooltip eines Gegenstands bleibt im Berufsfenster beim Öffnen wirklich unsichtbar, bis er an seiner endgültigen Stelle steht.
+
+- 0.8.7 (17.12.2026, Fehler von KarloDerBaer: mit 0.8.6 springt es weiter, die Aufnahme zeigt die erwartete Lage, die Vergleiche wechseln im zweiten oder dritten Bild die Seite):
+  - **Behoben:** `Show` setzt die Alpha eines Tooltips wieder auf 1. Das Berufsfenster ruft `Show` in jedem Bild auf, darum wirkte das Verbergen aus 0.8.6 nur bis zum nächsten Neuaufbau. Jetzt wird die Alpha während des Wartens nach jedem `Show` und `SetShown` von Tooltip und Vergleichs-Tooltips neu auf 0 gesetzt.
+  - Damit springt der Tooltip im Berufsfenster nicht mehr (bestätigt von KarloDerBaer, 17.12.2026).
+  - **Geändert, `/ttp vergleich`:** schreibt zu jedem Tooltip auch die Alpha mit (`A0.0` bis `A1.0`).
+  - Tests: `test_tooltip_items.lua` Abschnitt 20 ergänzt.
+
+## 0.8.6
+
+Kurz: Der Tooltip eines Gegenstands erscheint im Berufsfenster gleich an seiner endgültigen Stelle, die Vergleichs-Tooltips springen nicht mehr von einer Seite auf die andere.
+
+- 0.8.6 (17.12.2026, Fehler von KarloDerBaer: mit 0.8.5 springt es weiter, neue Aufnahme mit `/ttp vergleich`):
+  - **Behoben, Ursache gemessen:** Nicht nur die Breite stimmt im ersten Bild nicht. Blizzard setzt die Vergleichs-Tooltips beim Öffnen zuerst rechts neben den Tooltip und ein bis zwei Bilder später links davon, auch ohne vorigen Tooltip. Weil das Berufsfenster in jedem Bild neu aufbaut, sieht man diesen Seitenwechsel als Sprung. Jetzt bleiben Tooltip und Vergleichs-Tooltips nach dem Öffnen unsichtbar (Alpha 0), bis ihre Lage zwei Bilder lang gleich ist, höchstens 8 Bilder. Das sind meist zwei bis drei Bilder, kaum sichtbar. Geschlossene Tooltips bekommen ihre Alpha sofort zurück. Das Verbergen aus 0.8.5 (nur bei anderer Breite) ist darin aufgegangen.
+  - Tests: `test_tooltip_items.lua` Abschnitt 20 neu gefasst.
+
+## 0.8.5
+
+Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster auch dann nicht mehr kurz, wenn vorher ein anderer Tooltip offen war.
+
+- 0.8.5 (17.12.2026, Fehler von KarloDerBaer, gemessen mit `/ttp vergleich`):
+  - **Behoben:** War vorher ein schmalerer Tooltip offen (etwa der Hinweis zum Werkzeug, 238 statt 461 Punkte breit), liest Blizzard beim Anordnen der Vergleiche im ersten Bild noch die alte Breite. Der Versatz ist dann -50 statt -272 und die Vergleiche stehen auf der falschen Seite, ein Bild lang. Peon_Tooltip merkt sich die Breite beim Anordnen. Ist sie beim `Show` eine andere, bleiben Tooltip und Vergleichs-Tooltips für dieses Bild unsichtbar (Alpha 0). Im nächsten Bild ordnet Blizzard mit der richtigen Breite an, spätestens dann ist alles wieder sichtbar.
+  - Tests: `test_tooltip_items.lua` Abschnitt 20.
+
+## 0.8.4
+
+Kurz: Die Aufnahme /ttp vergleich läuft jetzt 10 Sekunden und speichert nur Bilder, in denen sich etwas ändert.
+
+- 0.8.4 (17.12.2026): Mit 0.8.3 springt der Tooltip im Berufsfenster nur noch selten einmal kurz. Die Aufnahme dazu war nach etwa 3 Sekunden mit 600 Einträgen voll, bevor es sprang.
+  - **Geändert, `/ttp vergleich`** (`Debug.lua`): 10 Sekunden statt 3, höchstens 1500 statt 600 Einträge. Je Bild wird gesammelt und nur gespeichert, wenn es sich vom vorigen unterscheidet, gleiche Bilder ergeben eine Zeile „gleich wie vorher“. Jedes Bild enthält jetzt auch die Lage der beiden Vergleichs-Tooltips.
+
+## 0.8.3
+
+Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster nicht mehr hin und her, wenn daneben Vergleichs-Tooltips offen sind.
+
+- 0.8.3 (17.12.2026, Fehler von KarloDerBaer, ausgewertet mit der Aufnahme `/ttp vergleich`):
+  - **Behoben, Ursache gemessen:** Passen die Vergleichs-Tooltips nicht neben den Gegenstands-Tooltip, schiebt Blizzard ihn mit `SetAnchorType(Art, Versatz)` zur Seite (`TooltipComparisonManager:AnchorShoppingTooltips`). Den Versatz rechnet Blizzard von der aktuellen Stelle aus, setzt ihn aber als neuen Gesamtversatz. Das Berufsfenster baut den Tooltip in jedem Bild neu auf, ohne ihn neu zu verankern. Die Aufnahme zeigt darum abwechselnd Versatz -272 (Tooltip 272 Punkte nach links) und im nächsten Bild fast 0 (wieder zurück), weil nach dem Verschieben ein Rest unter einem Punkt bleibt. Jetzt rechnet Peon_Tooltip während des Anordnens den Versatz zum bisherigen dazu, ein Rest unter einem Punkt ändert nichts. Andere Aufrufe von `SetAnchorType` bleiben unverändert, `SetOwner` beginnt wieder bei 0. Gilt für `GameTooltip` und `ItemRefTooltip`.
+  - Die Änderung aus 0.8.1 (kein `Show` beim Anordnen) war nicht die Ursache, sie bleibt, weil Blizzard dort selbst auch kein `Show` aufruft. `/ttp vergleich` bleibt für die Fehlersuche.
+  - Tests: `test_tooltip_items.lua` Abschnitt 19 (spielt das Hin und Her aus der Aufnahme nach).
+
+## 0.8.2
+
+Kurz: Neuer Befehl /ttp vergleich. Er zeichnet für die Fehlersuche 3 Sekunden lang auf, wo Gegenstands- und Vergleichs-Tooltips stehen.
+
+- 0.8.2 (17.12.2026, Fehler von KarloDerBaer: der Tooltip im Berufsfenster springt mit 0.8.1 weiter, zwei Screenshots zeigen ihn an zwei Stellen etwa 310 Punkte auseinander):
+  - **Neu, `/ttp vergleich`** (`Debug.lua`): schreibt 3 Sekunden lang je Bild mit, wo `GameTooltip` und die Vergleichs-Tooltips stehen, dazu jeden Aufruf von `SetRecipeResultItem`, `Show`, `SetOwner`, `SetAnchorType` und `TooltipComparisonManager:AnchorShoppingTooltips` sowie das Ordnen durch Peon_Tooltip. Höchstens 600 Einträge in `vgLog`, gespeichert nach `/reload`. Die Haken werden erst beim ersten Aufruf gesetzt.
+
+## 0.8.1
+
+Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster nicht mehr hin und her, wenn daneben Vergleichs-Tooltips offen sind.
+
+- 0.8.1 (17.12.2026, Fehler von KarloDerBaer, Berufsfenster Ingenieurskunst, nur bei anlegbaren Gegenständen mit Vergleich und nur mit „Teile ordnen“):
+  - **Behoben (vermutete Ursache):** Das Berufsfenster baut den Tooltip des hergestellten Gegenstands in jedem Bild neu auf (`OnUpdate` ruft `SetRecipeResultItem`), nicht nur alle 0,2 Sek. Dabei hängt Blizzard die Vergleichszeilen an und ruft dann mitten in `TooltipComparisonManager:AnchorShoppingTooltips` `SetShown` der Vergleichs-Tooltips auf. Gleich danach liest Blizzard ihre Breite und schiebt den Gegenstands-Tooltip bei Bedarf zur Seite. Peon_Tooltip ordnete an dieser Stelle die Vergleichszeilen ein und rief dabei `Show` auf, der Vergleichs-Tooltip bekam also mitten im Anordnen eine neue Größe. Blizzard selbst ruft dort kein `Show` auf. Jetzt ordnet Peon_Tooltip beim `SetShown` weiter sofort, aber ohne `Show`. Über `Show` (z. B. wenn Pawn Zeilen anhängt) bleibt es wie bisher.
+  - Tests: `test_tooltip_items.lua` Abschnitt 18 (mit dem alten Code schlägt er fehl).
+
 ## 0.8.0
 
 Kurz: Die Einstellungen haben jetzt die Reiter Allgemein, Anzeige und Erweitert. Beide Beispiele stehen zusammen unter Anzeige, Erklärungen im Tooltip.

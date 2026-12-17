@@ -3,7 +3,7 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
-## 17.12.2026: Nach Rezept 2 und Abklingzeiten (Broker 0.190.0, Profession 0.12.0, Peon 0.32.0)
+## 17.12.2026: Nach Rezept 2 und Abklingzeiten (Broker 0.191.0, Profession 0.15.0, Peon 0.32.0)
 
 - **Entscheidungen von KarloDerBaer** stehen in den Konzepten `Peon_Broker_Nach_Rezept_2.md` und `Peon_Profession_Cooldowns.md`, jeweils Abschnitt 10.
 - **Rest wegen Abklingzeit als eigene Zeile** (Claude): Was die Abklingzeit nicht schafft, steht als Zeile „(Rest kaufen)“ unter dem Zwischenprodukt. So gelten Knopf, Status und der Knopf des Rezepts ohne Sonderfall.
@@ -12,6 +12,25 @@ Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, 
 - **Abklingzeit eines Twinks, die Profession noch nicht kennt, gilt als bereit** (Claude, wie im Konzept 6). Der Tooltip zeigt sie als „unbekannt“.
 - **Zeichen vor Zutaten ist ein Mittelpunkt** (Claude): Linien wie im Konzept skizziert sind in Blizzards Schrift nicht sicher vorhanden. Das Plus und Minus der Zwischenprodukte reagiert auf Klicks links in der Zeile bis zur Einrückung.
 - **Prüfung im Spiel steht aus** (Claude): Welche Funktionen Forever für Abklingzeiten hat, zeigt `/prof pruefen`. Profession versucht nacheinander `GetRecipeCooldown`, `C_Spell.GetSpellCooldown`, `GetSpellCooldown` und für die Dauer `GetSpellBaseCooldown`.
+- **Abklingzeiten als dritter Knopf im Codex statt eigener Reiter** (Claude, beim Zusammenführen): Profession hat seit 0.12.0 keine Reiter mehr. Der Knopf neben „Rezepte“ und „Farming“ kommt dem gewünschten eigenen Reiter am nächsten. Der Ton ist fest der der Bereitschaftsabfrage, weil die Auswahl des Tons mit den Guides wegfiel.
+
+## 17.12.2026: Sprachen beim Flüstern in Warhorn (Konzept `Peon_Warhorn_Sprachen.md`)
+
+- **Variante A: Sprache beim Flüstern wählen** (KarloDerBaer). Je eingeschalteter Sprache ein Eintrag „Schnell anflüstern (Sprache)“ im Rechtsklick, Auswahl der Sprache im Flüsterfenster, Shift+Doppelklick in der Standardsprache. Sprache je Empfänger merken (B) und ein Umschalter für alles (C) entfallen vorerst.
+- **Aktivitäten ausgeschrieben und als Kürzel** (`{aktivitaet}`, neu `{kuerzel}`), auf Deutsch und Englisch mitgeliefert (KarloDerBaer).
+- **Alle Platzhalter je Sprache einstellbar** in einem Fenster „Platzhalter und Sprachen“, das das Fenster „Platzhalter“ ersetzt (KarloDerBaer). Aufbau mit Sprachen als Reiter oben und Bereichen links (Claude).
+- **Klassen in männlicher und weiblicher Form**, je Sprache anpassbar, welche Form gilt ist einstellbar (KarloDerBaer).
+- **Alt+Shift+Doppelklick flüstert in der zweiten Sprache**, eigene Sprachen kommen gleich mit (KarloDerBaer).
+- **Namen in fremder Sprache bringt Warhorn selbst mit** (Claude): Das Spiel liefert Klassen und Aktivitäten nur in seiner eigenen Sprache. Englische Aktivitäten entstehen aus einer einmal gesammelten Liste der IDs (S0).
+
+## 17.12.2026: Guides aus Peon_Profession entfernt (Profession 0.12.0)
+
+- **Die Guides zum Leveln der Berufe fallen weg** (KarloDerBaer): Nach dem Leveln mehrerer Berufe taugen sie wenig, und mit neuen Rezepten ändern sie sich dauernd. Profession hilft künftig beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten.
+- **Rezepte und Sammelgebiete der Routen bleiben als Daten für den Codex** (KarloDerBaer, auf Rückfrage von Claude): `CodexData.lua` statt `Routes.lua`, ohne Mengen und Reihenfolge zum Leveln. Der Codex bleibt so vollständig wie vorher.
+- **Reiter Material und Verlauf fallen mit weg** (KarloDerBaer): Beide rechneten über den Plan des Guides bis zur Zielstufe. Das Fenster Peon Berufe zeigt nur noch den Codex, ohne Reiter.
+- **Messungen fallen weg** (KarloDerBaer): Farben und Punkte je Rezept (`colors`, `ups`) und `/prof messungen` dienten nur dem Vergleich mit den Routen. Das Lesen der erlernten Rezepte bleibt.
+- **Gespeicherte Daten bleiben liegen** (Vorgabe Mastersession): Zielstufen, Messungen und Einstellungen der Guides werden nicht gelöscht, nur nicht mehr genutzt, wie bei den entfernten Broker-Paketen.
+- **`mod:Step` bleibt und liefert nil** (Claude): Kein anderes Modul nutzt es, ein Aufruf aus einem älteren Stand führt so nicht zu einem Fehler.
 
 ## 16.12.2026: Peon_Tribute ins Release (0.4.0)
 

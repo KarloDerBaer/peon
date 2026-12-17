@@ -2,6 +2,26 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.7.1
+
+Kurz: Neu: Der Befehl `/warhorn aktivitaeten` sammelt alle Dungeons und Raids der Gruppensuche. Daraus entstehen die englischen Namen und Kürzel für das Flüstern in mehreren Sprachen.
+
+- 0.7.1 (17.12.2026, Konzept `docs/konzepte/warhorn/Peon_Warhorn_Sprachen.md`, Bauabschnitt S0):
+  - **Neu, Aktivitäten sammeln (`Probe.lua`, `Warhorn.lua`):** `/warhorn aktivitaeten` liest alle Kategorien (`GetAvailableCategories`) und deren Aktivitäten (`GetAvailableActivities`, ohne Filter nach Stufe) und schreibt je ID alle einfachen Felder aus `GetActivityInfoTable` mit Kategorie und dem Namen aus `LFGUtil_GetActivityInfoName` in `PeonWarhornDB.acts` (mit Datum, Version und Sprache des Spiels). Nur lesen, keine Suche. Geheime Werte werden nur markiert. Die Daten bleiben bei „Standardwerte“.
+  - Tests: `test_warhorn.lua` (Kategorien, Namen je ID, keine Suche, bleibt bei Standardwerte).
+
+## 0.7.0
+
+Kurz: Neu: Im Menü Filter der Aktivitäten gibt es den Haken „Alle Stufen anzeigen“ wie bei Blizzard. Ohne Haken zeigt Warhorn nur Dungeons, die zu deiner Stufe passen.
+Kurz: Nach dem Eintragen stellt Warhorn die Suche auf deinen eigenen Eintrag, so siehst du ihn gleich in der Liste.
+
+- 0.7.0 (17.12.2026, Wünsche von KarloDerBaer):
+  - **Neu, Alle Stufen anzeigen (`Search.lua`, `Window.lua`):** Haken unten im Menü Filter der Aktivitäten auf der Seite Suchen. Aus zeigt Warhorn nur Aktivitäten, deren empfohlene Stufen zur Stufe des Charakters passen, an zeigt es alle. Das gilt auch für die Seite Eintragen. Aktivitäten des eigenen Eintrags bleiben immer sichtbar. Beim Ausschalten fallen ausgeblendete Aktivitäten aus der Auswahl. Gespeichert wird der Schalter in `PeonWarhornDB.allLevels` (für alle Charaktere, Standard aus).
+  - **Geändert:** Bis 0.6.4 folgte Warhorn über Blizzards `LFGUtil_GetFilteredActivities` dem Haken in Blizzards Zahnrad (CVar `disableSuggestedLevelActivityFilter`). Warhorn setzt diese CVar nicht selbst: Auf ihre Änderung bauen Blizzards Such- und Eintragen-Seite ihre Auswahl neu auf, das liefe im Namen von Warhorn und könnte Blizzards Suche nach dem eigenen Eintrag sperren (wie Fehlerbericht 87). Darum filtert Warhorn jetzt selbst nach derselben Regel (nachgelesen im Zweig forever) und hat einen eigenen Schalter. Blizzards Haken wirkt nur noch in Blizzards Fenster.
+  - **Neu, eigener Eintrag nach dem Eintragen (`Search.lua`, `Listing.lua`, `Window.lua`):** Meldet das Spiel einen neuen Eintrag, übernimmt die Suche dessen Kategorie und Aktivitäten (wie Blizzards Auswahl „Eigener Eintrag“) und wechselt zum Reiter, in dem er steht: allein Mitspieler, in der Gruppe Gruppen. Warhorn sucht dabei nicht selbst, Blizzard sucht nach dem Eintragen schon nach dem eigenen Eintrag und das Ergebnis kommt bei Warhorn an.
+  - **Geändert, Filter (`Filter.lua`):** Der eigene Eintrag fällt nie aus der Liste, auch wenn Rolle, Klasse oder Stufe nicht zum Filter passen.
+  - Tests: `test_warhorn.lua` (Stufenregel, Haken im Menü, Kürzen der Auswahl, CVar unberührt, Auswahl und Reiter nach neuem Eintrag, eigener Eintrag trotz Filter).
+
 ## 0.6.4
 
 Kurz: Öffnest du Warhorn über den Eintrag in Peon_Panel, öffnet Blizzard die Gruppensuche jetzt selbst. Das verhindert Fehlermeldungen beim späteren Öffnen über Blizzards Taste. Die Gruppensuche öffnet sich dabei auf dem zuletzt gewählten Reiter.

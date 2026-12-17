@@ -1,5 +1,5 @@
 -- Peon_Profession - LocalesCooldowns.lua
--- Texte fuer die Abklingzeiten (ab 0.12.0, Cooldowns.lua, Reiter Abklingzeiten, Einstellungen)
+-- Texte fuer die Abklingzeiten (ab 0.15.0, Cooldowns.lua, Abklingzeiten im Codex, Einstellungen)
 local ADDON_NAME, ns = ...
 local L = ns.L
 

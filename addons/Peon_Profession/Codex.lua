@@ -1,10 +1,10 @@
 -- Peon_Profession - Codex.lua
 -- ab 0.5.0 (Wunsch von KarloDerBaer, 17.11.2026, Konzept docs/konzepte/profession/Peon_Profession_Codex.md):
 -- Reiter "Codex" mit zwei Seiten:
---   Rezepte  je Beruf (links gewaehlt), mit Text im Suchfeld ueber alle Berufe. Quelle: Route des Guides, Lehrer und
+--   Rezepte  je Beruf (links gewaehlt), mit Text im Suchfeld ueber alle Berufe. Quelle: Rezeptliste (CodexData.lua), Lehrer und
 --            Haendler, die man selbst besucht hat, erlernte Rezepte aller Charaktere.
---   Farming  alle Erze, Kraeuter und Fische mit ihren Gebieten: eigene Sammelstellen (Gather.lua), Gebiete des Guides
---            und Faenge aus Peon_Fishing (mod:CatchZones, ab Fishing 1.7.0).
+--   Farming  alle Erze, Kraeuter und Fische mit ihren Gebieten: eigene Sammelstellen (Gather.lua), Gebiete aus
+--            CodexData.lua und Faenge aus Peon_Fishing (mod:CatchZones, ab Fishing 1.7.0).
 -- Daten nur aus dem, was Peon schon hat, und aus eigener Sammlung im Spiel (accountweit, nur lokal):
 --   recipes[Beruf][recipeID] = { out, n, m, name, by = { [Charakter] = true } }   erlernte Rezepte aller Charaktere
 --   teach[Beruf][name]       = { name, skill, cost, item, npcs = { [npcID] = true } }   beim Lehrer gesehen
@@ -21,7 +21,6 @@ ns.Codex = C
 local GOLD, GREY, GREEN = "|cffffd100", "|cff999999", "|cff8ccf4d"
 local function Num(v) return type(v) == "number" and v == v and not Peon.IsSecret(v) end
 local function Str(v) return type(v) == "string" and not Peon.IsSecret(v) and v ~= "" and v or nil end
-local function G() return ns.Guide end
 local function P() return ns.Prices end
 
 -- Unterklassen der Gegenstandsklasse Rezept (9) -> Beruf
@@ -114,7 +113,7 @@ function C.ByOut()
 end
 
 -- { r, out, n, m = { [id] = Menge }, o = Reihenfolge, by = { Namen }, prof, mine } oder nil.
--- Ab 0.12.0 dazu names = { Namen ohne Regelsatz, gleiche Reihenfolge wie by, bei gleichen Namen mit Regelsatz },
+-- Ab 0.15.0 dazu names = { Namen ohne Regelsatz, gleiche Reihenfolge wie by, bei gleichen Namen mit Regelsatz },
 -- profName = Name des Berufs, cd = Dauer der Abklingzeit in Sekunden (nil = keine, Cooldowns.lua).
 -- Bevorzugt ein Rezept des eingeloggten Charakters, sonst die kleinste Rezeptnummer.
 function C.RecipeFor(itemID)
@@ -290,15 +289,12 @@ function C.Recipes(key)
         return r
     end
     local function Skill(r, v) if Num(v) and (r.skill == nil or v < r.skill) then r.skill = v end end
-    -- Route des Guides und Verhuetten
-    local steps = {}
-    for _, s in ipairs(G().Route(key) or {}) do steps[#steps + 1] = s end
-    for _, s in ipairs(ns.Smelt and ns.Smelt[key] or {}) do steps[#steps + 1] = s end
-    for _, s in ipairs(steps) do
-        if not s.gather and (s.item or s.spell) then
-            local r = Row(G().RecipeName(s.item, s.spell), s.item, s.spell)
+    -- Rezeptliste (ab 0.12.0 CodexData.lua, vorher Route des Guides und Verhuetten)
+    for _, s in ipairs(ns.CodexRecipes and ns.CodexRecipes[key] or {}) do
+        if s.item or s.spell then
+            local r = Row(ns.RecipeName(s.item, s.spell), s.item, s.spell)
             r.route = true
-            r.routeFrom = math.min(r.routeFrom or s.from, s.from)
+            r.routeFrom = math.min(r.routeFrom or s.skill, s.skill)
             r.mats = r.mats or s.mats
             local learn = s.spell and ns.Learn and ns.Learn[s.spell]
             if learn then Skill(r, learn.skill); r.learnSrc = learn.src end
@@ -309,13 +305,13 @@ function C.Recipes(key)
     local all = DB("recipes")[key]
     for id, e in pairs(type(all) == "table" and all or {}) do
         if type(e) == "table" then
-            local r = Row(e.name or G().RecipeName(e.out, id), e.out, id)
+            local r = Row(e.name or ns.RecipeName(e.out, id), e.out, id)
             r.mats = e.m or r.mats
             for who in pairs(type(e.by) == "table" and e.by or {}) do r.by[who] = true end
         end
     end
-    for id, rec in pairs(G().Known(key)) do
-        local r = Row(rec.name or G().RecipeName(rec.out, id), rec.out, id)
+    for id, rec in pairs(ns.Known(key)) do
+        local r = Row(rec.name or ns.RecipeName(rec.out, id), rec.out, id)
         r.mats = rec.m or r.mats
         r.mine = true
         if me then r.by[me] = true end
@@ -330,7 +326,7 @@ function C.Recipes(key)
             if not r then
                 local e = type(all) == "table" and all[id]
                 local out = type(e) == "table" and e.out or nil
-                r = Row((type(e) == "table" and e.name) or G().RecipeName(out, id), out, id)
+                r = Row((type(e) == "table" and e.name) or ns.RecipeName(out, id), out, id)
                 bySpell[id] = r
             end
             r.friends = r.friends or {}
@@ -359,7 +355,7 @@ function C.Recipes(key)
         local q
         if r.item then _, q = ns.ItemName(r.item) end
         r.quality = q
-        r.icon = G().RecipeIcon(r.item, r.spell)
+        r.icon = ns.RecipeIcon(r.item, r.spell)
         if r.skill == nil and r.routeFrom then r.skill = r.routeFrom end
         if r.name and r.name:find("^#") and r.item then r.name = ns.ItemName(r.item) or r.name end
     end
@@ -372,8 +368,7 @@ function C.SourceText(r)
     if r.teach then t[#t + 1] = L.CX_SRC_TRAINER end
     if r.sold then t[#t + 1] = L.CX_SRC_VENDOR end
     if not r.teach and not r.sold then
-        if r.learnSrc then t[#t + 1] = L.CX_SRC[r.learnSrc] or L.CX_SRC_ROUTE
-        elseif r.route then t[#t + 1] = L.CX_SRC_ROUTE end
+        if r.learnSrc then t[#t + 1] = L.CX_SRC[r.learnSrc] or L.CX_SRC_NONE end
     end
     if #t == 0 then return GREY .. L.CX_SRC_NONE .. "|r" end
     return table.concat(t, ", ")
@@ -461,17 +456,18 @@ local function Fishing()
 end
 C.Fishing = Fishing
 
--- Gebiete des Guides fuer einen Gegenstand (eigene Fraktion): { [uiMapID] = Stufe ab }
-function C.GuideZones(id)
+-- Gebiete aus CodexData.lua fuer einen Gegenstand (eigene Fraktion): { [uiMapID] = Stufe ab }.
+-- Bis 0.11.0 aus der Route des Guides.
+function C.DataZones(id)
     local out = {}
     local horde = rawget(_G, "UnitFactionGroup") and UnitFactionGroup("player") == "Horde"
     for _, key in ipairs({ 186, 182, 393 }) do
-        for _, s in ipairs(G().Route(key) or {}) do
+        for _, s in ipairs(ns.CodexGather and ns.CodexGather[key] or {}) do
             local hit = false
-            for _, g in ipairs(s.gather or {}) do if g == id then hit = true end end
+            for _, g in ipairs(s.items or {}) do if g == id then hit = true end end
             if hit then
                 for _, map in ipairs((horde and s.H or s.A) or {}) do
-                    if out[map] == nil or s.from < out[map] then out[map] = s.from end
+                    if out[map] == nil or s.skill < out[map] then out[map] = s.skill end
                 end
             end
         end
@@ -490,8 +486,8 @@ function C.Farm(group, text)
         return e
     end
     for _, key in ipairs({ 186, 182 }) do
-        for _, s in ipairs(G().Route(key) or {}) do
-            for _, id in ipairs(s.gather or {}) do Add(id, key, s.from) end
+        for _, s in ipairs(ns.CodexGather and ns.CodexGather[key] or {}) do
+            for _, id in ipairs(s.items or {}) do Add(id, key, s.skill) end
         end
     end
     for id, key in pairs(ns.Gather.Items()) do Add(id, key or nil) end
@@ -521,7 +517,7 @@ function C.Farm(group, text)
             local spots, n = 0, 0
             for _, z in ipairs(own) do maps[z.name] = true; spots = spots + z.spots; n = n + z.n end
             for _, f in ipairs(e.fish or {}) do maps[f.zone] = true; n = n + f.count end
-            for map in pairs(C.GuideZones(id)) do maps[ns.Gather.ZoneName(map)] = true end
+            for map in pairs(C.DataZones(id)) do maps[ns.Gather.ZoneName(map)] = true end
             local zones = 0
             for _ in pairs(maps) do zones = zones + 1 end
             e.zones, e.spots, e.n = zones, spots, n
@@ -552,10 +548,10 @@ function C.ZonesOf(e)
         r.sub = f.sub
         r.src[#r.src + 1] = L.CX_FROM_FISH
     end
-    for map, from in pairs(C.GuideZones(e.id)) do
+    for map, from in pairs(C.DataZones(e.id)) do
         local r = Row(ns.Gather.ZoneName(map))
-        r.guide = from
-        r.src[#r.src + 1] = L.CX_FROM_GUIDE:format(from)
+        r.data = from
+        r.src[#r.src + 1] = L.CX_FROM_DATA:format(from)
     end
     for _, r in ipairs(rows) do
         r.srcText = table.concat(r.src, ", ")
@@ -581,8 +577,11 @@ function W.BuildCodex(c)
     W.cxRecBtn:SetPoint("LEFT", 8, 0)
     W.cxFarmBtn = U.Button(bar, L.CX_FARMING, 90, function() mod.db.codexMode = "farm"; mod:Call("Codex", W.Refresh) end)
     W.cxFarmBtn:SetPoint("LEFT", W.cxRecBtn, "RIGHT", 4, 0)
+    -- ab 0.15.0: Abklingzeiten (Cooldowns.lua) als dritter Knopf, seit 0.12.0 hat das Fenster keine Reiter mehr
+    W.cxCdBtn = U.Button(bar, L.TAB_CD, 100, function() mod.db.codexMode = "cooldowns"; mod:Call("Codex", W.Refresh) end)
+    W.cxCdBtn:SetPoint("LEFT", W.cxFarmBtn, "RIGHT", 4, 0)
     W.cxSearch = U.SearchBox(bar, 200, function(text) W.cxText = text; W.cxPick = nil; W.Later() end)
-    W.cxSearch:SetPoint("LEFT", W.cxFarmBtn, "RIGHT", 16, 0)
+    W.cxSearch:SetPoint("LEFT", W.cxCdBtn, "RIGHT", 16, 0)
     local groups = {}
     for _, g in ipairs(C.GROUPS) do groups[#groups + 1] = { g[1], L.CX_GROUP[g[1]] } end
     W.cxGroup = U.Dropdown(bar, 130, groups, function() return mod.db.codexGroup end,
@@ -662,6 +661,7 @@ function W.BuildCodex(c)
             GameTooltip:Show()
         end })
     W.cxZonesPanel = zp
+    ns.Cooldowns.Build(c, bar)
 end
 
 function W.CodexRecipeTip(row, item)
@@ -670,7 +670,7 @@ function W.CodexRecipeTip(row, item)
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     GameTooltip:AddLine(r.name or "?", 1, 0.82, 0)
     GameTooltip:AddLine(ns.ProfName(r.key), 0.8, 0.8, 0.8)
-    local mats = G().MatsOf({ m = r.mats })
+    local mats = ns.MatsOf({ m = r.mats })
     if #mats > 0 then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine(L.CX_TIP_MATS, 1, 1, 1)
@@ -692,7 +692,7 @@ function W.CodexRecipeTip(row, item)
         if i > 4 then break end
         GameTooltip:AddLine("  " .. ns.Books.Place(p), 0.8, 0.8, 0.8)
     end
-    if not (r.route or r.teach or r.sold) then GameTooltip:AddLine(L.CX_TIP_NOSRC, 0.6, 0.6, 0.6, true) end
+    if not (r.learnSrc or r.teach or r.sold) then GameTooltip:AddLine(L.CX_TIP_NOSRC, 0.6, 0.6, 0.6, true) end
     local who = {}
     for name in pairs(r.by) do who[#who + 1] = name end
     table.sort(who)
@@ -722,15 +722,23 @@ end
 function W.FillCodex(prof)
     W.CodexFollow(prof)
     local farm = mod.db.codexMode == "farm"
-    W.cxRecBtn:SetEnabled(farm)
+    local cd = mod.db.codexMode == "cooldowns"   -- ab 0.15.0
+    W.cxRecBtn:SetEnabled(farm or cd)
     W.cxFarmBtn:SetEnabled(not farm)
-    W.cxRecPanel:SetShown(not farm)
+    W.cxCdBtn:SetEnabled(not cd)
+    W.cxRecPanel:SetShown(not farm and not cd)
     W.cxFarmPanel:SetShown(farm)
     W.cxZonesPanel:SetShown(farm)
     W.cxGroup:SetShown(farm)
-    W.cxProf:SetShown(not farm)
+    W.cxProf:SetShown(not farm and not cd)
+    W.cxSearch:SetShown(not cd)
+    ns.Cooldowns.panel:SetShown(cd)
     local text = W.cxText
-    if farm then
+    if cd then
+        W.cxHint:SetText("")
+        ns.Cooldowns.Fill()
+        return
+    elseif farm then
         W.cxHint:SetText("")
         W.cxFarmRows = C.Farm(mod.db.codexGroup, text)
         W.cxFarm:SetData(W.cxFarmRows)

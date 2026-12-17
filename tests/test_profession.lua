@@ -1,5 +1,6 @@
--- Stub-Test fuer Peon + Peon_Profession: Routen, Schrittwahl, Anzahl, Ersatzrezept, Preise und Einkaufsliste ueber
--- ein nachgebautes Broker-Modul, Lesen des Berufsfensters, Messungen, Fenster und Leiste ohne Fehler.
+-- Stub-Test fuer Peon + Peon_Profession: Lesen des Berufsfensters, Kosten und Gewinn ueber ein nachgebautes
+-- Broker-Modul, Codex, Sammelstellen, Rezepte der Freunde, Alt + Klick, Fenster und Knopf ohne Fehler.
+-- Ab 0.12.0 ohne die Guides zum Leveln (Routen, Plan, Reiter Guide, Route, Material, Verlauf, Leiste, Meilensteine).
 local out = {}
 print = function(...) local t = {} for i = 1, select("#", ...) do t[#t+1] = tostring((select(i, ...))) end out[#out+1] = table.concat(t, " "); io.write("  > ", out[#out], "\n") end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -133,10 +134,6 @@ end
 function fb:AhPrice(id) return AH[id] end
 function fb:ItemValue(id, n) local v = VALUE[id] or AH[id] return v and math.floor(v * (n or 1) * 0.95) or nil end
 function fb:AddToList(name, mats, keepMax) listCalls[#listCalls + 1] = { name = name, mats = mats, keepMax = keepMax } return #mats end
--- ab 0.4.0 (Reiter Verlauf): Verlauf im AH und Tagesnummer
-local HIST = {}
-function fb:History(id) return HIST[id] or {} end
-function fb:DayOf() return 20000 end
 fire("ADDON_LOADED", "Peon_FakeBroker")
 -- Einstellungen des Berufsfensters lagen bis Broker 0.94 in PeonBrokerDB
 PeonBrokerDB = { craftListMode = "pct", craftHint = false, keepAllChars = true }
@@ -146,7 +143,7 @@ local ns = load("Peon_Profession", "Peon_Profession")
 fire("ADDON_LOADED", "Peon_Profession")
 local mod = ns.mod
 check(mod.initialized and mod.page, "Modul + Optionsseite")
--- ab 0.8.0 nach dem Leitfaden: Reiter Allgemein und Anzeige, keine Kosten-Einstellungen und kein Knopf Probe
+-- ab 0.12.0 (Guides entfernt): keine Reiter mehr, ein Knopf, vier Schalter mit Tooltip
 do
   local p = mod.page
   local checks, buttons = 0, 0
@@ -154,7 +151,7 @@ do
     if c.button then buttons = buttons + 1 end
     if c.key == nil and c.label and not c.button and c.hint then checks = checks + 1 end
   end
-  check(p.tabList and #p.tabList == 2 and buttons == 1 and checks == 9, "zwei Reiter, ein Knopf, neun Schalter mit Tooltip, ab 0.12.0 drei fuer Abklingzeiten (" .. checks .. ")")
+  check(not (p.tabList and #p.tabList > 0) and buttons == 1 and checks == 7, "0.12.0: keine Reiter, ein Knopf, vier Schalter mit Tooltip, ab 0.15.0 drei fuer Abklingzeiten (" .. checks .. ")")
 end
 fire("PLAYER_LOGIN")
 check(cats.Peon and cats.Peon.subs[#cats.Peon.subs - 1] == "Profession" and cats.Peon.subs[#cats.Peon.subs] == "Profile", "Seite unter Peon > Profession, danach die Profile des Kerns")
@@ -162,39 +159,26 @@ check(mod.db.craftListMode == "pct" and mod.db.craftHint == false and mod.db.cra
     and mod.db.craftBlock == true, "0.2.0: Einstellungen des Berufsfensters einmal von Broker uebernommen")
 mod.db.craftListMode, mod.db.craftHint, mod.db.craftTwinks = "money", true, false
 
--- Routen
-local G = ns.Guide
-check(type(ns.Routes[171]) == "table" and #ns.Routes[171] > 5, "Route Alchimie vorhanden")
-for _, key in ipairs(ns.ORDER) do check(type(ns.Routes[key]) == "table", "Route fuer Beruf " .. key) end
-for key, r in pairs(ns.Routes) do
-  local last = 0
-  for i, s in ipairs(r) do
-    assert(s.from < s.to, "Schritt " .. key .. "/" .. i .. " von < bis")
-    assert(s.from >= last - 0, "Schritt " .. key .. "/" .. i .. " aufsteigend")
-    last = s.from
+-- 0.12.0: Guides entfernt, Daten fuer den Codex bleiben
+check(ns.Guide == nil and ns.Routes == nil and ns.Smelt == nil and ns.History == nil, "0.12.0: Guide, Routen, Verhuetten-Route und Verlauf entfernt")
+check(mod:Step(171, 87) == nil, "0.12.0: mod:Step liefert nil")
+check(mod.db.craftBar == nil and mod.db.stepSound == nil and mod.db.windowTab == nil and mod.db.histDays == nil
+    and mod.db.craftGuideMark == nil and mod.db.target == nil, "0.12.0: Einstellungen der Guides werden nicht mehr angelegt")
+check(type(ns.CodexRecipes[171]) == "table" and #ns.CodexRecipes[171] > 5 and #ns.CodexRecipes[186] == 9, "0.12.0: Rezeptliste fuer den Codex, Bergbau mit Verhuetten")
+for key, list in pairs(ns.CodexRecipes) do
+  for i, s in ipairs(list) do
+    assert(ns.PROFS[key] and type(s.skill) == "number" and (s.item or s.spell) and s.n == nil and s.to == nil and s.from == nil,
+        "Rezept " .. key .. "/" .. i .. " gueltig, ohne Mengen zum Leveln")
   end
 end
-check(true, "alle Schritte aufsteigend und gueltig")
-
--- Schrittwahl und Anzahl
-local s1 = G.StepAt(171, 1)
-check(s1.from == 1, "Stufe 1 -> erster Schritt")
-check(G.StepAt(171, 0).from == 1, "unter dem ersten -> erster")
-local s87, i87 = G.StepAt(171, 87)
-check(s87.from <= 87 and s87.to > 87, "Stufe 87 -> passender Schritt")
-check(G.StepAt(171, 300) == nil, "Stufe 300 -> fertig")
-check(G.Remaining({ from = 60, to = 100, n = 40 }, 60) == 40, "Anzahl am Anfang = n")
-check(G.Remaining({ from = 60, to = 100, n = 40 }, 90) == 10, "Anzahl anteilig")
-check(G.Remaining({ from = 60, to = 100, n = 40 }, 99) == 1, "Anzahl kurz vor Ende mindestens 1")
-
--- Plan bis zum Hoechstwert mit Lehrerzeile
-local plan = G.Plan(171, 87, 150)
-check(plan[1].from == 87, "Plan beginnt bei der Stufe")
-check(plan[#plan].trainer and plan[#plan].from == 150, "Plan endet mit Lehrerzeile bei 150")
-for _, e in ipairs(plan) do assert(e.trainer or e.to <= 150, "Plan nicht ueber den Hoechstwert") end
-check(G.TrainerHint(171, 140, 150) ~= nil, "Lehrer-Hinweis kurz vor dem Hoechstwert")
-check(G.TrainerHint(171, 100, 150) == nil, "kein Lehrer-Hinweis weit davor")
-check(G.TrainerHint(185, 140, 150):find("Buch"), "Kochkunst Experte als Buch")
+for key, list in pairs(ns.CodexGather) do
+  for i, s in ipairs(list) do assert(#s.items > 0 and s.A and s.H and type(s.skill) == "number", "Sammelgebiet " .. key .. "/" .. i) end
+end
+for _, s in ipairs(ns.CodexRecipes[186]) do assert(ns.Learn[s.spell], "Verhuetten mit Lernstufe") end
+check(ns.CodexGather[186] and ns.CodexGather[182] and ns.CodexGather[393] and ns.CodexGather[356] == nil, "0.12.0: Sammelgebiete fuer Bergbau, Kraeuter, Kuerschnerei")
+check(ns.RecipeName(5997) == "Elixier der schwachen Verteidigung" and ns.RecipeName(nil, 3170) == "Zauber 3170"
+    and ns.RecipeIcon(5997) == 6997 and #ns.MatsOf({ m = { 765, 1, 2447, 2 } }) == 2 and ns.MatsOf({ m = { 765, 1 } })[1].q == 1,
+    "0.12.0: Namen, Symbole und Material ohne Guide.lua")
 
 -- Berufsfenster lesen (TRADE_SKILL_SHOW)
 fire("TRADE_SKILL_SHOW")
@@ -202,120 +186,45 @@ local known = mod.db.known[171]
 check(known and known[101] and known[101].out == 5997 and known[101].c == 2, "Rezept mit Ergebnis und Farbe gelesen")
 check(known[105] == nil, "nicht erlerntes Rezept nicht gemerkt")
 check(known[102].m[1] == 2449 and known[102].m[2] == 2, "Material aus dem Berufsfenster")
-check(mod.db.colors[101][2][1] == 87, "Farbe gemessen (gruen bei 87)")
-check(PeonProfessionCharDB.known ~= nil, "erlernte Rezepte je Charakter")
+check(mod.db.colors == nil, "0.12.0: keine Farben mehr gemessen")
+check(PeonProfessionCharDB.known ~= nil and ns.Known(171) == known and next(ns.Known(999)) == nil, "erlernte Rezepte je Charakter")
 
--- Ansicht: Schritt 10-55 (Elixier der schwachen Verteidigung) ist gruen -> Ersatz orange und guenstig
-local stepDef
-for i, s in ipairs(ns.Routes[171]) do if s.item == 5997 then stepDef = s end end
-check(stepDef ~= nil, "Schritt mit Elixier der schwachen Verteidigung in der Route")
-local v = G.View(171, stepDef, 40)
-check(v.learned and v.color == 2, "Rezept erkannt, gruen")
-check(v.alt and v.alt.id == 102, "Ersatz: guenstigstes oranges Rezept (nicht das teure)")
-local mats, rid = G.Active(v)
-check(rid == 102 and mats[1].id == 2449, "aktives Rezept ist der Ersatz")
-
--- Preise und Vorrat
-local rows, total, noPrice = ns.Prices.Rows({ { id = 2449, q = 2 }, { id = 3371, q = 1 } }, 10)
-check(rows[1].need == 20 and rows[1].have == 14 and rows[1].missing == 6, "Bedarf, Vorrat, Fehlt")
-check(rows[1].cost == 240 and rows[2].cost == 40 and total == 280 and noPrice == 0, "Kosten nur fuer das Fehlende")
-check(rows[2].src == "vendor", "Quelle Haendler")
-
--- Einkaufsliste
-local added = ns.Prices.ToList(171, { [2449] = 20, [2447] = 5, [3371] = 10 })
-check(added == 2, "nur fehlendes Material auf die Liste")
-local call = listCalls[#listCalls]
-check(call.name == "Beruf: Alchimie", "Liste je Beruf")
-check(call.mats[1].id == 2449 and call.mats[1].n == 20, "Wunschmenge = ganzer Bedarf")
-
--- Messung: Herstellung + Punkt
+-- 0.12.0: keine Messung der Punkte mehr, eine neue Stufe zeichnet nur neu
 now = 200
 fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 102)
 profs[1][2] = 88
 now = 205
 fire("SKILL_LINES_CHANGED")
-check(mod.db.ups[102] and mod.db.ups[102][1] == 87 and mod.db.ups[102][2] == 87, "Punkt dem Rezept zugeordnet")
-now = 300
-fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 102)
 profs[1][2] = 89
-now = 400
 fire("SKILL_LINES_CHANGED")
-check(mod.db.ups[102][2] == 87, "zu spaeter Punkt nicht zugeordnet")
-local lines = ns.Measure.Report()
-check(type(lines) == "table", "/prof messungen laeuft")
+check(mod.db.ups == nil and ns.Measure.Report == nil and ns.Measure.OnCast == nil, "0.12.0: keine Messung der Punkte, kein /prof messungen")
 
--- Plan mit Ziel ueber den Hoechstwert hinaus: Lehrerzeilen an den Ranggrenzen, Schritte dort geteilt
-local p2 = G.Plan(171, 89, 150, 230)
-local tr = {}
-for i, e in ipairs(p2) do if e.trainer then tr[#tr + 1] = e.from end end
-check(#tr == 2 and tr[1] == 150 and tr[2] == 225, "0.2.0: Lehrerzeilen bei 150 und 225")
-for i, e in ipairs(p2) do
-  if e.trainer and e.from == 150 then check(p2[i - 1].to == 150 and p2[i + 1].from == 150, "0.2.0: Lehrerzeile genau an der Grenze") end
-  assert(e.trainer or e.to <= 230, "Plan nicht ueber das Ziel")
-end
-local p3 = G.Plan(171, 0, 0, 75)
-check(p3[1].trainer and p3[1].from == 0 and p3[2].from == 1, "0.2.0: nicht gelernt: zuerst Lehrling, dann ab 1")
-local cut
-for _, e in ipairs(G.Plan(171, 60, 75, 100)) do if not e.trainer and e.from == 60 then cut = e end end
-check(cut and cut.to == 75 and cut.count == 15, "0.2.0: Schritt 60-100 an 75 geteilt, Anzahl anteilig")
-check(G.Target(171, 89, 150) == 150 and G.Target(171, 150, 150) == 225 and G.Target(202, 0, 0) == 75, "0.2.0: Ziel ohne Eingabe")
-G.SetTarget(171, 300)
-check(G.Target(171, 89, 150) == 300, "0.2.0: Ziel gespeichert")
-check(G.SetTarget(171, 999) == 300 and G.SetTarget(171, 0) == nil and G.Target(171, 89, 150) == 150, "0.2.0: Ziel begrenzt, 0 loescht")
-
--- Fenster
+-- Fenster: nur noch der Codex
 ns.Window.Open()
 check(ns.Window.IsOpen(), "Fenster offen")
 check(ns.Window.prof and ns.Window.prof.key == 171, "erster nicht fertiger Beruf gewaehlt")
-check(ns.Window.view ~= nil, "Ansicht des aktuellen Schritts")
-check(#ns.Window.mats.items > 0, "Material in der Tabelle")
-check(#ns.Window.plan.items > 0, "Plan in der Tabelle")
-check(ns.Window.target.text == "150", "0.2.0: Ziel im Feld")
-ns.Window.target.text = "200"
-ns.Window.ApplyTarget()
-check(mod.db.target[171] == 200 and ns.Window.goal == 200, "0.2.0: Ziel eingegeben")
-local last = ns.Window.plan.items[#ns.Window.plan.items]
-check(last and not last.trainer, "0.2.0: Plan bis 200 endet mit einem Schritt")
-local n = ns.Window.ToList("target")
-check(n >= 0 and #listCalls >= 1, "Knopf bis zum Ziel")
--- Reiter Route und Material
-ns.Window.Select("route")
-check(#ns.Window.route.items == #ns.Routes[171], "0.2.0: Route mit allen Schritten 1-300")
-local curRows = 0
-for _, it in ipairs(ns.Window.route.items) do if it.current then curRows = curRows + 1 end end
-check(curRows == 1, "0.2.0: aktueller Schritt hervorgehoben")
-ns.Window.Select("mats")
-local m2449
-for _, it in ipairs(ns.Window.allMats.items) do if it.id == 2449 then m2449 = it end end
-check(m2449 and m2449.need > 0 and m2449.have == 14, "0.2.0: Material bis zum Ziel mit Vorrat")
-check(ns.Window.matsNote.text:find("89") and ns.Window.matsNote.text:find("200"), "0.2.0: Ueberschrift Material von bis")
-ns.Window.Select("guide")
+check(ns.Window.title.text:find("Alchimie", 1, true) and ns.Window.title.text:find("89", 1, true), "Kopf mit Beruf und Stufe")
+check(ns.Window.tabs == nil and ns.Window.cxRecipes ~= nil and ns.Window.cxRecPanel.shown, "0.12.0: Fenster zeigt den Codex ohne Reiter")
+check(ns.Window.target == nil and ns.Window.btnTarget == nil and ns.Window.btnStep == nil and ns.Window.plan == nil
+    and ns.Window.Select == nil and ns.Window.ToList == nil, "0.12.0: kein Ziel, keine Knoepfe fuer die Einkaufsliste, kein Plan")
 -- alle Berufe
 mod.db.showAll = true
 ns.Window.Refresh()
 local all = ns.Window.ProfList()
 check(#all == 12, "0.2.0: alle 12 Berufe")
 ns.Window.Open(202)
-check(ns.Window.prof.key == 202 and not ns.Window.prof.learned and ns.Window.goal == 75, "0.2.0: nicht gelernter Beruf, Ziel 75")
-check(ns.Window.plan.items[1].trainer and ns.Window.view ~= nil, "0.2.0: zuerst Lehrling, Jetzt zeigt den ersten Schritt")
+check(ns.Window.prof.key == 202 and not ns.Window.prof.learned, "0.2.0: nicht gelernter Beruf")
 mod.db.showAll = false
 ns.Window.Open(186)
-check(ns.Window.view and ns.Window.view.gather, "Sammelberuf zeigt Sammeln")
-check(ns.Window.info.text:find("Karte"), "Gebiete fuer die eigene Fraktion")
+check(ns.Window.prof.key == 186, "Sammelberuf gewaehlt")
 
--- Leiste und Knopf am Berufsfenster
+-- Knopf am Berufsfenster, keine Guide-Leiste mehr
 ProfessionsFrame = W()
 ProfessionsFrame.TitleContainer = { TitleText = W() }
 ProfessionsFrame.CloseButton = W()
 tsSkill = 40
 ns.CraftBar.Update()
-check(ns.CraftBar.frame and ns.CraftBar.frame.shown, "Leiste sichtbar")
-check(ns.CraftBar.frame.text.text:find("Seelenst"), "Leiste nennt den Ersatz")
-ns.CraftBar.Select()
-check(opened == 102, "Auswaehlen oeffnet das Rezept")
-mod.db.craftBar = false
-ns.CraftBar.Update()
-check(not ns.CraftBar.frame.shown, "Leiste abschaltbar")
+check(ns.CraftBar.frame == nil and ns.CraftBar.Select == nil and ns.CraftBar.Create == nil, "0.12.0: keine Guide-Leiste ueber dem Berufsfenster")
 local tb = ns.CraftBar.title
 check(tb and tb.shown and tb.points[1][2] == ProfessionsFrame.CloseButton and tb.points[1][1] == "RIGHT" and tb.text == "Peon Profession", "0.2.1: roter Knopf mit Text rechts in der Titelleiste")
 local wasOpen0 = ns.Window.IsOpen()
@@ -326,7 +235,7 @@ ns.CraftBar.Update()
 check(not tb.shown, "0.2.0: Knopf abschaltbar")
 mod.db.titleButton = true
 
--- Berufsfenster: Kosten und Gewinn (ab 0.2.0 aus Broker), Pfeil des Guides, Goldmuenze
+-- Berufsfenster: Kosten und Gewinn (ab 0.2.0 aus Broker), Goldmuenze
 ;(function()
   local Cr = ns.Craft
   local SCH = {
@@ -357,6 +266,9 @@ mod.db.titleButton = true
   form.GetRecipeInfo = function() return { recipeID = selected } end
   local function RowFor(id)
     local r = CreateFrame("Button")
+    r.Label = CreateFrame("FontString")
+    r.Label.SetVertexColor = function(s, ...) s.color = { ... } end
+    r.Label.GetVertexColor = function(s) return unpack(s.color or { 1, 0.82, 0 }) end
     r.GetElementData = function() return { GetData = function() return id and { recipeInfo = { recipeID = id } } or { categoryInfo = {} } end } end
     return r
   end
@@ -374,30 +286,110 @@ mod.db.titleButton = true
       "Hemd: Faden im AH 30c, 4 Stoff aus dem Vorrat zu Kosten laut Ledger 20c (" .. tostring(c and c.cost) .. ")")
   check(c.value == 475 and c.profit == 425 and c.mats[2].have == 13, "Hemd: Ertrag, Gewinn, Vorrat mit Twinks")
   check(Cr.calc[3200].sellBetter, "Lappen: Material verkaufen bringt mehr")
-  -- Rezeptliste: Gewinn, Goldmuenze am besten Rezept, gruener Pfeil am Rezept des Guides
+  -- Rezeptliste: Gewinn, Goldmuenze am besten Rezept (ab 0.12.0 ohne gruenen Pfeil)
   check(not Cr.deco[rows[1]], "Kategorie-Zeile bleibt leer")
   local d11, d12, dg = Cr.deco[rows[2]], Cr.deco[rows[3]], Cr.deco[rows[4]]
-  check(d11 and d11.fs.shown and d11.fs.text:find("60e060", 1, true), "Liste: Gewinn gruen")
-  check(d12 and d12.fs.text:find("ff9933", 1, true), "Liste: orange, wenn Verkaufen mehr bringt")
+  -- ab 0.12.0: Name gefaerbt, Betrag nur beim Ueberfahren
+  check(d11 and not d11.fs.shown and rows[2].Label.color[2] > 0.8 and rows[2].Label.color[1] < 0.5, "0.12.0: Name gruen, Betrag versteckt")
+  check(d12 and not d12.fs.shown and rows[3].Label.color[1] == 1 and rows[3].Label.color[2] == 0.6, "0.12.0: Name orange, wenn Verkaufen mehr bringt")
   check(Cr.best == 3100 and d11.coin.shown and not d12.coin.shown, "0.2.0: Goldmuenze am besten Rezept")
+  check(d11.coin.points[1][2] == rows[2] and d11.coin.points[1][3] == "RIGHT", "0.12.0: Muenze rechts in der Zeile ohne Betrag")
+  rows[2].scripts.OnEnter(rows[2])
+  check(d11.fs.shown and d11.fs.text:find("60e060", 1, true), "0.12.0: Betrag gruen beim Ueberfahren")
   check(d11.coin.points[1][2] == d11.fs and d11.coin.points[1][3] == "LEFT", "0.2.0: Muenze direkt vor dem Gewinn")
-  check(Cr.guideID == 102 and dg and dg.arrow.shown and not d11.arrow.shown, "0.2.0: gruener Pfeil am Rezept des Guides")
-  check(dg.arrow.points[1][1] == "RIGHT" and dg.arrow.points[1][3] == "LEFT" and dg.arrow.points[1][4] < 0, "0.2.0: Pfeil links neben der Zeile")
-  Cr.Set("craftGuideMark", false)
-  check(not dg.arrow.shown, "0.2.0: Pfeil abschaltbar")
-  Cr.Set("craftGuideMark", true)
+  rows[2].scripts.OnLeave(rows[2])
+  check(not d11.fs.shown, "0.12.0: Betrag weg, wenn die Maus die Zeile verlaesst")
+  check(not rows[1].Label.color, "0.12.0: Kategorie-Zeile behaelt ihre Farbe")
+  check(Cr.guideID == nil and Cr.GuideRecipe == nil and d11.arrow == nil and (dg == nil or dg.arrow == nil), "0.12.0: kein gruener Pfeil am Rezept des Guides")
   Cr.Set("craftListBest", false)
   check(not d11.coin.shown, "Muenze abschaltbar")
   Cr.Set("craftListBest", true)
   Cr.Set("craftListMode", "pct")
+  rows[2].scripts.OnEnter(rows[2])
   check(d11.fs.text:find("%%"), "Liste in Prozent vom Material")
+  rows[2].scripts.OnLeave(rows[2])
   Cr.Set("craftListMode", "money")
+  Cr.Set("craftList", false)
+  check(rows[2].Label.color[1] == 1 and rows[2].Label.color[2] == 0.82, "0.12.0: ausgeschaltet bekommt der Name seine alte Farbe zurueck")
+  Cr.Set("craftList", true)
   -- Block unter den Reagenzien
   local b = Cr.block
   check(b and b.shown and b.points[1][2] == form.Reagents, "Block unter den Reagenzien")
+  -- ab 0.12.0: Materialliste zu Beginn zugeklappt, zu steht die Summe der Kosten, Hinweis ueber der Liste
+  check(mod.db.craftMatOpen == false and b.matHead.shown and not b.scroll.shown and not b.head.shown and b.matHead.sum.text == "50c",
+      "0.12.0: Materialliste zugeklappt mit Summe")
+  check(b.hint.shown and b.hint.points[1][2] == b and b.hint.points[1][5] > b.matHead.points[1][5], "0.12.0: Hinweis ueber der Materialliste")
+  local hClosed = b.h
+  b.matHead.scripts.OnClick(b.matHead)
+  check(mod.db.craftMatOpen == true and b.scroll.shown and b.head.shown and b.matHead.sum.text == "" and b.h > hClosed,
+      "0.12.0: Klick klappt die Materialliste auf (gemerkt)")
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
   check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
+  -- ab 0.12.0: Zeilen im Bereich mit Bildlauf, Scrollbar erst, wenn der Platz bis zu den Knoepfen nicht reicht
+  check(b.rows[1].points[1][2] == b.body and b.total.points[1][2] == b.body and b.scroll.points[1][2] == b,
+      "0.12.0: Zeilen und Gesamt liegen im Bereich mit Bildlauf")
+  local function Box(f, l, r, t, bo) f.GetLeft = function() return l end f.GetRight = function() return r end
+    f.GetTop = function() return t end f.GetBottom = function() return bo end return f end
+  Box(form.Reagents, 100, 440, 500, 400)
+  Box(form, 100, 500, 600, 100)
+  local cbtn = Vis(Box(CreateFrame("Button"), 300, 420, 150, 128))
+  ProfessionsFrame.CraftingPage.CreateButton = cbtn
+  Cr.dirty = true
+  Cr.Tick()
+  check(not b.scrolls and Cr.BlockRoom(form, form.Reagents, 340) == 234, "0.12.0: genug Platz, keine Scrollbar (" .. tostring(Cr.BlockRoom(form, form.Reagents, 340)) .. ")")
+  Box(cbtn, 300, 420, 300, 278)
+  Cr.dirty = true
+  Cr.Tick()
+  check(b.scrolls and b.scroll.h == 45 and b.h == 123 + 45 + 4 and b.body.h > 45,
+      "0.12.0: zu wenig Platz, Bereich endet ueber den Knoepfen und scrollt (" .. tostring(b.scroll.h) .. ", " .. tostring(b.h) .. ")")
+  Box(cbtn, 600, 700, 300, 278)
+  check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: Knopf neben dem Block zaehlt nicht, dann die Unterkante des Formulars")
+  ProfessionsFrame.CraftingPage.CreateButton = nil
+  -- ab 0.12.0: Forevers Haken "Rezept listen" rueckt in die Titelzeile des Blocks, ausgeschaltet zurueck
+  local lbtn = Vis(Box(CreateFrame("CheckButton"), 300, 320, 140, 120))
+  lbtn.GetObjectType = function() return "CheckButton" end
+  lbtn.GetNumPoints = function(s) return #s.points end
+  lbtn.GetPoint = function(s, i) local p = s.points[i or 1] if p then return unpack(p) end end
+  lbtn:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -20, 10)
+  form.GetChildren = function() return b, lbtn end
+  -- ab 0.14.0: Aussehen wird uebernommen (Groesse, Kasten aus Atlas, Schrift und Farbe)
+  lbtn.GetSize = function() return 16, 16 end
+  local ltex = { GetAtlas = function() return "checkbox-minimal" end }
+  lbtn.GetNormalTexture = function() return ltex end
+  lbtn.Text = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 10, "" end, GetFontObject = function() return "GameFontNormalSmall" end,
+    GetTextColor = function() return 0.6, 0.6, 0.6, 1 end, GetPoint = function() return "LEFT", lbtn, "RIGHT", 2, 0 end }
+  local myTex = { SetAtlas = function(s, a) s.atlas = a end, SetAllPoints = function() end }
+  b.listCheck.SetNormalTexture = function(s) s.normal = myTex end
+  b.listCheck.GetNormalTexture = function(s) return s.normal end
+  b.listText.SetFontObject = function(s, f) s.fontObj = f end
+  b.listText.SetFont = function(s, f, n) s.fontSize = n end
+  b.listText.SetTextColor = function(s, r, g, bl) s.tc = { r, g, bl } end
+  Cr.dirty = true
+  Cr.Tick()
+  check(b.listCheck.w == 16 and myTex.atlas == "checkbox-minimal" and b.listText.fontObj == "GameFontNormalSmall"
+      and b.listText.fontSize == 10 and b.listText.tc[1] == 0.6 and b.listText.points[1][2] == b.listCheck and b.listText.points[1][4] == 2,
+      "0.14.0: Haken Einkaufsliste sieht aus wie Rezept listen")
+  check(Cr.listBtn == lbtn and lbtn.points[1][1] == "LEFT" and (lbtn.points[1][2] == b.title or lbtn.points[1][2] == b.listText),
+      "0.12.0: Haken Rezept listen hinter Einkaufsliste")
+  check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: der versetzte Haken begrenzt den Block nicht")
+  Cr.Set("craftBlock", false)
+  check(#lbtn.points == 1 and lbtn.points[1][1] == "BOTTOMRIGHT" and lbtn.points[1][2] == form, "0.12.0: Block aus, Haken wieder am alten Platz")
+  Cr.Set("craftBlock", true)
+  check(lbtn.points[1][1] == "LEFT", "0.12.0: Block an, Haken wieder im Block")
+  -- ab 0.12.0: Name eines Materials kommt nach, der Block zeigt ihn ohne neue Rechnung
+  check(b.rows[1].name.text == "#3002", "0.12.0: unbekannter Name vorerst als Nummer")
+  NAMES[3002] = "Grober Faden"
+  local computes, keepCompute = 0, Cr.Compute
+  Cr.Compute = function(...) computes = computes + 1 return keepCompute(...) end
+  fire("GET_ITEM_INFO_RECEIVED", 4711, true)
+  Cr.Tick()
+  check(b.rows[1].name.text == "#3002", "0.12.0: fremder Gegenstand zeichnet nicht neu")
+  fire("GET_ITEM_INFO_RECEIVED", 3002, true)
+  Cr.Tick()
+  check(b.rows[1].name.text == "Grober Faden" and computes == 0, "0.12.0: Name nachgeladen, Block neu gezeichnet ohne Neurechnung")
+  Cr.Compute = keepCompute
+  NAMES[3002] = nil
   Cr.Set("craftTwinks", false)
   check(Cr.calc[3100].mats[2].have == 3, "Twinks aus (Zahnrad): nur dieser Charakter")
   Cr.Set("craftTwinks", true)
@@ -434,9 +426,12 @@ mod.db.titleButton = true
   -- Pruefbefehl
   form.Reagents.GetObjectType = function() return "Frame" end
   ns.Craft.Probe()
-  local sawProbe = false
-  for _, l in ipairs(out) do if l:find("Guide-Rezept: 102", 1, true) then sawProbe = true end end
-  check(sawProbe, "/prof pruefen nennt das Rezept des Guides")
+  local sawProbe, sawGuide = false, false
+  for _, l in ipairs(out) do
+    if l:find("Rezeptliste:", 1, true) then sawProbe = true end
+    if l:find("Guide-Rezept", 1, true) then sawGuide = true end
+  end
+  check(sawProbe and not sawGuide, "/prof pruefen laeuft, ab 0.12.0 ohne Rezept des Guides")
   -- 0.28.1 (Broker): GetChildren nie ueber pcall
   local src = io.open("Peon_Profession/Craft.lua"):read("*a")
   check(not src:find("pcall%([^)]*GetChildren"), "GetChildren ohne pcall")
@@ -521,141 +516,27 @@ end)()
   check(ns.ICON == 8197101 and meta.Peon_Profession.IconTexture == "8197101", "0.2.2: Symbol Hammer und Spitzhacke")
 end)()
 
--- 0.3.0: Buecher fuer den Rang Experte (Erste Hilfe, Kochkunst, Angeln) mit Haendler und Wegpunkt
+-- 0.3.0: Wegpunkte (Books.lua), ab 0.12.0 ohne die Buecher fuer den Guide
 ;(function()
   local K = ns.Books
-  NAMES[16072] = "Expertenkochbuch"
-  check(K.For(185, 150) and K.For(185, 150).item == 16072 and K.For(185, 75) == nil and K.For(171, 150) == nil, "0.3.0: Buch nur fuer Kochkunst beim Hoechstwert 150")
-  check(K.Vendor(K.For(185, 150)).name == "Wulan", "0.3.0: Haendler der eigenen Fraktion (Horde)")
-  check(K.Vendor(K.For(356, 150)).name == "Old Man Heming", "0.3.0: neutraler Haendler fuer beide")
-  local hint = G.TrainerHint(185, 131, 150)
-  check(hint and hint:find("Expertenkochbuch", 1, true) and hint:find("Wulan, Karte 1443 (26.2, 69.8)", 1, true) and hint:find("1g", 1, true),
-      "0.3.0: Hinweis mit Buch, Preis, Haendler und Ort (" .. tostring(hint) .. ")")
-  -- Wegpunkt
+  check(K.For == nil and K.Mark == nil and K.Hint == nil and K.DATA == nil, "0.12.0: Buecher fuer den Rang Experte entfernt")
   local set, tracked
   C_Map.CanSetUserWaypointOnMap = function(map) return map ~= 9999 end
   C_Map.SetUserWaypoint = function(p) set = p end
   UiMapPoint = { CreateFromCoordinates = function(map, x, y) return { map = map, x = x, y = y } end }
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) tracked = v end }
-  check(K.Mark(185, 150) and set.map == 1443 and math.abs(set.x - 0.262) < 1e-9 and math.abs(set.y - 0.698) < 1e-9 and tracked == true,
+  local wulan = { name = "Wulan", map = 1443, x = 26.2, y = 69.8 }
+  check(K.Place(wulan) == "Wulan, Karte 1443 (26.2, 69.8)", "0.3.0: Ort als Text")
+  check(K.Waypoint(wulan) and set.map == 1443 and math.abs(set.x - 0.262) < 1e-9 and math.abs(set.y - 0.698) < 1e-9 and tracked == true,
       "0.3.0: Wegpunkt auf der Karte gesetzt und verfolgt")
   check(not K.Waypoint({ name = "X", map = 9999, x = 1, y = 1 }), "0.3.0: nicht markierbare Karte meldet sich")
-  -- im Fenster: Plan mit Buchzeile, Klick setzt den Wegpunkt, Knopf Auf Karte bei 131/150
-  profs[3] = { "Kochkunst", 131, 150, 185 }
-  GetProfessions = function() return 1, 2, 3 end
-  ns.Window.Open(185)
-  set = nil
-  local row
-  for _, it in ipairs(ns.Window.plan.items) do if it.book then row = it end end
-  check(row and row.name:find("als Buch", 1, true), "0.3.0: Buchzeile im Plan")
-  ns.Window.plan.o.onClick(row, "LeftButton")
-  check(set and set.map == 1443, "0.3.0: Klick auf die Buchzeile setzt den Wegpunkt")
-  check(ns.Window.mapBtn.shown and ns.Window.info.text:find("Wulan", 1, true), "0.3.0: Knopf Auf Karte und Hinweis im Jetzt")
-  set = nil
-  ns.Window.mapBtn.scripts.OnClick(ns.Window.mapBtn)
-  check(set and set.map == 1443, "0.3.0: Knopf Auf Karte setzt den Wegpunkt")
-  ns.Window.Open(171)
-  check(not ns.Window.mapBtn.shown, "0.3.0: ohne Buch kein Knopf")
-  profs[3] = nil
-  GetProfessions = function() return 1, 2 end
 end)()
 
--- 0.3.1: selbst herstellbare Zwischenprodukte (Schneiderei: Wollstoffballen 2997 aus Wollstoff 2592)
+-- 0.12.0: Verhuetten bleibt im Codex (Lernstufe und Erz)
 ;(function()
-  local G, P = ns.Guide, ns.Prices
-  mod.db.known[197] = nil
-  local mats, yield = G.Producer(197, 2997)
-  check(mats and mats[1].id == 2592 and mats[1].q == 3 and yield == 1, "0.3.1: Wollstoffballen stellt die Schneiderei selbst her")
-  check(G.Producer(197, 2592) == nil, "0.3.1: Wollstoff nicht herstellbar")
-  bags[2997] = 5
-  local base, made = G.Resolve(197, { [2997] = 135, [2321] = 90 })
-  check(base[2997] == nil and base[2592] == 390 and base[2321] == 90, "0.3.1: Ballen in Wollstoff aufgeloest, Vorrat abgezogen")
-  check(made[2997].need == 135 and made[2997].have == 5 and made[2997].crafts == 130, "0.3.1: Zwischenprodukt mit Bedarf und Herstellungen")
-  bags[2997] = nil
-  -- Plan: die Ballen aus dem Schritt 60-70 zaehlen fuer die spaeteren Schritte
-  local plan = { { from = 60, to = 70, count = 12, item = 2997, step = ns.Routes[197][1] } }
-  for _, s in ipairs(ns.Routes[197]) do if s.item == 2997 then plan[1].step = s end end
-  for _, s in ipairs(ns.Routes[197]) do if s.item == 4314 then plan[2] = { from = 85, to = 125, count = 45, item = 4314, step = s } end end
-  local need, mk = G.Need(197, plan)
-  check(need[2997] == nil and need[2592] == 36 + (135 - 12) * 3 and mk[2997].have == 12, "0.3.1: Plan rechnet hergestellte Ballen an (" .. tostring(need[2592]) .. ")")
-  -- Tabelle im Jetzt: Zeile fuer die Ballen ohne Preis, danach Wollstoff
-  local rows = P.Rows({ { id = 2997, q = 3 }, { id = 2321, q = 2 } }, 45, 197)
-  check(rows[1].id == 2997 and rows[1].src == "craft" and rows[1].cost == nil and rows[2].id == 2321 and rows[3].id == 2592 and rows[3].need == 405,
-      "0.3.1: Jetzt zeigt Ballen als selbst herstellen und Wollstoff dazu")
-  check(#P.Rows({ { id = 2997, q = 3 } }, 1) == 1, "0.3.1: ohne Beruf keine Aufloesung")
-end)()
-
--- 0.4.0: Verhuetten beim Bergbau
-;(function()
-  local G = ns.Guide
-  local steps = G.Steps(186)
-  check(#steps == #ns.Routes[186] + #ns.Smelt[186] and steps[1] == ns.Routes[186][1] and steps[#steps].smelt,
-      "0.4.0: Route und Verhuetten zusammen, Nummern der Route bleiben")
-  for _, s in ipairs(ns.Smelt[186]) do assert(s.from < s.to and s.smelt and s.n and ns.Learn[s.spell], "Verhuetten gueltig") end
-  check(#G.Steps(171) == #ns.Routes[171], "0.4.0: andere Berufe ohne Verhuetten")
-  local s = G.SmeltAt(186, 40)
-  check(s and s.item == 2840, "0.4.0: bei 40 Kupferbarren verhuetten")
-  check(G.SmeltAt(186, 50) == nil, "0.4.0: bei 50 nichts zu verhuetten")
-  check(G.CraftStepAt(186, 40) == s and G.CraftStepAt(186, 50).gather and G.CraftStepAt(171, 89) == G.StepAt(171, 89),
-      "0.4.0: Berufsfenster beim Bergbau zeigt das Verhuetten")
-  local plan = G.Plan(186, 40, 75, 100)
-  local prev, sm, tr = 0, 0, false
-  for _, e in ipairs(plan) do
-    assert(e.from >= prev, "Plan nach Stufe geordnet")
-    prev = e.from
-    if e.smelt then sm = sm + 1 end
-    if e.trainer and e.from == 75 then tr = true end
-    assert(e.trainer or e.from >= 75 or e.to <= 75, "an 75 geteilt")
-  end
-  check(sm >= 4 and tr, "0.4.0: Plan Bergbau mit Verhuetten, geteilt an der Lehrerzeile bei 75")
-  local need, made = G.Need(186, plan)
-  check(need[2770] and need[2770] > 0 and need[2771] and need[2840] == nil and made[2840], "0.4.0: Bronze aus selbst verhuettetem Kupfer und Zinn")
-  local v = G.View(186, s, 40)
-  check(v and not v.gather and v.smelt and v.mats[1].id == 2770 and v.count > 0, "0.4.0: Verhuetten im Jetzt als Rezept mit Erz")
-  ns.Window.Open(186)
-  check(ns.Window.info.text:find("Verhütten", 1, true) and ns.Window.view.gather, "0.4.0: Jetzt beim Sammeln nennt das Verhuetten")
-  local row
-  for _, it in ipairs(ns.Window.plan.items) do if it.name and it.name:find("^Verhütten") then row = it end end
-  check(row ~= nil and ns.Window.btnTarget.shown, "0.4.0: Plan zeigt Verhuetten, Knopf Einkaufsliste da")
-  ns.Window.plan.o.onClick(row, "LeftButton")
-  check(ns.Window.view.smelt and ns.Window.name.text:find("^Verhütten"), "0.4.0: Klick zeigt das Verhuetten im Jetzt")
-  ns.Window.Select("route")
-  local nSm = 0
-  for _, it in ipairs(ns.Window.route.items) do if it.name:find("Verhütten", 1, true) then nSm = nSm + 1 end end
-  check(#ns.Window.route.items == #steps and nSm == #ns.Smelt[186], "0.4.0: Route mit Verhuetten")
-  ns.Window.Select("guide")
-end)()
-
--- 0.4.0: Reiter Verlauf (Kosten bis zum Ziel je Tag)
-;(function()
-  local H = ns.History
-  HIST[2449] = { { day = 19990, min = 20 }, { day = 19995, min = 30 }, { week = 2854, min = 10 } }
-  HIST[3371] = { { day = 19996, min = 9 } }
-  local s, real = H.Prices(2449, 7, 20000)
-  check(s and s[1] == 30 and s[2] == 30 and s[6] == 30 and s[7] == 40 and real[2] and not real[1],
-      "0.4.0: Tagespreise, Luecken mit dem letzten Wert, heute der aktuelle Preis")
-  local s2 = H.Prices(3371, 7, 20000)
-  check(s2[3] == 4 and s2[1] == 4, "0.4.0: hoechstens der Haendlerpreis")
-  check(H.Prices(77777, 7, 20000) == nil, "0.4.0: ohne Preis nil")
-  HIST[2449][#HIST[2449] + 1] = { week = 2856, min = 25 }   -- Tage 19992-19998, Tageswert geht vor
-  s = H.Prices(2449, 7, 20000)
-  check(s[1] == 25 and s[2] == 30 and s[3] == 25, "0.4.0: Wochenwert fuellt Tage ohne Tageswert")
-  check(H.Signed(150):find("+", 1, true) and H.Signed(-150):find("-", 1, true) and H.Percent(0.25):find("+25 %", 1, true), "0.4.0: Vorzeichen")
-  mod.db.histDays = 7
-  ns.Window.Open(171)
-  ns.Window.Select("history")
-  local d = ns.Window.histData
-  check(d and d.days == 7 and #d.total == 7 and #ns.Window.histTable.items > 0, "0.4.0: Verlauf berechnet")
-  local m
-  for _, it in ipairs(ns.Window.histTable.items) do if it.id == 2449 then m = it end end
-  check(m and m.first == 25 and m.now == 40 and m.delta == 15 * m.need, "0.4.0: Material mit Preis vorher, heute, Mehrkosten")
-  check(ns.Window.histHead.text:find("heute", 1, true) and ns.Window.histHead.text:find("vor 7 Tagen", 1, true), "0.4.0: Kopf mit Summe")
-  check(d.real >= 2 and ns.Window.histEmpty.shown == false, "0.4.0: Diagramm mit echten Tagen")
-  check(mod.db.windowTab == "history", "0.4.0: Reiter gemerkt")
-  HIST[2449], HIST[3371] = nil, nil
-  ns.Window.Select("history")
-  check(ns.Window.histEmpty.shown and ns.Window.histEmpty.text:find("Noch kein Verlauf", 1, true), "0.4.0: ohne Verlauf ein Hinweis")
-  ns.Window.Select("guide")
+  local cu
+  for _, r in ipairs(ns.Codex.Recipes(186)) do if r.item == 2840 then cu = r end end
+  check(cu and cu.spell == 2657 and cu.skill == 1 and cu.learnSrc == "t" and cu.mats[1] == 2770, "0.12.0: Kupferbarren im Codex mit Lernstufe und Erz")
 end)()
 
 -- 0.4.1: Fremde Rezepte (Gifte beim Wechsel zu Kochkunst) nicht merken, Lesen erst nach Ruhe, /prof vergessen
@@ -697,43 +578,9 @@ end)()
   check(mod.db.known[171][102] ~= nil, "0.4.1: danach neu gelesen")
 end)()
 
--- 0.4.1: Ton und Chatzeile, wenn das Rezept des Guides wechselt
-;(function()
-  local M = ns.Measure
-  local played = {}
-  PlaySound = function(id, ch) played[#played + 1] = { id, ch } end
-  SOUNDKIT = { READY_CHECK = 11, RAID_WARNING = 12 }
-  check(mod.db.stepSound == true and mod.db.stepSoundKey == "ready", "0.4.1: Ton ab Werk an")
-  M.sig[171] = nil
-  check(M.CheckMilestone(171, 89, 150) == false and #played == 0, "0.4.1: erster Stand ohne Ton")
-  check(M.CheckMilestone(171, 95, 150) == false and #played == 0, "0.4.1: gleiches Rezept, kein Ton")
-  local function LastMsg() for i = #out, 1, -1 do if out[i]:find("Meilenstein", 1, true) and not out[i]:find("ok  ", 1, true) then return out[i] end end return "" end
-  check(M.CheckMilestone(171, 100, 150) == true and played[1][1] == 11 and played[1][2] == "Master", "0.4.1: neuer Schritt bei 100: Ton")
-  check(LastMsg():find("bis 135", 1, true), "0.4.1: Chatzeile nennt den naechsten Schritt")
-  check(M.CheckMilestone(171, 100, 150) == false and #played == 1, "0.4.1: nur einmal")
-  -- Rezept des Schritts wird gruen: der Guide nimmt einen Ersatz, das ist auch ein Meilenstein
-  mod.db.known[171][201] = { out = 3383, c = 2, n = 1, m = { 785, 1 } }
-  check(M.CheckMilestone(171, 101, 150) == true and #played == 2, "0.4.1: Ersatz wegen Farbe: Ton")
-  mod.db.known[171][201] = nil
-  mod.db.stepSoundKey = "raid"
-  check(M.CheckMilestone(171, 150, 150) == true and played[3][1] == 12 and LastMsg():find("Höchstwert", 1, true), "0.4.1: Hoechstwert erreicht, gewaehlter Ton")
-  mod.db.stepSound = false
-  M.sig[171] = { sig = "x", base = 0 }
-  check(M.CheckMilestone(171, 120, 150) == true and #played == 3, "0.4.1: Ton abschaltbar")
-  mod.db.stepSound, mod.db.stepSoundKey = true, "ready"
-  M.Alert("Probe", true)
-  check(#played == 4, "0.4.1: Probe-Knopf spielt den Ton")
-  -- ueber die Stufe des Spiels
-  M.sig[171] = nil
-  M.InitMilestones()
-  check(M.sig[171] and M.sig[171].base == 89, "0.4.1: beim Einloggen gemerkt")
-  profs[1][2] = 100
-  fire("SKILL_LINES_CHANGED")
-  check(#played == 5, "0.4.1: Punkt im Spiel loest den Ton aus")
-  profs[1][2] = 89
-  fire("SKILL_LINES_CHANGED")
-  PlaySound, SOUNDKIT = nil, nil
-end)()
+-- 0.12.0: keine Meilensteine des Guides mehr
+check(ns.Measure.CheckMilestone == nil and ns.Measure.Alert == nil and ns.Measure.sig == nil and ns.Measure.InitMilestones == nil,
+    "0.12.0: Ton und Chatzeile bei Meilensteinen entfernt")
 
 -- 0.5.0: Sammelstellen mitschreiben (Gather.lua)
 ;(function()
@@ -786,14 +633,10 @@ end)()
   C_Map.GetPlayerMapPosition = keepPos
   local z = A.Zones(2770)
   check(#z == 1 and z[1].map == 1411 and z[1].spots == 2 and z[1].n == 3, "0.5.0: Gebiete eines Erzes")
-  check(A.ZonesText({ 2770 }):find("Karte 1411 (2)", 1, true), "0.5.0: Text fuer den Guide")
+  check(A.ZonesText == nil, "0.12.0: Text fuer den Guide entfernt")
   check(select(1, A.Count()) == 3 and select(2, A.Count()) == 2, "0.5.0: Zahl der Stellen und Karten")
   SlashCmdList.PEON("profession stellen")
   check(out[#out]:find("3 auf 2 Karten", 1, true), "0.5.0: /prof stellen")
-  -- Guide nennt beim Bergbau die eigenen Fundorte
-  ns.Window.Open(186)
-  ns.Window.Select("guide")
-  check(ns.Window.info.text:find("Eigene Sammelstellen: Karte 1411 (2)", 1, true), "0.5.0: Guide nennt eigene Sammelstellen")
 end)()
 
 -- 0.5.0: Codex (Rezepte und Farming)
@@ -842,7 +685,7 @@ end)()
   local by = {}
   for _, r in ipairs(rows) do by[r.norm] = r end
   local def = by["elixier der schwachen verteidigung"]
-  check(def and def.route and def.teach and def.mine and def.skill == 10, "0.5.0: Route, Lehrer und erlernt in einer Zeile")
+  check(def and def.route and def.teach and def.mine and def.skill == 10, "0.5.0: Rezeptliste, Lehrer und erlernt in einer Zeile")
   check(by["heiltrank"] and by["heiltrank"].teach and not by["heiltrank"].mine, "0.5.0: Rezept nur vom Lehrer")
   check(by["grosser manatrank"] and by["grosser manatrank"].sold, "0.5.0: Rezept vom Haendler ohne Vorsatz")
   check(by["twinktrank"] and by["twinktrank"].by["Twink-Welt"] and C.KnownText(by["twinktrank"]):find("1 Twinks"), "0.5.0: Twink kennt ein Rezept")
@@ -851,13 +694,10 @@ end)()
   check(#places == 1 and places[1].name == "Lehrerin Ilsa", "0.5.0: Ort zur Quelle")
   local found = C.Search("manatrank")
   check(#found == 1 and found[1].key == 171, "0.5.0: Suche ueber alle Berufe")
-  -- Fenster: Reiter Codex mit Rezepten
+  -- Fenster: Codex mit Rezepten
   mod.db.codexMode = "recipes"
   ns.Window.Open(171)
-  ns.Window.Select("codex")
-  check(mod.db.windowTab == "codex" and #ns.Window.cxRecipes.items >= 4 and ns.Window.cxRecPanel.shown
-      and not ns.Window.cxFarmPanel.shown, "0.5.0: Reiter Codex zeigt die Rezepte des Berufs")
-  check(ns.Window.target.shown == false and ns.Window.btnTarget.shown == false, "0.5.0: im Codex ohne Ziel und Einkaufsliste")
+  check(#ns.Window.cxRecipes.items >= 4 and ns.Window.cxRecPanel.shown and not ns.Window.cxFarmPanel.shown, "0.5.0: Codex zeigt die Rezepte des Berufs")
   check(ns.Window.cxProfKey == 171 and ns.Window.cxProf.shown and not ns.Window.cxGroup.shown, "0.5.0: Dropdown der Rezepte springt auf den Beruf links")
   local choices = C.ProfChoices()
   local hasAlch = false
@@ -891,7 +731,7 @@ end)()
   local farm = C.Farm("all")
   local f = {}
   for _, e in ipairs(farm) do f[e.id] = e end
-  check(f[2770] and f[2770].key == 186 and f[2770].spots == 2 and f[2770].zones >= 2, "0.5.0: Erz mit eigenen Stellen und Gebieten des Guides")
+  check(f[2770] and f[2770].key == 186 and f[2770].spots == 2 and f[2770].zones >= 2, "0.5.0: Erz mit eigenen Stellen und Gebieten aus der Rezeptliste")
   check(f[774] and f[774].key == 186, "0.5.0: Nebenfund aus der Beute (Edelstein)")
   check(f[6291] and f[6291].key == 356 and f[6291].name == "Roher Bratfisch" and f[6643] == nil, "0.5.0: Fisch aus Peon_Fishing, Muell nicht")
   local herbs = C.Farm("herbs")
@@ -900,7 +740,7 @@ end)()
   check(#C.Farm("all", "kupfer") == 1, "0.5.0: Suche in Farming")
   local zones = C.ZonesOf(f[2770])
   check(zones[1].name == "Karte 1411" and zones[1].spots == 2 and zones[1].srcText:find("eigene Stellen", 1, true)
-      and zones[1].srcText:find("Guide ab 1", 1, true), "0.5.0: Gebiete eines Erzes mit Quelle")
+      and zones[1].srcText:find("ab Stufe 1", 1, true), "0.5.0: Gebiete eines Erzes mit Quelle")
   local fz = C.ZonesOf(f[6291])
   check(fz[1].name == "Durotar" and fz[1].pct == 0.5 and fz[1].sub == "Klingenhuegel", "0.5.0: Fanggebiet mit Anteil")
   mod.db.codexMode = "farm"
@@ -930,7 +770,6 @@ end)()
   mod.db.recipes[171][778] = nil
   ns.Codex.byOut = nil
   mod.db.codexMode = "recipes"
-  ns.Window.Select("guide")
 end)()
 
 -- 0.6.0: Rezepte der Freunde (Friends.lua) ueber ein nachgebautes Peon.Comm
@@ -1146,7 +985,7 @@ end)()
   IsPlayerSpell, IsAltKeyDown, C_Container = nil, nil, nil
 end)()
 
--- 0.12.0: Abklingzeiten (Cooldowns.lua, Konzept Peon_Profession_Cooldowns.md)
+-- 0.15.0: Abklingzeiten (Cooldowns.lua, Konzept Peon_Profession_Cooldowns.md)
 ;(function()
   local CD = ns.Cooldowns
   local clock = 1800000000
@@ -1155,90 +994,95 @@ end)()
   local REM = { [102] = 1200 }
   C_TradeSkillUI.GetRecipeCooldown = function(id) return REM[id] or 0, false, 0, 0 end
   GetSpellBaseCooldown = function(id) if id == 102 then return 3600000, 0 end return 0, 1500 end
-  check(CD and mod.Cooldown and mod.CraftsUntil, "0.12.0: Cooldowns.lua und Schnittstelle")
+  check(CD and mod.Cooldown and mod.CraftsUntil, "0.15.0: Cooldowns.lua und Schnittstelle")
   fire("TRADE_SKILL_SHOW")
   local me = ns.Codex.Me()
   local info = mod.db.cdRecipes[102]
-  check(info and info.dur == 3600 and info.prof == 171 and info.out == 2458 and mod.db.cdRecipes[101] == nil, "0.12.0: Rezept mit Abklingzeit beim Lesen erkannt")
-  check(mod.db.cds[me][102].ready == clock + 1200, "0.12.0: Bereitschaft als Uhrzeit gespeichert")
+  check(info and info.dur == 3600 and info.prof == 171 and info.out == 2458 and mod.db.cdRecipes[101] == nil, "0.15.0: Rezept mit Abklingzeit beim Lesen erkannt")
+  check(mod.db.cds[me][102].ready == clock + 1200, "0.15.0: Bereitschaft als Uhrzeit gespeichert")
   -- Twink kann es auch, Zeit unbekannt
   mod.db.recipes[171][102].by["Twink-Welt"] = true
   local ci = mod:Cooldown(102)
-  check(ci and ci.dur == 3600 and #ci.chars == 2, "0.12.0: alle Charaktere, die das Rezept koennen")
+  check(ci and ci.dur == 3600 and #ci.chars == 2, "0.15.0: alle Charaktere, die das Rezept koennen")
   local mine, twink
   for _, c in ipairs(ci.chars) do if c.me then mine = c else twink = c end end
-  check(mine.known and mine.ready == clock + 1200 and twink.name == "Twink" and not twink.known, "0.12.0: eigener bekannt, Twink unbekannt, Name ohne Regelsatz")
-  check(mod:Cooldown(101) == nil, "0.12.0: ohne Abklingzeit nil")
+  check(mine.known and mine.ready == clock + 1200 and twink.name == "Twink" and not twink.known, "0.15.0: eigener bekannt, Twink unbekannt, Name ohne Regelsatz")
+  check(mod:Cooldown(101) == nil, "0.15.0: ohne Abklingzeit nil")
   -- Wie oft bis wann
-  check(mod:CraftsUntil(102, clock, true) == 0, "0.12.0: jetzt noch nicht bereit")
-  check(mod:CraftsUntil(102, clock + 1200, true) == 1, "0.12.0: einmal, wenn bereit")
-  check(mod:CraftsUntil(102, clock + 1200 + 7200, true) == 3, "0.12.0: dazu einmal je volle Dauer")
+  check(mod:CraftsUntil(102, clock, true) == 0, "0.15.0: jetzt noch nicht bereit")
+  check(mod:CraftsUntil(102, clock + 1200, true) == 1, "0.15.0: einmal, wenn bereit")
+  check(mod:CraftsUntil(102, clock + 1200 + 7200, true) == 3, "0.15.0: dazu einmal je volle Dauer")
   local n, list, nextR = mod:CraftsUntil(102, clock, false)
-  check(n == 1 and #list == 2 and nextR == clock + 1200, "0.12.0: unbekannter Twink zaehlt als bereit, naechste Bereitschaft")
-  check(mod:CraftsUntil(102, nil, false) == nil and mod:CraftsUntil(101, clock) == nil, "0.12.0: ohne Grenze oder ohne Abklingzeit nil")
+  check(n == 1 and #list == 2 and nextR == clock + 1200, "0.15.0: unbekannter Twink zaehlt als bereit, naechste Bereitschaft")
+  check(mod:CraftsUntil(102, nil, false) == nil and mod:CraftsUntil(101, clock) == nil, "0.15.0: ohne Grenze oder ohne Abklingzeit nil")
   -- Rezept fuer Broker mit Abklingzeit, Namen und Beruf
   ns.Codex.byOut = nil
   local rf = mod:RecipeFor(2458)
-  check(rf and rf.cd == 3600 and rf.profName == "Alchimie" and rf.names[1] == "Testchar" and rf.names[2] == "Twink", "0.12.0: RecipeFor mit Abklingzeit, Beruf und Namen")
-  check(mod:RecipeFor(5997).cd == nil, "0.12.0: RecipeFor ohne Abklingzeit")
+  check(rf and rf.cd == 3600 and rf.profName == "Alchimie" and rf.names[1] == "Testchar" and rf.names[2] == "Twink", "0.15.0: RecipeFor mit Abklingzeit, Beruf und Namen")
+  check(mod:RecipeFor(5997).cd == nil, "0.15.0: RecipeFor ohne Abklingzeit")
   -- Texte
-  check(CD.When(clock + 600) == "in 10 Min." and CD.When(clock - 5) == "bereit" and CD.When(0, false) == "unbekannt", "0.12.0: Zeit als Text")
-  check(CD.DurText(3600) == "1 Std." and CD.DurText(5400) == "1 Std. 30 Min." and CD.DurText(86400 * 3) == "3 Tag(e)" and CD.DurText(nil, true) == "Tageswechsel", "0.12.0: Dauer als Text")
+  check(CD.When(clock + 600) == "in 10 Min." and CD.When(clock - 5) == "bereit" and CD.When(0, false) == "unbekannt", "0.15.0: Zeit als Text")
+  check(CD.DurText(3600) == "1 Std." and CD.DurText(5400) == "1 Std. 30 Min." and CD.DurText(86400 * 3) == "3 Tag(e)" and CD.DurText(nil, true) == "Tageswechsel", "0.15.0: Dauer als Text")
   -- Meldung, wenn bereit
   local played = {}
   PlaySound = function(id) played[#played + 1] = id end
   out = {}
-  check(CD.Check(false) == 0, "0.12.0: noch nichts bereit")
+  check(CD.Check(false) == 0, "0.15.0: noch nichts bereit")
   clock = clock + 1300
-  check(CD.Check(false) == 1 and out[#out]:find("ist wieder bereit", 1, true) and out[#out]:find("Testchar", 1, true) and #played == 1, "0.12.0: Meldung im Chat mit Ton")
-  check(CD.Check(false) == 0, "0.12.0: nur einmal je Bereitschaft")
+  check(CD.Check(false) == 1 and out[#out]:find("ist wieder bereit", 1, true) and out[#out]:find("Testchar", 1, true) and #played == 1, "0.15.0: Meldung im Chat mit Ton")
+  check(CD.Check(false) == 0, "0.15.0: nur einmal je Bereitschaft")
   -- Twink: Meldung fuer Twinks abschaltbar, Glocke je Rezept
   mod.db.cds["Twink-Welt"] = { [102] = { ready = clock - 10, seen = clock - 100 } }
   mod.db.cdWarnAlts = false
-  check(CD.Check(false) == 0, "0.12.0: Twinks ohne Meldung, wenn abgeschaltet")
+  check(CD.Check(false) == 0, "0.15.0: Twinks ohne Meldung, wenn abgeschaltet")
   mod.db.cdWarnAlts = true
   mod.db.cds["Twink-Welt"][102].ready = clock - 5
   CD.SetBell("Twink-Welt", 102, false)
-  check(CD.Check(false) == 0 and mod.db.cdBell["Twink-Welt/102"] == false, "0.12.0: Glocke aus")
+  check(CD.Check(false) == 0 and mod.db.cdBell["Twink-Welt/102"] == false, "0.15.0: Glocke aus")
   CD.SetBell("Twink-Welt", 102, true)
   mod.db.cds["Twink-Welt"][102].ready = clock - 1
   mod.db.cds[me][102].ready = clock - 1
   out = {}
-  check(CD.Check(true) == 2 and #out == 1 and out[1]:find("2 Rezepte", 1, true), "0.12.0: beim Einloggen zusammengefasst")
+  check(CD.Check(true) == 2 and #out == 1 and out[1]:find("2 Rezepte", 1, true), "0.15.0: beim Einloggen zusammengefasst")
   -- Bildschirmmitte nur mit Haken
   local center
   UIErrorsFrame = { AddMessage = function(_, t) center = t end }
   mod.db.cdCenter = true
   mod.db.cds[me][102].ready = clock
   CD.Check(false)
-  check(center and center:find("bereit", 1, true), "0.12.0: zusaetzlich in der Bildschirmmitte")
+  check(center and center:find("bereit", 1, true), "0.15.0: zusaetzlich in der Bildschirmmitte")
   mod.db.cdCenter, UIErrorsFrame, PlaySound = false, nil, nil
   -- Herstellen liest die Abklingzeit neu
   REM[102] = 3600
   CD.OnCast("player", 102)
-  check(mod.db.cds[me][102].ready == clock + 3600, "0.12.0: nach dem Herstellen neu gelesen")
+  check(mod.db.cds[me][102].ready == clock + 3600, "0.15.0: nach dem Herstellen neu gelesen")
   REM[104] = 0
   CD.OnCast("player", 104)
-  check(mod.db.cdRecipes[104] == nil, "0.12.0: Rezept ohne Abklingzeit bleibt draussen")
-  -- Reiter Abklingzeiten
-  ns.Window.Open(171, "cooldowns")
+  check(mod.db.cdRecipes[104] == nil, "0.15.0: Rezept ohne Abklingzeit bleibt draussen")
+  -- Abklingzeiten im Codex (ab 0.15.0 dritter Knopf, das Fenster hat keine Reiter mehr)
+  ns.Window.Open(171)
+  check(ns.Window.cxCdBtn and not ns.Cooldowns.panel.shown, "0.15.0: Knopf Abklingzeiten in der Leiste des Codex")
+  ns.Window.cxCdBtn.scripts.OnClick(ns.Window.cxCdBtn)
   local items = ns.Cooldowns.table.items
-  check(#items == 2 and ns.Window.status.text.text:find("2 Rezepte mit Abklingzeit", 1, true), "0.12.0: Reiter Abklingzeiten mit einer Zeile je Charakter")
-  check(items[1].sort == 0 and items[1].whenT:find("bereit", 1, true), "0.12.0: bereite oben")
+  check(mod.db.codexMode == "cooldowns" and ns.Cooldowns.panel.shown and not ns.Window.cxRecPanel.shown and not ns.Window.cxSearch.shown,
+    "0.15.0: Abklingzeiten statt Rezepten")
+  check(#items == 2 and ns.Window.status.text.text:find("2 Rezepte mit Abklingzeit", 1, true), "0.15.0: Abklingzeiten mit einer Zeile je Charakter")
+  check(items[1].sort == 0 and items[1].whenT:find("bereit", 1, true), "0.15.0: bereite oben")
   local twRow
   for _, it in ipairs(items) do if it.who == "Twink-Welt" then twRow = it end end
   ns.Cooldowns.table.o.columns[6].onButton(twRow)
-  check(mod.db.cdBell["Twink-Welt/102"] == false, "0.12.0: Knopf schaltet die Meldung")
+  check(mod.db.cdBell["Twink-Welt/102"] == false, "0.15.0: Knopf schaltet die Meldung")
   -- Pruefen
   local pl = table.concat(CD.ProbeLines(), "|")
-  check(pl:find("GetRecipeCooldown da", 1, true) and pl:find("GetSpellBaseCooldown da", 1, true), "0.12.0: /prof pruefen nennt die Funktionen")
+  check(pl:find("GetRecipeCooldown da", 1, true) and pl:find("GetSpellBaseCooldown da", 1, true), "0.15.0: /prof pruefen nennt die Funktionen")
   -- vergessen
   CD.ForgetMe()
-  check(mod.db.cds[me] == nil and mod.db.cds["Twink-Welt"], "0.12.0: vergessen nur fuer diesen Charakter")
+  check(mod.db.cds[me] == nil and mod.db.cds["Twink-Welt"], "0.15.0: vergessen nur fuer diesen Charakter")
   mod.db.recipes[171][102].by["Twink-Welt"] = nil
   mod.db.cds, mod.db.cdRecipes, mod.db.cdBell, mod.db.cdDone = {}, {}, {}, {}
   time, C_TradeSkillUI.GetRecipeCooldown, GetSpellBaseCooldown = keepTime, keepTS, nil
-  ns.Window.Select("guide")
+  ns.Window.cxRecBtn.scripts.OnClick(ns.Window.cxRecBtn)
+  check(mod.db.codexMode == "recipes" and not ns.Cooldowns.panel.shown and ns.Window.cxRecPanel.shown, "0.15.0: zurueck zu den Rezepten")
 end)()
 
 -- Starter-Text und Slash

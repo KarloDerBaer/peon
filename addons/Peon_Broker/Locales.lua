@@ -3619,7 +3619,7 @@ if GetLocale() == "deDE" then
     L.OPT_RADAR_EXPENSIVE_HINT = "Zeigt auch Treffer, die du dir gerade nicht leisten kannst, grau."
 end
 
--- ab 0.190: Nach Rezept, zweite Runde (Konzept Peon_Broker_Nach_Rezept_2.md): Kauffehler, Herstellen als Vorgabe,
+-- ab 0.191: Nach Rezept, zweite Runde (Konzept Peon_Broker_Nach_Rezept_2.md): Kauffehler, Herstellen als Vorgabe,
 -- Baum, Knoepfe, Abklingzeit
 L.ORD_CRAFT_N       = "(craft %d)"
 L.ORD_PART_MARK     = "(buy the rest)"

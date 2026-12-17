@@ -50,12 +50,11 @@ Taschen, Bank und Gildenbank in je einem eigenen Fenster.
 
 ## Peon_Profession
 
-Berufe leveln mit Plan, Preisen und Einkaufsliste.
+Hilfe beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten.
 
-- `/prof` öffnet das Fenster mit Guide, Route, Material, Verlauf, Codex und Abklingzeiten.
-- **Abklingzeiten:** wann Rezepte wie Transmutationen auf deinen Charakteren wieder bereit sind. Ist eines bereit, meldet Profession es im Chat mit Ton (Einstellungen unter Peon > Profession).
-- **Guide:** sagt, was du als Nächstes herstellst, mit Kosten aus Broker.
-- **Berufsfenster:** zeigt Kosten und Gewinn je Rezept und eine Leiste mit dem nächsten Schritt.
+- `/prof` öffnet das Fenster Peon Berufe mit dem Codex und den Abklingzeiten.
+- **Berufsfenster:** zeigt Kosten und Gewinn je Rezept.
+- **Abklingzeiten** (dritter Knopf im Codex): wann Rezepte wie Transmutationen auf deinen Charakteren wieder bereit sind. Ist eines bereit, meldet Profession es im Chat mit Ton (Einstellungen unter Peon > Profession).
 - **Einkaufsliste** im Berufsfenster: Mit dem Haken kommt das Rezept in Broker auf die Einkaufsliste (Reiter Listen, „Nach Rezept“). Die Menge trägst du dort ein. Ohne Haken ist es wieder herunter.
 - **Codex:** alle Rezepte mit Herkunft, Sammelgebiete für Erze, Kräuter und Fische, dazu die Rezepte deiner Freunde und Gilde (`/prof freunde`).
 - `/prof vergessen` liest die Rezepte neu, wenn etwas falsch zugeordnet ist.

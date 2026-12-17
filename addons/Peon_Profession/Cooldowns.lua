@@ -1,5 +1,5 @@
 -- Peon_Profession - Cooldowns.lua
--- Ab 0.12.0 (Konzept docs/konzepte/profession/Peon_Profession_Cooldowns.md, KarloDerBaer 17.12.2026):
+-- Ab 0.15.0 (Konzept docs/konzepte/profession/Peon_Profession_Cooldowns.md, KarloDerBaer 17.12.2026):
 -- Abklingzeiten von Rezepten fuer alle eigenen Charaktere. Gespeichert fuer das ganze Konto:
 --   cdRecipes[recipeID]    = { dur = Sekunden, day = true (endet zum Tageswechsel), prof = Beruf, out, name }
 --   cds[Charakter][recipeID] = { ready = Uhrzeit (time(), 0 = bereit), seen = wann gelesen }
@@ -307,12 +307,10 @@ function CD.Due()
     return out
 end
 
+-- Ton wie die Bereitschaftsabfrage (bis 0.14.0 gab es dafuer den Ton der Meilensteine, der fiel mit den Guides weg)
 function CD.Sound()
     if not PlaySound then return end
-    local key = mod.db.stepSoundKey or "ready"
-    for _, s in ipairs(ns.Measure and ns.Measure.SOUNDS or {}) do
-        if s.key == key then pcall(PlaySound, (SOUNDKIT and SOUNDKIT[s.kit]) or s.id, "Master"); return end
-    end
+    pcall(PlaySound, (SOUNDKIT and SOUNDKIT.READY_CHECK) or 8960, "Master")
 end
 
 function CD.Center(text)
@@ -343,7 +341,7 @@ function CD.Check(summary)
 end
 
 function CD.Changed()
-    if ns.Window and ns.Window.IsOpen and ns.Window.IsOpen() and ns.Window.current == "cooldowns" then ns.Window.Refresh() end
+    if ns.Window and ns.Window.IsOpen and ns.Window.IsOpen() and mod.db.codexMode == "cooldowns" then ns.Window.Refresh() end
 end
 
 function CD.Init()
@@ -365,15 +363,18 @@ function CD.ForgetMe()
 end
 
 ---------------------------------------------------------------------------
--- Reiter Abklingzeiten im Fenster (Window.lua): je Rezept und Charakter eine Zeile, bereite oben
+-- Abklingzeiten im Fenster: dritter Knopf in der Leiste des Codex (Codex.lua, codexMode "cooldowns"),
+-- je Rezept und Charakter eine Zeile, bereite oben
 ---------------------------------------------------------------------------
 local GREY, GREEN = "|cff999999", "|cff8ccf4d"
 
-function CD.Build(c)
-    local U, W = Peon.UI, ns.Window
+function CD.Build(c, bar)
+    local U = Peon.UI
     local p = U.Panel(c, "list", true)
-    p:SetPoint("TOPLEFT", c, "TOPLEFT", W.x0, -U.TOP)
-    p:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -U.EDGE - 1, U.BOTTOM)
+    p:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -U.GAP)
+    p:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, -U.GAP)
+    p:SetPoint("BOTTOM", c, "BOTTOM", 0, U.BOTTOM)
+    CD.panel = p
     CD.table = U.Table(p, {
         icon = true, sortKey = "when", empty = L.CD_EMPTY,
         columns = {
@@ -426,8 +427,6 @@ end
 
 function CD.Fill()
     local W = ns.Window
-    if W.title then W.title:SetText(L.TAB_CD) end
-    if W.progress then W.progress:Set(0, "") end
     local rows = CD.Rows()
     if CD.table then CD.table:SetData(rows) end
     local ready = 0

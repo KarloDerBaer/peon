@@ -45,7 +45,7 @@ Alle Teile hängen an einem gemeinsamen Kern und haben ihre Einstellungen unter 
 | **Peon_Broker** | Helfer fürs Auktionshaus: Komplettscan, Preise je Markt, Preise im Tooltip, eigenes Fenster mit Markt, Verkaufen, Auktionen, Einkaufen, Beobachten, Radar, Fokus und Chancen. | `/broker` |
 | **Peon_Ledger** | Bestand aller Charaktere (Taschen, Bank, Post, Auktionen, Gold) und Buchführung über Einnahmen und Ausgaben, dazu ein eigenes Postfenster. | `/ledger` |
 | **Peon_Bags** | Taschen, Bank und Gildenbank in je einem Fenster mit Suche und Sortierung. | `/peon bags` |
-| **Peon_Profession** | Guide zum Leveln der Berufe mit Preisen und Einkaufsliste von Broker, Codex für Rezepte und Sammelgebiete, Rezepte deiner Freunde. | `/prof` |
+| **Peon_Profession** | Hilfe beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten: Kosten und Gewinn im Berufsfenster, Codex für Rezepte und Sammelgebiete, Rezepte deiner Freunde. | `/prof` |
 | **Peon_Warhorn** | Gruppen, Dungeons und Raids: Gruppensuche mit Filtern nach Rolle, Klasse und Stufe, Eintragen, Wer-Liste und Flüstervorlagen. | `/warhorn` |
 | **Peon_Tribute** | Viele Abgaben derselben wiederholbaren Quest an einem NPC hintereinander, für Ruf oder Währung. Zeigt am NPC-Fenster mögliche Abgaben, Ruf und Belohnung, mit Rufgrenze und fester Belohnung. | `/tribute` |
 | **Peon_Fishing** | Angelmodus mit Ausrüstungswechsel, Angeln per Doppelklick oder Taste, Köder, Warnton. | `/fp` |

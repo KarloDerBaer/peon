@@ -329,6 +329,12 @@ local function BuildActivityMenu(root)
     for _, id in ipairs(acts) do
         root:CreateCheckbox(S.ActivityName(id), function() return S.IsActivitySelected(id) end, function() S.ToggleActivity(id); W.Changed() end)
     end
+    -- ab 0.7.0: wie Blizzards Zahnrad in der Gruppensuche, gilt auch fuer die Seite Eintragen
+    if root.CreateDivider then root:CreateDivider() end
+    root:CreateCheckbox(L.ALL_LEVELS, function() return mod.db.allLevels == true end, function()
+        S.SetAllLevels(not mod.db.allLevels)
+        W.Changed()
+    end)
 end
 
 local function BuildFilterMenu(root)
@@ -486,6 +492,11 @@ function W.Create(parent)
 
     S.OnChange(function(what)
         if what == "selection" then W.SyncControls() end
+        -- ab 0.7.0: nach dem Eintragen Auswahl und Reiter des eigenen Eintrags (S.SelectOwn)
+        if what == "own" then
+            W.SyncControls()
+            if W.tabs then W.tabs:Select(mod.db.tab or "groups") end
+        end
         W.Update()
     end)
     W.tabs:Select(mod.db.tab or "groups")

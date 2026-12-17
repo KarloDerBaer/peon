@@ -1674,6 +1674,34 @@ end)()
     ns.Go.Clear()
 end)()
 
+-- ===== 0.190: Marktlage fuer Einzelware mit wechselnden Auktionsnummern =====
+;(function()
+    local M = ns.Measure
+    -- 20 Einzelangebote, jede Abfrage mit neuen Nummern (so lieferte das Spiel den Transporter)
+    local function itemRows(base, n, price)
+        local rows = { offers = {}, commodity = false }
+        for i = 1, n do rows.offers[#rows.offers + 1] = { id = base + i, q = 1, p = price } end
+        rows[1] = { price = price, qty = n, own = 0 }
+        return rows
+    end
+    Rd.entries[7961] = nil
+    M.Start(7961)
+    for k = 0, 40 do M.Add(7961, itemRows(k * 100, 20, 159999), k * 0.8) end
+    local v = M.Values()
+    check(v.out == 0 and v.inAll == 0 and v.sold == 0,
+        "0.190: Einzelware mit wechselnden Nummern, gleiche Stufen: keine Bewegung (vorher ueber 1000 je Min.): " .. tostring(v.out) .. "/" .. tostring(v.inAll))
+    -- ein Stueck verkauft, Nummern wechseln trotzdem: genau 1 Stueck raus
+    M.Add(7961, itemRows(9000, 19, 159999), 40 * 0.8 + 30)
+    v = M.Values()
+    check(v.sold == 1 and v.moved == 1, "0.190: ein Stueck weg zaehlt als 1 verkauft: " .. tostring(v.sold) .. "/" .. tostring(v.moved))
+    -- tragende Nummern: weiter ueber die Auktionsnummern (abgelaufen zaehlt nicht)
+    local A = { t = 0, offers = { [1] = { q = 1, p = 100, secs = 2 }, [2] = { q = 1, p = 100 }, [3] = { q = 1, p = 100 } }, levels = { [100] = 3 }, maxP = 100 }
+    local B = { t = 5, offers = { [2] = { q = 1, p = 100 }, [3] = { q = 1, p = 100 } }, levels = { [100] = 2 }, maxP = 100 }
+    check(M.IdsStable(A, B) and M.Pair(A, B, nil).sold == 0, "0.190: stabile Nummern: abgelaufenes Angebot zaehlt nicht als verkauft")
+    M.Stop()
+    mod.acc.focusMeasure = nil
+end)()
+
 -- ===== Stufe 2, H3 (0.67): Wiederverkauf-Kette =====
 ;(function()
     local LT, F = ns.Lots, ns.Focus
@@ -8420,7 +8448,7 @@ end)()
   check(p.rows[5].key == 5004 and p.rows[5].depth == 3 and p.rows[5].wish == 2 and not p.rows[5].canCraft, "0.184: hoechstens drei Stufen, kein Kreis")
   check(p.buy[5001] == nil and p.buy[5002] == 2 and p.buy[5004] == 2, "0.184: gekauft werden nur die Zeilen zum Kaufen")
   check(p.rows[1].open == 2 and p.rows[1].cost == 2 * 100 + 2 * 10, "0.184: Kopfzeile zaehlt nur zu Kaufendes")
-  check(O.Missing(5001) == 3 and O.Missing(5002) == 2, "0.190: Herstellen laesst sich trotzdem kaufen (bis 0.189 nil, Kauffehler)")
+  check(O.Missing(5001) == 3 and O.Missing(5002) == 2, "0.191: Herstellen laesst sich trotzdem kaufen (bis 0.189 nil, Kauffehler)")
   -- eigene Wahl: kaufen
   local id = O.List()[1].id
   check(O.SetHow(id, 5001, "buy") and O.List()[1].how[5001] == "buy", "0.184: Wahl je Auftrag gespeichert")
@@ -8430,11 +8458,11 @@ end)()
   check(O.List()[1].how == nil and O.Plan().rows[2].how == "craft", "0.184: ohne Wahl wieder der guenstigere Weg")
   PRICE[5001] = 150
   local rc = O.Plan().rows[2]
-  check(rc.how == "craft" and rc.cheaper and rc.saveUnit == 250 - 150, "0.190: Herstellen bleibt, Hinweis wenn Kaufen guenstiger ist")
+  check(rc.how == "craft" and rc.cheaper and rc.saveUnit == 250 - 150, "0.191: Herstellen bleibt, Hinweis wenn Kaufen guenstiger ist")
   PRICE[5001] = nil
   check(O.Plan().rows[2].how == "craft", "0.184: nichts zu kaufen: herstellen")
   PRICE[5001], PRICE[5003] = 1000, nil
-  check(O.Plan().rows[2].how == "craft" and not O.Plan().rows[2].cheaper, "0.190: Preis einer Zutat fehlt: trotzdem herstellen, ohne Hinweis")
+  check(O.Plan().rows[2].how == "craft" and not O.Plan().rows[2].cheaper, "0.191: Preis einer Zutat fehlt: trotzdem herstellen, ohne Hinweis")
   PRICE[5003] = 50
   STOCK[5001] = 3
   p = O.Plan()
@@ -8448,7 +8476,7 @@ end)()
   local keepFocus = ns.Go.Focus
   local focused
   ns.Go.Focus = function(x) focused = x return true end
-  check(B.ToShop(items[2]) and focused.key == 5001 and focused.list == "orders", "0.190: Doppelklick auf Herstellen oeffnet das Einkaufen")
+  check(B.ToShop(items[2]) and focused.key == 5001 and focused.list == "orders", "0.191: Doppelklick auf Herstellen oeffnet das Einkaufen")
   ns.Go.Focus = keepFocus
   B.Select(items[2])
   check(B.craftCheck.shown and B.craftCheck:GetChecked() and B.craftBy.text:find("Twink-Welt", 1, true), "0.184: Haken Selbst herstellen mit Rezept bei")
@@ -8642,7 +8670,7 @@ end)()
   B.Refresh()
 end)()
 
--- ===== 0.190: Nach Rezept 2 (Kauffehler, Herstellen als Vorgabe, Baum, Knoepfe, Abklingzeit) =====
+-- ===== 0.191: Nach Rezept 2 (Kauffehler, Herstellen als Vorgabe, Baum, Knoepfe, Abklingzeit) =====
 ;(function()
   local B, O = ns.Buy, ns.Orders
   local keepCounts, keepOrders, keepWays, keepFlag = ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders
@@ -8673,23 +8701,23 @@ end)()
   -- Abklingzeit: 1 herstellen, 5 kaufen, Vorgabe Fertig bis Jetzt, ohne Twinks nur der eingeloggte Charakter
   local p = O.Plan()
   local cr = p.rows[2]
-  check(cr.how == "craft" and cr.auto and cr.cd == 3600 and cr.crafts == 1 and cr.craftQty == 1 and cr.buyQty == 5, "0.190: Abklingzeit begrenzt Herstellen, Rest kaufen")
-  check(onlyMeSeen == true and bisSeen == clock and cr.till == "now", "0.190: Vorgabe Jetzt, ohne Haken nur dieser Charakter")
+  check(cr.how == "craft" and cr.auto and cr.cd == 3600 and cr.crafts == 1 and cr.craftQty == 1 and cr.buyQty == 5, "0.191: Abklingzeit begrenzt Herstellen, Rest kaufen")
+  check(onlyMeSeen == true and bisSeen == clock and cr.till == "now", "0.191: Vorgabe Jetzt, ohne Haken nur dieser Charakter")
   local part = p.rows[3]
-  check(part.part and part.how == "buy" and part.need == 5 and part.parent == cr.path and p.buy[6001] == 5, "0.190: eigene Zeile fuer den Rest zum Kaufen")
-  check(p.rows[4].key == 6002 and p.rows[4].wish == 1 and p.rows[4].parent == "6001", "0.190: Zutaten nur fuer das Hergestellte")
-  check(O.Missing(6001) == 6 and p.craftNeed[6001] == 1, "0.190: Einkaufen kennt die ganze fehlende Menge")
+  check(part.part and part.how == "buy" and part.need == 5 and part.parent == cr.path and p.buy[6001] == 5, "0.191: eigene Zeile fuer den Rest zum Kaufen")
+  check(p.rows[4].key == 6002 and p.rows[4].wish == 1 and p.rows[4].parent == "6001", "0.191: Zutaten nur fuer das Hergestellte")
+  check(O.Missing(6001) == 6 and p.craftNeed[6001] == 1, "0.191: Einkaufen kennt die ganze fehlende Menge")
   O.SetAlts(oid, true)
   O.Plan()
-  check(onlyMeSeen == false, "0.190: mit Haken Twinks zaehlen ihre Abklingzeiten mit")
+  check(onlyMeSeen == false, "0.191: mit Haken Twinks zaehlen ihre Abklingzeiten mit")
   O.SetAlts(oid, false)
-  check(O.SetTill(oid, "any") and O.List()[1].till == "any", "0.190: Fertig bis je Rezept")
+  check(O.SetTill(oid, "any") and O.List()[1].till == "any", "0.191: Fertig bis je Rezept")
   p = O.Plan()
-  check(bisSeen == nil and p.rows[2].crafts == 6 and p.rows[2].buyQty == 0 and p.rows[3].key == 6002, "0.190: ohne Grenze alles herstellen")
-  check(O.SetTill(oid, "now") and O.List()[1].till == nil and not O.SetTill(oid, "quatsch"), "0.190: Jetzt ist die Vorgabe")
+  check(bisSeen == nil and p.rows[2].crafts == 6 and p.rows[2].buyQty == 0 and p.rows[3].key == 6002, "0.191: ohne Grenze alles herstellen")
+  check(O.SetTill(oid, "now") and O.List()[1].till == nil and not O.SetTill(oid, "quatsch"), "0.191: Jetzt ist die Vorgabe")
   cap = 0
   p = O.Plan()
-  check(p.rows[2].crafts == 0 and p.rows[2].buyQty == 6 and p.rows[3].part and p.rows[4] == nil, "0.190: Abklingzeit laeuft: alles kaufen, keine Zutaten")
+  check(p.rows[2].crafts == 0 and p.rows[2].buyQty == 6 and p.rows[3].part and p.rows[4] == nil, "0.191: Abklingzeit laeuft: alles kaufen, keine Zutaten")
   cap = 1
   -- Ansicht
   mod.char.listOrders = true
@@ -8697,21 +8725,21 @@ end)()
   B.Refresh()
   local rows = B.itemList:GetItems()
   check(rows[2].name:find("MinusButton", 1, true) and rows[2].name:find(ns.L.ORD_CRAFT_N:format(1), 1, true) and rows[2].name:find("PocketWatch", 1, true),
-    "0.190: Zwischenprodukt mit Minus, Zahl und Uhr")
-  check(rows[3].name:find(ns.L.ORD_PART_MARK, 1, true) and rows[4].name:find(B.LEAF, 1, true), "0.190: Rest kaufen und Zutat mit Zeichen")
-  check(rows[2].act == "craftbuy" and rows[2].btn == ns.L.ORD_CELL_CRAFTBUY, "0.190: Knopf Trotzdem kaufen an der Herstellen-Zeile")
-  check(B.itemList.o.columns[4].format(nil, rows[2]):find(ns.L.ORD_CD_READY, 1, true), "0.190: Spalte Status zeigt die Abklingzeit")
+    "0.191: Zwischenprodukt mit Minus, Zahl und Uhr")
+  check(rows[3].name:find(ns.L.ORD_PART_MARK, 1, true) and rows[4].name:find(B.LEAF, 1, true), "0.191: Rest kaufen und Zutat mit Zeichen")
+  check(rows[2].act == "craftbuy" and rows[2].btn == ns.L.ORD_CELL_CRAFTBUY, "0.191: Knopf Trotzdem kaufen an der Herstellen-Zeile")
+  check(B.itemList.o.columns[4].format(nil, rows[2]):find(ns.L.ORD_CD_READY, 1, true), "0.191: Spalte Status zeigt die Abklingzeit")
   -- Knopf (Kern-API 32)
   local col = B.itemList.o.columns[B.BUY_COL]
   local bt, on = col.button(rows[2])
-  check(bt == ns.L.ORD_CELL_CRAFTBUY and on == false, "0.190: Knopf gesperrt ausserhalb des Auktionshauses")
-  check(col.button({ name = "x" }) == nil, "0.190: normale Listen ohne Knopf")
-  check(B.itemList.o.rowBg(rows[1]) and B.itemList.o.rowBg(rows[2]) and not B.itemList.o.rowBg(rows[4]), "0.190: Rezept und Zwischenprodukt farbig hinterlegt")
+  check(bt == ns.L.ORD_CELL_CRAFTBUY and on == false, "0.191: Knopf gesperrt ausserhalb des Auktionshauses")
+  check(col.button({ name = "x" }) == nil, "0.191: normale Listen ohne Knopf")
+  check(B.itemList.o.rowBg(rows[1]) and B.itemList.o.rowBg(rows[2]) and not B.itemList.o.rowBg(rows[4]), "0.191: Rezept und Zwischenprodukt farbig hinterlegt")
   -- zuklappen eines Zwischenprodukts
-  check(O.SetFoldPath(oid, "6001", true) and #B.itemList:GetItems() == 2, "0.190: Zwischenprodukt zugeklappt, Rest und Zutaten weg")
-  check(B.itemList:GetItems()[2].name:find("PlusButton", 1, true), "0.190: Plus am zugeklappten Zwischenprodukt")
+  check(O.SetFoldPath(oid, "6001", true) and #B.itemList:GetItems() == 2, "0.191: Zwischenprodukt zugeklappt, Rest und Zutaten weg")
+  check(B.itemList:GetItems()[2].name:find("PlusButton", 1, true), "0.191: Plus am zugeklappten Zwischenprodukt")
   B.ToggleFold(B.itemList:GetItems()[2])
-  check(#B.itemList:GetItems() == 4 and O.List()[1].folds == nil, "0.190: wieder aufgeklappt")
+  check(#B.itemList:GetItems() == 4 and O.List()[1].folds == nil, "0.191: wieder aufgeklappt")
   -- Kauffehler: trotzdem kaufen mit Rueckfrage
   B.live[6001] = { commodity = true, t = time(), rows = { { price = 400, qty = 50, own = 0 } } }
   ns.Scan.ahOpen = true
@@ -8722,28 +8750,28 @@ end)()
   B.buying = nil
   B.Refresh()
   rows = B.itemList:GetItems()
-  check(select(2, col.button(rows[2])) == true, "0.190: Knopf am Auktionshaus aktiv")
-  check(B.BuyRow(rows[2]) == false, "0.190: Herstellen kauft nie ohne Rueckfrage")
-  check(B.OrderAct(rows[2]) and asked and asked.text:find("1", 1, true) and not started, "0.190: Rueckfrage vor dem Kauf")
+  check(select(2, col.button(rows[2])) == true, "0.191: Knopf am Auktionshaus aktiv")
+  check(B.BuyRow(rows[2]) == false, "0.191: Herstellen kauft nie ohne Rueckfrage")
+  check(B.OrderAct(rows[2]) and asked and asked.text:find("1", 1, true) and not started, "0.191: Rueckfrage vor dem Kauf")
   asked.fn()
-  check(started and started[1] == 6001 and started[2] == 1, "0.190: kauft die Menge zum Herstellen")
+  check(started and started[1] == 6001 and started[2] == 1, "0.191: kauft die Menge zum Herstellen")
   B.buying = nil
-  check(O.OnPurchase(6001, 6) == 6, "0.190: Kauf fuer Herstellen und Rest verbucht")
+  check(O.OnPurchase(6001, 6) == 6, "0.191: Kauf fuer Herstellen und Rest verbucht")
   p = O.Plan()
-  check(p.rows[2].need == 0 and p.rows[2].done and p.rows[3] == nil, "0.190: gekauft, nichts mehr herzustellen")
+  check(p.rows[2].need == 0 and p.rows[2].done and p.rows[3] == nil, "0.191: gekauft, nichts mehr herzustellen")
   mod.char.orderWays = {}
   -- Hinweis Kaufen ist guenstiger, Anzeige links
   PRICE[6001] = 50
   B.Refresh()
   rows = B.itemList:GetItems()
-  check(rows[2].cheaper and rows[2].how == "craft" and rows[2].name:find("GoldIcon", 1, true), "0.190: Muenze, wenn Kaufen guenstiger ist")
+  check(rows[2].cheaper and rows[2].how == "craft" and rows[2].name:find("GoldIcon", 1, true), "0.191: Muenze, wenn Kaufen guenstiger ist")
   B.Select(rows[2])
   local info = B.craftBy.text
   check(info:find("Alchimie: Twinkel, Mirel", 1, true) and not info:find("Welt", 1, true) and info:find("Abklingzeit 1 Std.", 1, true)
-    and info:find("Kaufen ist günstiger", 1, true), "0.190: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis")
-  check(B.cheapBtn.shown, "0.190: Knopf Kaufen statt herstellen")
+    and info:find("Kaufen ist günstiger", 1, true), "0.191: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis")
+  check(B.cheapBtn.shown, "0.191: Knopf Kaufen statt herstellen")
   B.cheapBtn.scripts.OnClick(B.cheapBtn)
-  check(O.List()[1].how[6001] == "buy", "0.190: Kaufen statt herstellen gespeichert")
+  check(O.List()[1].how[6001] == "buy", "0.191: Kaufen statt herstellen gespeichert")
   O.SetHow(oid, 6001, nil)
   PRICE[6001] = 500
   -- Tooltip: Twinks immer, mit Abklingzeit
@@ -8756,14 +8784,14 @@ end)()
   ns.Window.ShowItemTooltip = keepTip
   local tt = table.concat(tip, "|")
   check(tt:find(ns.L.ORD_TW_HEAD_OFF, 1, true) and tt:find("Twinkel kann es herstellen", 1, true) and tt:find("Abklingzeit bis", 1, true)
-    and tt:find("Twinkel: 2", 1, true) and not tt:find("Mirel kann", 1, true), "0.190: Tooltip nennt Twinks mit Abklingzeit und Vorrat, auch ohne Haken")
+    and tt:find("Twinkel: 2", 1, true) and not tt:find("Mirel kann", 1, true), "0.191: Tooltip nennt Twinks mit Abklingzeit und Vorrat, auch ohne Haken")
   -- Fertig bis links beim Rezept
   B.Select(rows[1])
-  check(B.tillDrop.shown and B.tillLabel.shown, "0.190: Fertig bis beim Rezept mit Abklingzeit")
+  check(B.tillDrop.shown and B.tillLabel.shown, "0.191: Fertig bis beim Rezept mit Abklingzeit")
   REC[6001].cd = nil
   B.Refresh()
   B.Select(B.itemList:GetItems()[1])
-  check(not B.tillDrop.shown, "0.190: ohne Abklingzeit kein Fertig bis")
+  check(not B.tillDrop.shown, "0.191: ohne Abklingzeit kein Fertig bis")
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   O.RecipeFor, O.Price, B.selected, O.CraftsUntil, O.Cooldown = keepRec, keepPrice, keepSel, keepCU, keepCd
   C_AuctionHouse, ns.Scan.ahOpen, B.buying, ns.Merchant, Peon.UI.Confirm = keepAH, keepOpen, keepBuying, keepMerchant, keepConfirm
@@ -8812,6 +8840,92 @@ end)()
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays = keepCounts, keepOrders, keepWays
   O.RecipeFor, O.Price, mod.RegisterEvent, mod.Print = keepRec, keepPrice, keepReg, keepPrint
   B.Refresh()
+end)()
+
+-- ===== 0.190: Abfragen in den Listen (Nach Rezept) schneller =====
+;(function()
+  local B = ns.Buy
+  local keepAH, keepOpen, keepShown, keepLive, keepRun, keepPend = C_AuctionHouse, ns.Scan.ahOpen, B.Shown, B.live, B.run, B.pending
+  local keepRefresh, keepSearchRows, keepOrdersOn, keepIsC = B.Refresh, B.OrderSearchRows, B.OrdersOn, ns.Data.IsCommodity
+  local sent, refreshed, ready, have = {}, {}, true, {}
+  C_AuctionHouse = {
+    IsThrottledMessageSystemReady = function() return ready end,
+    SendSearchQuery = function(k) sent[#sent + 1] = k.itemID end,
+    RefreshCommoditySearchResults = function(id) refreshed[#refreshed + 1] = id end,
+    GetNumCommoditySearchResults = function(id) return have[id] and #have[id] or 0 end,
+    GetCommoditySearchResultInfo = function(id, i) return have[id][i] end,
+    GetNumItemSearchResults = function() return 0 end,
+    MakeItemKey = function(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end,
+  }
+  ns.Scan.ahOpen = true
+  ns.Data.IsCommodity = function() return true end
+  B.Shown = function() return true end
+  B.Refresh = function() end
+  B.live, B.run, B.pending = {}, nil, nil
+  local now = time()
+  -- Reihenfolge: nie abgefragt zuerst, dann ohne Antwort gelesene, dann die aeltesten. Frisches faellt weg.
+  B.live[9102] = { t = now - 100 }
+  B.live[9103] = { t = now - 2 }
+  B.live[9104] = { t = now - 1, cached = true }
+  local ord = B.RunOrder({ { key = 9102 }, { key = 9103 }, { key = 9101 }, { key = 9104 }, { key = 9101 } }, now)
+  check(#ord == 3 and ord[1].key == 9101 and ord[2].key == 9104 and ord[3].key == 9102,
+    "0.190: Runde fragt zuerst Zeilen mit Abfragen ab, frisch Abgefragtes und Doppeltes faellt weg")
+  -- Bremse: neu versuchen nach 0,1 Sek. statt 0,5
+  local delays = {}
+  local keepAfter = C_Timer.After
+  C_Timer.After = function(sec, fn) delays[#delays + 1] = sec; return keepAfter(sec, fn) end
+  ready = false
+  B.Query(9101)
+  check(#sent == 0 and delays[#delays] == B.RETRY and B.RETRY <= 0.1, "0.190: Bremse belegt: nach 0,1 Sek. neu versuchen")
+  ready = true
+  timers[#timers]()
+  local waitFn = timers[#timers]
+  check(#sent == 1 and B.pending and B.pending.key == 9101 and delays[#delays] == B.LIVE_WAIT, "0.190: Bremse frei: Abfrage geht raus")
+  -- eine zweite Abfrage ueberschreibt die laufende nicht mehr
+  local doneA
+  B.pending.done = function(ok) doneA = ok end
+  B.Query(9102)
+  check(#sent == 1 and B.pending.key == 9101, "0.190: zweite Abfrage wartet, bis die laufende fertig ist")
+  -- ohne Antwort: Spiel hat Ergebnisse, die nimmt Broker (nicht in die Datenbank), naechste Runde wieder
+  have[9101] = { { itemID = 9101, unitPrice = 50, quantity = 4, auctionID = 1 } }
+  check(B.LIVE_WAIT <= 2, "0.190: hoechstens 2 Sek. auf eine Antwort warten")
+  B.pending.refresh = true
+  waitFn()   -- Zeitablauf der Abfrage 9101
+  check(doneA == true and B.live[9101] and B.live[9101].cached and B.way[9101] == "search",
+    "0.190: ohne Antwort vorhandene Ergebnisse des Spiels, naechstes Mal Suche statt Neu laden")
+  -- Spiel hat Ergebnisse: Neu laden statt Suche (sonst schickt das Spiel die Suche nicht ab)
+  B.pending = nil
+  have[9105] = { { itemID = 9105, unitPrice = 70, quantity = 1, auctionID = 2 } }
+  local ns0, nr0 = #sent, #refreshed
+  B.Query(9105)
+  check(#refreshed == nr0 + 1 and #sent == ns0 and B.pending.refresh, "0.190: Spiel hat schon Ergebnisse: Neu laden")
+  B.pending = nil
+  B.Query(9101)
+  check(#sent == ns0 + 1 and B.way[9101] == nil, "0.190: nach Neu laden ohne Antwort einmal die Suche")
+  B.pending = nil
+  -- Runde abgebrochen (Seite gewechselt): keine Pause, danach sofort
+  B.run = { rows = { { key = 9101 }, { key = 9102 } }, i = 0 }
+  local shown = false
+  B.Shown = function() return shown end
+  B.NextSearch()
+  check(B.run == nil and (B.nextScan or 0) == 0, "0.190: abgebrochene Runde ohne 30 Sek. Pause")
+  -- ganze Runde: Pause
+  shown = true
+  B.run = { rows = {}, i = 0 }
+  B.NextSearch()
+  check(B.run == nil and B.nextScan > (GetTime and GetTime() or time()), "0.190: nach einer ganzen Runde Pause")
+  -- alte Antwort zaehlt die neue Runde nicht weiter
+  B.pending = nil
+  B.run = { rows = { { key = 9106 }, { key = 9107 } }, i = 0 }
+  B.NextSearch()
+  local old = B.pending
+  B.run = { rows = { { key = 9108 } }, i = 0 }
+  old.done(true)
+  check(B.run.i == 0, "0.190: Antwort einer alten Runde zaehlt die neue nicht weiter")
+  C_Timer.After = keepAfter
+  C_AuctionHouse, ns.Scan.ahOpen, B.Shown, B.live, B.run, B.pending = keepAH, keepOpen, keepShown, keepLive, keepRun, keepPend
+  B.Refresh, B.OrderSearchRows, B.OrdersOn, ns.Data.IsCommodity = keepRefresh, keepSearchRows, keepOrdersOn, keepIsC
+  B.way, B.nextScan = {}, 0
 end)()
 
 print("ALLE TESTS OK")

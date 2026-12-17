@@ -1,5 +1,7 @@
 # Peon_Profession: Konzept (freigegeben)
 
+> **Hinweis (17.12.2026):** Die Guides zum Leveln sind ab Peon_Profession 0.12.0 entfernt (Entscheidung KarloDerBaer, siehe `docs/projekt/Peon_Entscheidungen.md`). Dieses Konzept bleibt als Geschichte stehen. Aus den Routen bleiben nur Rezepte, Lernstufen und Sammelgebiete für den Codex (`CodexData.lua`). Kosten und Gewinn im Berufsfenster (Abschnitt 8) gibt es weiter.
+
 Stand: 14.11.2026, freigegeben von KarloDerBaer am selben Tag (Entscheidungen in Abschnitt 10, Befehl `/prof` bestätigt). Gebaut in Peon_Profession 0.1.0 (S1 bis S5) und Broker 0.94.0, danach 0.2.0 mit S6 und den Wünschen nach dem ersten Test (Abschnitt 11) und Broker 0.95.0.
 
 Anlass: KarloDerBaer möchte einen Berufe-Guide wie das installierte Addon „Profession Leveling Guide“ (PLG), aber einfach, im Peon-Stil und angebunden an Broker (Preise, Einkaufsliste). Zusatzfunktionen wie Teilen mit der Gilde oder Streamer-Modus sind ausdrücklich nicht gewünscht.

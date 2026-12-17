@@ -598,6 +598,154 @@ do
   ns.ApplyItemBorder(GameTooltip)
 end
 
+-- 18) 0.8.1: Blizzard ruft SetShown der Vergleichs-Tooltips mitten im Anordnen auf (AnchorShoppingTooltips)
+--     und liest gleich danach ihre Breite. Dort wird geordnet, aber kein Show aufgerufen (sonst sprang der
+--     Gegenstands-Tooltip im Berufsfenster, das ihn in jedem Bild neu aufbaut). Ueber Show bleibt es wie bisher.
+do
+  local tt = ItemRefTooltip   -- Nachbau eines Vergleichs-Tooltips (Hooks auf Show und SetShown wie beim Laden)
+  local CMP3 = { { LT.None, "Derzeit angelegt" } }
+  for _, d in ipairs(ITEM) do CMP3[#CMP3+1] = d end
+  local function late()
+    caller = "Interface/AddOns/Blizzard_SharedXMLGame/Tooltip/TooltipComparisonManager.lua"
+    tt:AddLine(" ")
+    tt:AddLine("Wenn Ihr diesen Gegenstand ersetzt, werden sich folgende Werte ändern:", 1, .82, 0)
+    tt:AddLine("+3 Beweglichkeit", 1, 1, 1)
+  end
+  PeonTooltipDB.itemHidden["b:desc"] = true      -- ausgeblendeter Teil: die Zeilen werden umgeschrieben
+  timers = {}
+  show(tt, CMP3)
+  late()
+  local shows, origShow = 0, rawget(tt, "Show")
+  rawset(tt, "Show", function(self, ...) shows = shows + 1 return origShow(self, ...) end)
+  tt:SetShown(true)
+  rawset(tt, "Show", origShow)
+  local l18 = lines(tt)
+  check(l18[#l18] == "+3 Beweglichkeit" and l18[#l18 - 1]:find("^Wenn Ihr") and not idx(l18, "\"Riecht nach Wolf.\""), "0.8.1: SetShown ordnet die Vergleichszeilen sofort")
+  check(shows == 0, "0.8.1: beim Ordnen aus SetShown kein Show (" .. shows .. ")")
+  runTimers()
+  check(table.concat(lines(tt), "/") == table.concat(l18, "/"), "0.8.1: naechstes Bild aendert nichts mehr")
+  -- spaete Zeilen und danach Show (z. B. Pawn): geordnet und Groesse neu berechnet wie bisher
+  show(tt, CMP3)
+  late()
+  shows = 0
+  rawset(tt, "Show", function(self, ...) shows = shows + 1 return origShow(self, ...) end)
+  tt:Show()
+  rawset(tt, "Show", origShow)
+  check(table.concat(lines(tt), "/") == table.concat(l18, "/") and shows >= 2, "0.8.1: ueber Show weiter geordnet mit Show")
+  PeonTooltipDB.itemHidden["b:desc"] = nil
+end
+
+-- 19) 0.8.3: Blizzard schiebt den Gegenstands-Tooltip fuer den Vergleich mit SetAnchorType zur Seite. Den Versatz
+--     rechnet Blizzard von der aktuellen Stelle aus, setzt ihn aber als Gesamtversatz. Baut das Berufsfenster den
+--     Tooltip in jedem Bild neu auf, sprang er: -272, fast 0, -272 ... (Aufnahme /ttp vergleich, 17.12.2026).
+do
+  local now = 1000
+  local oldGT = GetTime
+  GetTime = function() return now end
+  -- Nachbau: Lage = Symbol + Versatz auf ganze Punkte gerundet, Bildschirm 2293, Tooltip 461, Vergleiche 499
+  local calls = {}
+  GameTooltip.SetOwner = function(self, owner, a, x, y) self.off = x or 0 end
+  GameTooltip.SetAnchorType = function(self, a, x, y) self.off = x or 0; calls[#calls + 1] = x end
+  local function L() return math.floor(1605.4 + (GameTooltip.off or 0) + 0.5) end
+  TooltipComparisonManager = { AnchorShoppingTooltips = function(self)
+    local slide = 2293 - (L() + 461.3 + 499)   -- Breite mit Nachkommastellen, Lage auf ganze Punkte: Rest bleibt
+    if slide ~= 0 then GameTooltip:SetAnchorType("ANCHOR_RIGHT", slide, 0) end
+  end }
+  local function frame()
+    now = now + 1
+    ShoppingTooltip1:ClearLines()             -- Blizzard baut den Vergleich neu auf (SetItemTooltip)
+    TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+    return L()
+  end
+  -- ohne Peon_Tooltip: springt
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  local raw = {}
+  for i = 1, 4 do raw[i] = frame() end
+  check(raw[1] ~= raw[2] and raw[1] == raw[3] and raw[2] == raw[4], "0.8.3: Vorbedingung - Blizzard allein springt (" .. table.concat(raw, " ") .. ")")
+  -- mit Peon_Tooltip: bleibt stehen
+  ns.HookCompareAnchor()
+  check(ns.compareHooked, "0.8.3: Haken an Blizzards Anordnen gesetzt")
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  local pos = {}
+  for i = 1, 6 do pos[i] = frame() end
+  check(pos[1] == 1333 and pos[2] == 1333 and pos[6] == 1333, "0.8.3: Tooltip bleibt an einer Stelle (" .. table.concat(pos, " ") .. ")")
+  -- ausserhalb des Anordnens gilt der Versatz wie gesetzt
+  now = now + 1
+  GameTooltip:SetAnchorType("ANCHOR_RIGHT", 5, 0)
+  check(GameTooltip.off == 5, "0.8.3: anderer Aufruf von SetAnchorType bleibt unveraendert")
+  -- neuer Besitzer: Versatz beginnt wieder bei 0
+  GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+  check(frame() == 1333 and frame() == 1333, "0.8.3: nach SetOwner wieder einmal verschoben und stabil")
+  GetTime = oldGT
+end
+
+-- 20) 0.8.6: Blizzard waehlt Lage und Seite der Vergleiche in den ersten Bildern nach dem Oeffnen anders als danach
+--     (Aufnahmen /ttp vergleich, 17.12.2026). Tooltip und Vergleiche bleiben unsichtbar, bis die Lage zwei Bilder
+--     lang gleich ist, hoechstens 8 Bilder.
+do
+  local now = 2000
+  local oldGT = GetTime
+  GetTime = function() return now end
+  -- Nachbau aus 19) bleibt: AnchorShoppingTooltips ruft SetAnchorType, die Haken von Peon_Tooltip haengen daran
+  TooltipComparisonManager.tooltip = GameTooltip
+  GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1
+  GameTooltip.shown, ShoppingTooltip1.shown = true, true
+  local spos = 2042
+  ShoppingTooltip1.GetLeft = function() return spos end
+  ShoppingTooltip1.GetTop = function() return 934 end
+  GameTooltip.GetTop = function() return 934 end
+  GameTooltip.GetLeft = function() return 1333 end
+  local function frame(open)
+    now = now + 1
+    ns.CompareFrameTick()                        -- eigener OnUpdate, liest die Lage des vorigen Bildes
+    if open then GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT"); GameTooltip.shown = true end
+    ShoppingTooltip1:ClearLines()
+    TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+  end
+  GameTooltip.shown = false                      -- vorher zu: neu geoeffnet
+  frame(true)
+  check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.6: neu geoeffnet - unsichtbar")
+  GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1   -- wie im Spiel: Show setzt die Alpha zurueck
+  GameTooltip:Show(); ShoppingTooltip1:SetShown(true)
+  check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.7: nach Show und SetShown wieder unsichtbar")
+  frame()                                        -- Bild 1 war rechts
+  spos = 1082
+  frame()                                        -- Bild 2 links: Seite gewechselt
+  check(GameTooltip.alpha == 0, "0.8.6: Seite wechselt - weiter unsichtbar")
+  frame()                                        -- liest Bild 3 = Bild 2: zwei Bilder gleich
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.6: zwei Bilder gleich - sichtbar")
+  frame()
+  check(GameTooltip.alpha == 1, "0.8.6: Neuaufbau ohne SetOwner verbirgt nichts")
+  -- unruhige Lage: spaetestens nach 8 Bildern sichtbar
+  GameTooltip.shown = false
+  frame(true)
+  for i = 1, 9 do spos = spos + 1; frame() end
+  check(GameTooltip.alpha == 1, "0.8.6: nach hoechstens 8 Bildern sichtbar")
+  -- 0.8.8: Auffrischen (UpdateTooltip, alle 0,2 Sekunden SetOwner fuer denselben Besitzer) verbirgt nicht
+  for i = 1, 3 do frame() end
+  check(GameTooltip.alpha == 1, "0.8.8: Vorbedingung - sichtbar und ruhig")
+  frame(true)
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.8: SetOwner fuer denselben Besitzer - kein Flackern")
+  -- anderer Besitzer: neu geoeffnet, wird verborgen
+  now = now + 1
+  ns.CompareFrameTick()
+  GameTooltip:SetOwner(WorldFrame or {}, "ANCHOR_RIGHT")
+  ShoppingTooltip1:ClearLines()
+  TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+  check(GameTooltip.alpha == 0, "0.8.8: anderer Besitzer - verborgen")
+  for i = 1, 4 do frame() end
+  check(GameTooltip.alpha == 1, "0.8.8: danach wieder sichtbar")
+  -- Tooltip geht zu: sofort wieder normale Alpha
+  GameTooltip.shown = false
+  frame(true)
+  GameTooltip.shown = false
+  frame()
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.6: geschlossen - Alpha zurueck")
+  GameTooltip.shown = true
+  GameTooltip.GetLeft, GameTooltip.GetTop = nil, nil
+  GetTime = oldGT
+end
+
 local n = 0 for _, l in ipairs(out) do if l:find("Fehler") or l:find("Error") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")

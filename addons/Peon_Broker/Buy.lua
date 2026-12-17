@@ -20,7 +20,11 @@ local W = ns.Window
 local B = {}
 ns.Buy = B
 
-B.LIVE_WAIT = 4
+-- ab 0.190 (KarloDerBaer 17.12.2026, Nach Rezept fragt zu langsam ab): Antworten kommen nach etwa 0,2 Sek. (Radar,
+-- R.WAIT), bis 0.189 wartete Broker 4 Sek. und pruefte die Bremse des Spiels nur alle 0,5 Sek.
+B.LIVE_WAIT = 2     -- Sekunden ohne Antwort, dann vorhandene Ergebnisse des Spiels lesen und weiter
+B.RETRY = 0.1       -- Sekunden: so oft nachsehen, ob die Bremse des Spiels wieder frei ist
+B.FRESH = 10        -- Sekunden: so frisch abgefragt (auch vom Radar) zaehlt eine Zutat in der Runde als erledigt
 local GREY, ORANGE, GREEN, RED = "|cff999999", "|cffff9933", "|cff60e060", "|cffff4040"
 B.ADVICE_COLOR = { buy = "|cff60e060", part = "|cffffd100", expensive = "|cffff4040", check = "|cff999999", done = "|cff999999",
                    vendor = "|cff66bbff", sell = "|cff60e0e0" }   -- ab 0.68: HAENDLER, VERKAUFEN
@@ -498,7 +502,7 @@ function B.OrderRows()
             local w = O.Ways()[r.key]
             r.way = w and B.Way(w, r.key, r.stock) or 0
             if r.how == "craft" then
-                -- ab 0.190: Plus oder Minus zum Zuklappen, Zahl zum Herstellen, Uhr bei Abklingzeit, Muenze wenn Kaufen
+                -- ab 0.191: Plus oder Minus zum Zuklappen, Zahl zum Herstellen, Uhr bei Abklingzeit, Muenze wenn Kaufen
                 -- guenstiger ist. Ein Knopf kauft trotzdem (Kauffehler bis 0.189).
                 local mark = (Num(r.craftQty) and r.buyQty and r.buyQty > 0) and L.ORD_CRAFT_N:format(r.craftQty) or L.ORD_CRAFT_MARK
                 r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. nm .. " " .. GREEN .. mark .. "|r"
@@ -508,7 +512,7 @@ function B.OrderRows()
                 r.cell, r.act, r.btn = B.CraftCell(r)
             else
                 r.name = string.rep(B.ORD_INDENT, r.depth or 1) .. GREY .. B.LEAF .. "|r " .. nm
-                if r.part then r.name = r.name .. " " .. GREY .. L.ORD_PART_MARK .. "|r" end   -- ab 0.190: Rest wegen Abklingzeit
+                if r.part then r.name = r.name .. " " .. GREY .. L.ORD_PART_MARK .. "|r" end   -- ab 0.191: Rest wegen Abklingzeit
                 r.best, r.bestVendor, r.live = O.Price(r.key)
                 r.total = plan.total[r.key]
                 if r.bestVendor then r.vendorP = r.best end
@@ -524,12 +528,12 @@ function B.OrderRows()
     return plan.rows
 end
 
--- ab 0.190: Zeichen vor einer Zutat, Uhr bei Abklingzeit, Muenze wenn Kaufen guenstiger ist
+-- ab 0.191: Zeichen vor einer Zutat, Uhr bei Abklingzeit, Muenze wenn Kaufen guenstiger ist
 B.LEAF = "\194\183"   -- Mittelpunkt (in Blizzards Schrift)
 B.CD_ICON = "|TInterface\\Icons\\INV_Misc_PocketWatch_01:12:12|t"
 B.CHEAP_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:12:12|t"
 
--- ohne die Zutaten zugeklappter Rezepte, ab 0.190 auch zugeklappter Zwischenprodukte
+-- ohne die Zutaten zugeklappter Rezepte, ab 0.191 auch zugeklappter Zwischenprodukte
 function B.OrderViewRows(rows)
     local out, fold, closed = {}, {}, {}
     for _, r in ipairs(rows or B.OrderRows()) do
@@ -548,7 +552,7 @@ function B.OrderViewRows(rows)
     return out
 end
 
--- ab 0.190: Abklingzeit einer Herstellen-Zeile als kurzer Text fuer die Spalte Status
+-- ab 0.191: Abklingzeit einer Herstellen-Zeile als kurzer Text fuer die Spalte Status
 function B.CraftCdText(r)
     if not r.cd then return nil end
     if r.need and r.need <= 0 then return nil end
@@ -558,7 +562,7 @@ function B.CraftCdText(r)
     return "|cff8ccf4d" .. L.ORD_CD_READY .. "|r"
 end
 
--- ab 0.190: Knopf einer Herstellen-Zeile: trotzdem kaufen (mit Rueckfrage), was hergestellt werden soll
+-- ab 0.191: Knopf einer Herstellen-Zeile: trotzdem kaufen (mit Rueckfrage), was hergestellt werden soll
 function B.CraftCell(r)
     if (r.need or 0) <= 0 or (r.craftQty or 0) <= 0 then return "", nil, nil end
     local col = AHOpen() and GOLD or GREY
@@ -614,7 +618,7 @@ end
 
 -- Text und Handlung der Spalte Kaufen fuer eine Zutat zum Kaufen: act "buy" (kaufen), "ask" (abfragen),
 -- "rest" (Rest bei Twinks), nil (nichts)
--- ab 0.190 dazu der Text fuer den Knopf (Kern-API 32), nil = kein Knopf
+-- ab 0.191 dazu der Text fuer den Knopf (Kern-API 32), nil = kein Knopf
 function B.BuyCell(r)
     if r.need <= 0 then
         if (r.alt or 0) > 0 then return "|cff66bbff" .. L.ORD_CELL_REST .. "|r", "rest", L.ORD_BTN_REST end
@@ -668,7 +672,7 @@ function B.OrderAct(r)
     if r.act == "ask" then return B.AskRow(r) end
     if r.act == "rest" then return B.AskRest(r) end
     if r.act == "all" then return B.BuyOrder(r) end
-    if r.act == "craftbuy" then return B.AskCraftBuy(r) end   -- ab 0.190
+    if r.act == "craftbuy" then return B.AskCraftBuy(r) end   -- ab 0.191
     return false
 end
 
@@ -681,7 +685,7 @@ function B.AskRow(r)
 end
 
 -- Eine Zeile kaufen (Knopf in der Spalte Kaufen). plan = anderer Plan (Rest bei Twinks), pre = schon bestaetigt
--- ab 0.190: eine Herstellen-Zeile nur mit festem Plan aus der Rueckfrage (B.AskCraftBuy)
+-- ab 0.191: eine Herstellen-Zeile nur mit festem Plan aus der Rueckfrage (B.AskCraftBuy)
 function B.BuyRow(r, plan, pre)
     if not (r and r.kind == "mat") or (r.how == "craft" and not (plan and pre)) then return false end
     if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
@@ -724,7 +728,7 @@ function B.AskRest(r)
     return true
 end
 
--- ab 0.190 (Kauffehler bis 0.189): eine Zutat, die hergestellt werden soll, trotzdem kaufen. Rueckfrage mit Preis.
+-- ab 0.191 (Kauffehler bis 0.189): eine Zutat, die hergestellt werden soll, trotzdem kaufen. Rueckfrage mit Preis.
 function B.AskCraftBuy(r)
     if not (r and r.kind == "mat" and r.how == "craft" and (r.craftQty or 0) > 0) then return false end
     if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
@@ -1002,23 +1006,67 @@ function B.ItemKeyFor(key)
     return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
 end
 
+-- Hat das Spiel fuer den Gegenstand schon Suchergebnisse? (ab 0.190) Dann schickt es eine neue Suche oft gar nicht
+-- ab (beobachtet im Radar ab 0.20.2), Broker nimmt wie Blizzards "Neu laden" Refresh...SearchResults.
+function B.HasResults(commodity, itemKey)
+    local ah = AHApi()
+    local fn = ah and (commodity and ah.GetNumCommoditySearchResults or ah.GetNumItemSearchResults)
+    if type(fn) ~= "function" then return false end
+    local ok, n = pcall(fn, commodity and itemKey.itemID or itemKey)
+    return ok and type(n) == "number" and not Peon.IsSecret(n) and n > 0
+end
+
+B.way = {}   -- ab 0.190: [Schluessel] = "search" nach einem "Neu laden" ohne Antwort (naechstes Mal andersherum)
+
+-- Ohne Antwort (ab 0.190): Ergebnisse lesen, die das Spiel schon hat. Sie koennen aelter sein, darum nicht in die
+-- Datenbank, und die naechste Runde fragt die Zutat wieder ab (cached).
+function B.FromCache(p)
+    for _, commodity in ipairs({ ns.Data.IsCommodity(p.key) and true or false, not ns.Data.IsCommodity(p.key) }) do
+        local ok, rows = pcall(function()
+            if commodity then return ns.Live.ReadCommodity(p.itemID) end
+            return B.ReadItemRows(p.itemKey, p.key)
+        end)
+        if ok and type(rows) == "table" and #rows > 0 then
+            B.live[p.key] = { rows = rows, t = time(), commodity = commodity, cached = true }
+            return true
+        end
+    end
+    return false
+end
+
 function B.Query(key, done)
     local ah = AHApi()
     if not AHOpen() or not (ah.SendSearchQuery or ah.SendSellSearchQuery) then return false end
+    -- ab 0.190 auch, solange eine eigene Abfrage laeuft: Bis 0.189 ueberschrieb eine zweite (Klick auf eine Zeile)
+    -- die laufende, deren Rueckruf kam nie, und die Runde in den Listen stand bis zum Schliessen des Auktionshauses.
     if (ns.Buying and ns.Buying()) or (ah.IsThrottledMessageSystemReady and not ah.IsThrottledMessageSystemReady())
-        or (ns.SellFrameBlocks and ns.SellFrameBlocks()) then   -- ab 0.74: nicht waehrend eines Kaufs, ab 0.178.1 Verkaufsfenster
-        if C_Timer then C_Timer.After(0.5, function() B.Query(key, done) end) end
+        or (ns.SellFrameBlocks and ns.SellFrameBlocks()) or B.pending then   -- ab 0.74: nicht waehrend eines Kaufs, ab 0.178.1 Verkaufsfenster
+        if C_Timer then C_Timer.After(B.RETRY, function() if AHOpen() then B.Query(key, done) end end) end
         return true
     end
     local itemKey = B.ItemKeyFor(key)
+    local commodity = ns.Data.IsCommodity(key) and true or false
     local p = { key = key, itemID = itemKey.itemID, itemKey = itemKey, done = done }
     B.pending = p
-    local order = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0
-    local ok = pcall(ah.SendSearchQuery or ah.SendSellSearchQuery, itemKey, { { sortOrder = order, reverseSort = false } }, true)
-    mod:Dbg(("Einkaufen: Live %s gesendet %s"):format(tostring(key), tostring(ok)))
+    local ok
+    if B.way[key] ~= "search" and B.HasResults(commodity, itemKey) then
+        local fn = commodity and ah.RefreshCommoditySearchResults or ah.RefreshItemSearchResults
+        if type(fn) == "function" then ok = pcall(fn, commodity and itemKey.itemID or itemKey); p.refresh = ok end
+    end
+    B.way[key] = nil
+    if not ok then
+        local order = (Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price) or 0
+        ok = pcall(ah.SendSearchQuery or ah.SendSellSearchQuery, itemKey, { { sortOrder = order, reverseSort = false } }, true)
+    end
+    mod:Dbg(("Einkaufen: Live %s gesendet %s%s"):format(tostring(key), tostring(ok), p.refresh and " (neu laden)" or ""))
     if C_Timer then
         C_Timer.After(B.LIVE_WAIT, function()
-            if B.pending == p then B.pending = nil; if p.done then p.done(false) end; B.UpdateView() end
+            if B.pending ~= p then return end
+            B.pending = nil
+            if p.refresh then B.way[key] = "search" end
+            local got = B.FromCache(p)
+            if p.done then p.done(got) end
+            B.UpdateView()
         end)
     end
     B.UpdateView()
@@ -1072,16 +1120,40 @@ local function OnResults(commodity, arg)
     local rows = commodity and ns.Live.ReadCommodity(p.itemID) or B.ReadItemRows(type(arg) == "table" and arg or p.itemKey, p.key)
     if #rows == 0 and (rows.partial or rows.foreign) then return end   -- Spiel laedt noch: weiter warten (ab 0.20.1)
     B.pending = nil
+    B.way[p.key] = nil
     B.live[p.key] = { rows = rows, t = time(), commodity = commodity }
     ns.Data.ApplyLive(p.key, rows, time())   -- aktueller Stand in die Datenbank (ab 0.15)
     if p.done then p.done(true) end
     B.UpdateView()
 end
 
+-- ab 0.190: Reihenfolge einer Runde. Zuerst, was noch gar nicht abgefragt ist (Zeilen mit "Abfragen"), dann das
+-- am laengsten nicht abgefragte. Jede Zutat nur einmal, frisch Abgefragtes (auch vom Radar, B.FRESH) faellt weg.
+function B.RunOrder(rows, now)
+    now = now or time()
+    local out, seen = {}, {}
+    for i, r in ipairs(rows) do
+        local lv = B.live[r.key]
+        local fresh = lv and not lv.cached and type(lv.t) == "number" and now - lv.t < B.FRESH
+        if r.key ~= nil and not seen[r.key] and not fresh then
+            seen[r.key] = true
+            out[#out + 1] = { row = r, i = i, t = lv and (lv.cached and -1 or lv.t) or -2 }
+        end
+    end
+    table.sort(out, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.i < b.i end)
+    for i, x in ipairs(out) do out[i] = x.row end
+    return out
+end
+
 -- Liste nacheinander live abfragen
 function B.SearchList()
     local rows = B.OrdersOn() and B.OrderSearchRows() or B.ListRows()   -- ab 0.185: in Nach Rezept die Zutaten zum Kaufen
     if #rows == 0 or not AHOpen() or B.run then return end
+    rows = B.RunOrder(rows)
+    if #rows == 0 then   -- ab 0.190: alles frisch, naechste Runde nach der Pause
+        B.nextScan = (GetTime and GetTime() or time()) + B.SCAN_PAUSE
+        return
+    end
     B.run = { rows = rows, i = 0 }
     B.NextSearch()
 end
@@ -1093,11 +1165,14 @@ function B.NextSearch()
     local r = run.rows[run.i]
     if not r or not AHOpen() or not B.Shown() then
         B.run = nil
-        B.nextScan = (GetTime and GetTime() or time()) + B.SCAN_PAUSE   -- ab 0.140
+        -- ab 0.190 Pause nur nach einer ganzen Runde: Bis 0.189 galt sie auch nach einem Abbruch (Seite gewechselt),
+        -- zurueck in den Listen startete die Abfrage dann erst nach bis zu 30 Sek.
+        B.nextScan = (not r) and ((GetTime and GetTime() or time()) + B.SCAN_PAUSE) or 0
         B.Refresh()
         return
     end
-    B.Query(r.key, function() B.NextSearch() end)
+    -- ab 0.190 nur fuer diese Runde: eine alte Antwort darf keine neue Runde weiterzaehlen
+    B.Query(r.key, function() if B.run == run then B.NextSearch() end end)
 end
 
 -- ab 0.140 (KarloDerBaer 26.11.2026): Solange Listen am Auktionshaus offen ist, fragt Broker die offene Liste reihum
@@ -1115,7 +1190,10 @@ end
 function B.StartTick()
     if B.ticking or not (C_Timer and C_Timer.After) then return end
     B.ticking = true
-    C_Timer.After(B.TICK, function() mod:Call("Einkaufsliste", B.Tick) end)
+    -- ab 0.190: steht eine Runde an, sofort (naechstes Bild) statt erst nach B.TICK Sekunden
+    local now = GetTime and GetTime() or time()
+    local soon = AHOpen() and not B.run and now >= (B.nextScan or 0)
+    C_Timer.After(soon and 0 or B.TICK, function() mod:Call("Einkaufsliste", B.Tick) end)
 end
 
 -- ab 0.140: andere Liste gewaehlt: gleich die neue abfragen
@@ -1412,7 +1490,7 @@ function B.UpdateView()
         B.craftCheck:SetShown(true)
         B.craftCheck:SetChecked(row.how == "craft")
         B.craftBy:SetShown(true)
-        B.craftBy:SetText(B.CraftInfoText(row))   -- ab 0.190: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis
+        B.craftBy:SetText(B.CraftInfoText(row))   -- ab 0.191: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis
         if B.cheapBtn then B.cheapBtn:SetShown(row.how == "craft" and row.cheaper == true) end
     elseif orders and row and row.kind == "order" then
         B.itemBar:Show()
@@ -1430,7 +1508,7 @@ function B.UpdateView()
             B.altCheck:SetShown(o ~= nil and ns.Stock.Ledger() ~= nil)
             B.altCheck:SetChecked(o ~= nil and o.alts == true)
         end
-        -- ab 0.190: Fertig bis, nur wenn ein Zwischenprodukt eine Abklingzeit hat
+        -- ab 0.191: Fertig bis, nur wenn ein Zwischenprodukt eine Abklingzeit hat
         if B.tillDrop and o and B.OrderHasCd(o.id) then
             B.tillDrop:SetShown(true); B.tillLabel:SetShown(true)
             B.tillDrop.fallbackKey = ns.Orders.TillKey(o)
@@ -1600,7 +1678,7 @@ end
 -- ab 0.136: Doppelklick: im Einkaufen oeffnen, die Menge steht auf dem, was in dieser Liste noch fehlt
 function B.ToShop(r)
     if B.OrdersOn() then   -- ab 0.183: Zutat eines Auftrags, Menge = was allen Auftraegen fehlt
-        if not (r and r.kind == "mat") then return false end   -- ab 0.190 auch Herstellen (Kauffehler bis 0.189)
+        if not (r and r.kind == "mat") then return false end   -- ab 0.191 auch Herstellen (Kauffehler bis 0.189)
         local nm = ns.Data.ItemName(r.key, ns.Data.Lookup(r.key)) or ns.GetItemInfo(r.key)
         return ns.Go.Focus({ key = r.key, name = nm or r.name, from = "list", list = "orders" })
     end
@@ -1626,11 +1704,11 @@ function B.OverColumn(col, width)
 end
 function B.OverFold() return B.OverColumn(1, B.FOLD_W) end
 
--- ab 0.190: Plus oder Minus eines Zwischenprodukts steht nach der Einrueckung
+-- ab 0.191: Plus oder Minus eines Zwischenprodukts steht nach der Einrueckung
 B.INDENT_PX = 10
 function B.OverFoldAt(depth) return B.OverColumn(1, B.FOLD_W + (tonumber(depth) or 1) * B.INDENT_PX) end
 
--- ab 0.189: Zutaten eines Rezepts auf- oder zuklappen, ab 0.190 auch eines Zwischenprodukts
+-- ab 0.189: Zutaten eines Rezepts auf- oder zuklappen, ab 0.191 auch eines Zwischenprodukts
 function B.ToggleFold(r)
     if r and r.kind == "mat" and r.how == "craft" and r.path then return ns.Orders.SetFoldPath(r.order, r.path, not r.fold) end
     if not (r and r.kind == "order") then return false end
@@ -1639,7 +1717,7 @@ end
 
 B.DEL_ICON = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14|t"
 
--- ab 0.190: Dauer als Text ("1 Std.", "30 Min.", "2 Tage")
+-- ab 0.191: Dauer als Text ("1 Std.", "30 Min.", "2 Tage")
 function B.DurText(sec)
     if not Num(sec) or sec <= 0 then return "?" end
     if sec >= 86400 and sec % 86400 == 0 then return L.ORD_DUR_DAYS:format(sec / 86400) end
@@ -1662,7 +1740,7 @@ function B.OrderHasCd(orderId)
     return false
 end
 
--- ab 0.190: Text unter "Selbst herstellen": Beruf mit Charakteren (ohne Regelsatz), Abklingzeit, Hinweis auf Kaufen
+-- ab 0.191: Text unter "Selbst herstellen": Beruf mit Charakteren (ohne Regelsatz), Abklingzeit, Hinweis auf Kaufen
 function B.CraftInfoText(r)
     local lines = {}
     local who = (type(r.names) == "table" and #r.names > 0) and table.concat(r.names, ", ") or table.concat(r.by or {}, ", ")
@@ -1683,7 +1761,7 @@ function B.CraftInfoText(r)
     return table.concat(lines, "\n")
 end
 
--- ab 0.190: im Tooltip immer die Twinks: wer die Zutat herstellen kann (mit Abklingzeit) und wer sie im Vorrat hat.
+-- ab 0.191: im Tooltip immer die Twinks: wer die Zutat herstellen kann (mit Abklingzeit) und wer sie im Vorrat hat.
 -- Ob sie mitzaehlen, sagt der Haken Twinks beruecksichtigen des Rezepts.
 function B.TwinkLines(r)
     local out = {}
@@ -1730,7 +1808,7 @@ function B.RowTooltip(row, r)
     end
     W.ShowItemTooltip(row, r.key, function(GT)
         if Num(r.stock) then GT:AddLine((r.kind and L.ORD_TIP_STOCK or L.BUY_TIP_STOCK):format(r.stock), 0.85, 0.85, 0.85) end
-        -- ab 0.189 (7.3): Rest bei Twinks, ab 0.190 die Twinks immer (Herstellen mit Abklingzeit, Vorrat)
+        -- ab 0.189 (7.3): Rest bei Twinks, ab 0.191 die Twinks immer (Herstellen mit Abklingzeit, Vorrat)
         if r.kind == "mat" then
             if Num(r.alt) and r.alt > 0 then GT:AddLine(L.ORD_TIP_REST:format(r.alt), 0.4, 0.73, 1, true) end
             local tw = B.TwinkLines(r)
@@ -1751,7 +1829,7 @@ function B.RowTooltip(row, r)
         if r.done then GT:AddLine(L.BUY_TIP_DONE, 0.7, 0.7, 0.7, true) end
         if r.kind == "mat" and Num(r.total) and r.total ~= r.wish then GT:AddLine(L.ORD_TIP_TOTAL:format(r.total), 0.85, 0.85, 0.85, true) end
         -- ab 0.184: Herstellen oder herstellbar
-        -- ab 0.190: Beruf und Namen ohne Regelsatz, Abklingzeit, beide Preise, Rest kaufen
+        -- ab 0.191: Beruf und Namen ohne Regelsatz, Abklingzeit, beide Preise, Rest kaufen
         local who = (type(r.names) == "table" and #r.names > 0) and table.concat(r.names, ", ") or table.concat(r.by or {}, ", ")
         local byText = r.profName and L.ORD_BY_PROF:format(r.profName, who) or L.ORD_BY:format(who)
         if r.how == "craft" then
@@ -1871,7 +1949,7 @@ function B.Build(c)
     local ib = CreateFrame("Frame", nil, left)
     ib:SetPoint("TOPLEFT", 0, -44)
     ib:SetPoint("RIGHT", left, "RIGHT", 0, 0)
-    ib:SetHeight(190)   -- ab 0.190 mit Fertig bis
+    ib:SetHeight(190)   -- ab 0.191 mit Fertig bis
     B.itemBar = ib
     local div = UI.Divider(ib, B.LEFT_W - 24)
     div:SetPoint("TOPLEFT", 12, 0)
@@ -1904,7 +1982,7 @@ function B.Build(c)
     end, { L.ORD_F_ALTS, L.ORD_F_ALTS_TIP })
     B.altCheck:SetPoint("TOPLEFT", 20, -100)
     B.altCheck:SetShown(false)
-    -- ab 0.190: Kaufen statt herstellen, wenn Kaufen guenstiger ist (Broker schaltet nie selbst um)
+    -- ab 0.191: Kaufen statt herstellen, wenn Kaufen guenstiger ist (Broker schaltet nie selbst um)
     B.cheapBtn = UI.Button(ib, L.ORD_BTN_INSTEAD, B.LEFT_W - 52, function()
         local r = B.selected
         if not (B.OrdersOn() and r and r.kind == "mat" and r.canCraft) then return end
@@ -1912,7 +1990,7 @@ function B.Build(c)
     end)
     B.cheapBtn:SetPoint("TOPLEFT", B.craftBy, "BOTTOMLEFT", -4, -6)
     B.cheapBtn:SetShown(false)
-    -- ab 0.190: Fertig bis (Abklingzeit) je Rezept, Vorgabe Jetzt
+    -- ab 0.191: Fertig bis (Abklingzeit) je Rezept, Vorgabe Jetzt
     B.tillLabel = UI.Text(ib, "label", L.ORD_F_TILL)
     B.tillLabel:SetPoint("TOPLEFT", 26, -140)
     local tillItems = {}
@@ -1982,7 +2060,7 @@ function B.Build(c)
               end },
             { key = "limit", title = L.BUY_COL_LIMIT, width = 100, align = "RIGHT",
               format = function(v, r)
-                  if r and r.cdText then return r.cdText end   -- ab 0.190: Abklingzeit einer Herstellen-Zeile
+                  if r and r.cdText then return r.cdText end   -- ab 0.191: Abklingzeit einer Herstellen-Zeile
                   if r and r.kind then return B.StatusText(r.status) end   -- ab 0.189: Nach Rezept, Spalte Status
                   return B.Dim(v and Money(v) or "–", r)
               end },
@@ -1993,7 +2071,7 @@ function B.Build(c)
                   if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(v) end
                   return B.Dim(Money(v), r, not r.live)
               end,
-              -- ab 0.190 (Kern-API 32): echter Knopf statt goldenem Text, gesperrt ausserhalb des Auktionshauses
+              -- ab 0.191 (Kern-API 32): echter Knopf statt goldenem Text, gesperrt ausserhalb des Auktionshauses
               button = function(r) if r and r.kind and r.act and r.btn then return r.btn, AHOpen() end end,
               onButton = function(r) if r then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r) end end,
               sort = function(r) return r.best or math.huge end },
@@ -2001,7 +2079,7 @@ function B.Build(c)
               format = function(_, r) return (r and r.kind == "mat") and "" or B.DEL_ICON end },
         },
         sortKey = "name", icon = true, empty = L.BUY_LIST_EMPTY,
-        -- ab 0.190: Rezeptzeile abgesetzt (Hintergrund, Trennstrich), Zwischenprodukte leicht gruen
+        -- ab 0.191: Rezeptzeile abgesetzt (Hintergrund, Trennstrich), Zwischenprodukte leicht gruen
         rowBg = function(r)
             if not (r and r.kind) then return nil end
             if r.kind == "order" then return 1, 0.82, 0, 0.10 end
@@ -2015,7 +2093,7 @@ function B.Build(c)
             if B.OverDelete() then B.clickKey = nil; mod:Call("Einkaufsliste", B.DeleteRow, r); return end
             if r.act and B.OverColumn(B.BUY_COL) then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r); return end   -- ab 0.185, 0.189
             if r.kind == "order" and B.OverFold() then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.189
-            if r.how == "craft" and r.path and B.OverFoldAt(r.depth) then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.190
+            if r.how == "craft" and r.path and B.OverFoldAt(r.depth) then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r); return end   -- ab 0.191
             local now = GetTime and GetTime() or 0
             if B.clickKey == r.key and B.clickOrder == r.order and now - (B.clickT or 0) <= (ns.Go.DOUBLE or 0.4) then
                 B.clickKey = nil
@@ -2056,7 +2134,10 @@ function B.Init()
     mod:RegisterEvent("COMMODITY_PURCHASE_FAILED", function() B.OnPurchaseEvent("failed") end)
     mod:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID) mod:Call("Einkaufsliste", B.OnPurchaseEvent, "item", auctionID) end)
     mod:RegisterEvent("AUCTION_HOUSE_SHOW", function() B.HookPurchases() end)
-    mod:RegisterEvent("AUCTION_HOUSE_CLOSED", function() B.run, B.pending, B.buying, B.keyJob = nil, nil, nil, nil end)
+    mod:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+        B.run, B.pending, B.buying, B.keyJob = nil, nil, nil, nil
+        B.nextScan = 0   -- ab 0.190: beim naechsten Besuch sofort abfragen
+    end)
     -- ab 0.28: Suchschluessel der Varianten aus jedem Suchergebnis lernen (auch beim Stoebern im Blizzard-Fenster)
     mod:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, itemKey) mod:Call("Schluessel", B.LearnFromResults, itemKey) end)
     pcall(mod.RegisterEvent, mod, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() B.OnBrowseResults() end)

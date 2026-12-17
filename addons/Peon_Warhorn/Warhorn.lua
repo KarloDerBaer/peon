@@ -11,7 +11,7 @@
 --   Settings.lua Seite Einstellungen (ab 0.3.0)
 --   Overlay.lua ueber Blizzards Gruppensuche legen, Seiten nach Blizzards Reiter, Reiter Einstellungen
 --   Journal.lua Dungeon aus ForeverDungeonJournal uebernehmen (ab 0.4.0)
---   Probe.lua   Pruefaufbau aus 0.1.0 (/peon warhorn pruefen)
+--   Probe.lua   Pruefaufbau aus 0.1.0 (/peon warhorn pruefen), ab 0.7.1 Aktivitaeten sammeln (/warhorn aktivitaeten)
 --   Taint.lua   ab 0.6.2: welche Werte der Gruppensuche hat ein Addon beruehrt (/warhorn taint)
 -- Einstellungen in PeonWarhornDB (accountweit) und PeonWarhornCharDB (je Charakter).
 
@@ -35,6 +35,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         probe      = {},            -- Ergebnis der letzten Pruefung (/peon warhorn pruefen)
         taint      = {},            -- ab 0.6.2: Messungen von Taint.lua (/warhorn taint), hoechstens 30
         taintNow   = {},            -- ab 0.6.2: beruehrte Werte der letzten Messung
+        acts       = {},            -- ab 0.7.1: alle Aktivitaeten mit ID (/warhorn aktivitaeten), Grundlage fuer Sprachen
         category   = 0,             -- je Charakter: gewaehlte Kategorie (0 = noch keine, beim ersten Oeffnen aus Blizzards Auswahl)
         activities = {},            -- je Charakter: gewaehlte Aktivitaeten (leer = alle der Kategorie)
         tab        = "groups",      -- je Charakter: groups oder players
@@ -48,9 +49,10 @@ local mod = Peon:NewModule(ADDON_NAME, {
         wText      = "",            -- je Charakter: letzte Wer-Suche
         contacts   = {},            -- je Charakter, ab 0.5.0: angefluesterte und eingeladene Spieler (Contacts.lua)
         contactKeep = 120,          -- ab 0.5.0: so viele Minuten werden Anfragen gemerkt
+        allLevels  = false,         -- ab 0.7.0: "Alle Stufen anzeigen" (aus = nur Aktivitaeten passend zur Stufe)
     },
     choices  = { tab = { groups = true, players = true } },
-    keepOnReset = { probe = true, taint = true, taintNow = true, category = true, activities = true, tab = true, whisper = true, contacts = true,
+    keepOnReset = { probe = true, taint = true, taintNow = true, acts = true, category = true, activities = true, tab = true, whisper = true, contacts = true,
                     lCategory = true, lActivities = true, wText = true },
     slash    = { "/warhorn" },
     onSlash  = function(m, cmd)
@@ -58,6 +60,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             ns.Probe.Start("key")
         elseif cmd == "optionen" or cmd == "options" then
             m:OpenOptions()
+        elseif cmd == "aktivitaeten" or cmd == "aktivitäten" or cmd == "activities" then
+            ns.Probe.CollectActivities()   -- ab 0.7.1 (Konzept Peon_Warhorn_Sprachen.md, S0)
         elseif cmd == "taint" then
             ns.Taint.Report()   -- ab 0.6.2 (Fehlerbericht 87)
         elseif cmd == "suchen" or cmd == "search" then
