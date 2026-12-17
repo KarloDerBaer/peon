@@ -99,7 +99,9 @@ end
 -- Werte fuer die Platzhalter (ab 0.5.1: alle Aktivitaeten als Aufzaehlung, Rollen des Mitspielers)
 function W.WhisperCtx(e)
     local acts = S.ActivityList(e.activityIDs)
-    return { activity = acts ~= "" and acts or e.activityText, searchRoles = e.isSolo and e.playerRoles or nil }
+    -- ab 0.8.0 auch die IDs, damit {aktivitaet} und {kuerzel} in jeder Sprache gehen
+    local ids = type(e.activityIDs) == "table" and not Peon.IsSecret(e.activityIDs) and e.activityIDs or nil
+    return { activity = acts ~= "" and acts or e.activityText, activityIDs = ids, searchRoles = e.isSolo and e.playerRoles or nil }
 end
 
 -- ab 0.3.0: eigenes Fenster mit Vorlage (Whisper.lua)
@@ -110,10 +112,17 @@ function W.Whisper(e)
 end
 
 -- ab 0.5.0: Standardvorlage sofort senden (Shift+Doppelklick) oder eine Vorlage aus dem Untermenue
-function W.QuickWhisper(e, tpl)
+-- ab 0.8.0 mit Sprache (nil = Standardsprache)
+function W.QuickWhisper(e, tpl, lang)
     local name = e and e.leaderName
     if not name then return false end
-    return ns.Whisper.QuickSend(name, W.WhisperCtx(e), e.isSolo and "player" or "group", tpl)
+    return ns.Whisper.QuickSend(name, W.WhisperCtx(e), e.isSolo and "player" or "group", tpl, lang)
+end
+
+-- ab 0.8.0: Shift+Doppelklick in der Standardsprache, Alt+Shift+Doppelklick in der zweiten Sprache
+function W.QuickLang()
+    if IsAltKeyDown and IsAltKeyDown() and ns.Lang then return ns.Lang.Second() end
+    return nil
 end
 
 function W.Invite(e)
@@ -147,7 +156,7 @@ local function OnRowClick(e, button)
     elseif button == "LeftButton" then
         if lastClick.e == e and Now() - lastClick.t <= W.DOUBLE then
             lastClick.e = nil
-            if IsShiftKeyDown and IsShiftKeyDown() then W.QuickWhisper(e) else W.Whisper(e) end
+            if IsShiftKeyDown and IsShiftKeyDown() then W.QuickWhisper(e, nil, W.QuickLang()) else W.Whisper(e) end
         else
             lastClick.e, lastClick.t = e, Now()
         end

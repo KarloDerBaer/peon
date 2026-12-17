@@ -760,6 +760,9 @@ end
 -- format), column.onButton(item, knopf) beim Klick. Der Knopf ist ein echter Blizzard-Knopf (UIPanelButtonTemplate).
 ---------------------------------------------------------------------------
 UI.CELL_BUTTON_H = 18   -- Knopf in einer Zeile (API 32)
+-- API 33: Spalte mit Haken. column.check(item) -> true (an), false (aus), nil = kein Haken (dann wie bisher format),
+-- column.onCheck(item, an) beim Klick. Der Haken ist Blizzards UICheckButtonTemplate.
+UI.CELL_CHECK = 22      -- Haken in einer Zeile (API 33)
 function UI.Table(panel, o)
     local t = { o = o, items = {}, sortKey = o.sortKey, sortDesc = o.sortDesc, selected = nil }
     local header = CreateFrame("Frame", nil, panel)
@@ -874,6 +877,25 @@ function UI.Table(panel, o)
                     b:Hide()
                     row.buttons[ci] = b
                 end
+                -- API 33: Haken in der Zelle
+                if c.check then
+                    row.checks = row.checks or {}
+                    local k = UI.TryFrame("CheckButton", nil, row, "UICheckButtonTemplate") or CreateFrame("CheckButton", nil, row)
+                    k:SetSize(UI.CELL_CHECK, UI.CELL_CHECK)
+                    k:SetScript("OnClick", function(self)
+                        if c.onCheck then c.onCheck(row.data, self:GetChecked() and true or false, self) end
+                    end)
+                    k:SetScript("OnEnter", function()
+                        row.hl:Show()
+                        if o.onEnter then o.onEnter(row, row.data) end
+                    end)
+                    k:SetScript("OnLeave", function()
+                        row.hl:Hide()
+                        if GameTooltip then GameTooltip:Hide() end
+                    end)
+                    k:Hide()
+                    row.checks[ci] = k
+                end
             end
             if o.icon then row.icon = UI.ItemIcon(row) end
             row:SetScript("OnEnter", function(self)
@@ -928,6 +950,20 @@ function UI.Table(panel, o)
                         text = ""
                     else
                         b:Hide()
+                    end
+                end
+                -- API 33: Haken statt Text, wenn column.check true oder false liefert
+                local k = row.checks and row.checks[ci]
+                if k then
+                    local on = c.check(item)
+                    if on ~= nil then
+                        k:ClearAllPoints()
+                        k:SetPoint("CENTER", row, "LEFT", x + w / 2 - 1, 0)
+                        k:SetChecked(on == true)
+                        k:Show()
+                        text = ""
+                    else
+                        k:Hide()
                     end
                 end
                 fs:SetText(text)

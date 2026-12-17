@@ -3,6 +3,12 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 17.12.2026: Auswahl im Limitkauf nach Gewinn nach Gebühr (Broker 0.192.0)
+
+- **Gewinn nur aus sicher gemessenen Einbrüchen nach Gebühr** (KarloDerBaer stimmt dem Vorschlag zu, Anlass Arkanitbarren): Der Zufluss neuer Angebote zählt nicht mehr (ersetzt die Regel vom 01.12.2026), kurze Prüfungen nicht hochgerechnet. Gewinn je Stück = üblicher Preis nach Anteil des Hauses minus Einbruchspreis (Claude: üblicher Preis als Median der Tiefstpreise je Stunde, ohne gemerkte Einbrüche 5 % unter dem üblichen Preis mit 2 Stück).
+- **Absatz begrenzt den Gewinn und filtert** (KarloDerBaer): Je Stunde zählen höchstens Absatz je Tag ÷ 24 Stück, das ersetzt eine eigene Regel zur Kapitalbindung. Mindestabsatz 20 Stück je Tag, ohne Wert vom Manager kein Filter (Claude).
+- **Gemessen ohne Gewinn ganz hinten** (Claude): Sonst halten solche Gegenstände die Plätze, und neue werden nie gemessen.
+
 ## 17.12.2026: Nach Rezept 2 und Abklingzeiten (Broker 0.191.0, Profession 0.15.0, Peon 0.32.0)
 
 - **Entscheidungen von KarloDerBaer** stehen in den Konzepten `Peon_Broker_Nach_Rezept_2.md` und `Peon_Profession_Cooldowns.md`, jeweils Abschnitt 10.
@@ -20,7 +26,9 @@ Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, 
 - **Aktivitäten ausgeschrieben und als Kürzel** (`{aktivitaet}`, neu `{kuerzel}`), auf Deutsch und Englisch mitgeliefert (KarloDerBaer).
 - **Alle Platzhalter je Sprache einstellbar** in einem Fenster „Platzhalter und Sprachen“, das das Fenster „Platzhalter“ ersetzt (KarloDerBaer). Aufbau mit Sprachen als Reiter oben und Bereichen links (Claude).
 - **Klassen in männlicher und weiblicher Form**, je Sprache anpassbar, welche Form gilt ist einstellbar (KarloDerBaer).
+- **Kürzel der Aktivitäten auf Deutsch und Englisch gleich, die englischen** (KarloDerBaer): Sie sind auch bei deutschen Spielern üblich. Englische Namen der neuen Inhalte von Forever aus Blizzards Ankündigungen und Spieleguides (Claude, Liste `Peon_Warhorn_Aktivitaeten.md`).
 - **Alt+Shift+Doppelklick flüstert in der zweiten Sprache**, eigene Sprachen kommen gleich mit (KarloDerBaer).
+- **Fenster „Platzhalter und Sprachen“ beim Bau (Warhorn 0.9.0, Claude):** Neue Sprache und Name einer eigenen Sprache stehen in der Übersicht statt in einem eigenen Dialog, „+“ führt dorthin. Ausgeschaltete Sprachen behalten ihre Texte, gelöscht werden nur eigene Sprachen und dann mit allen Texten. Die Übersicht zeigt höchstens vier eigene Platzhalter, alle stehen unter „Eigene“.
 - **Namen in fremder Sprache bringt Warhorn selbst mit** (Claude): Das Spiel liefert Klassen und Aktivitäten nur in seiner eigenen Sprache. Englische Aktivitäten entstehen aus einer einmal gesammelten Liste der IDs (S0).
 
 ## 17.12.2026: Guides aus Peon_Profession entfernt (Profession 0.12.0)

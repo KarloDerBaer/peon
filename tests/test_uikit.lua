@@ -75,7 +75,7 @@ UIParent = W("Frame")
 GameTooltip = W("GameTooltip")
 function CreateFrame(kind, name, parent, tmpl)
   -- Blizzards Vorlagen fehlen im Nachbau: wie im Spiel ein Fehler, der Rueckfall muss greifen
-  if tmpl and tmpl ~= "UIPanelButtonTemplate" and tmpl ~= "InputBoxTemplate" then error("Couldn't find inherited node \"" .. tmpl .. "\"") end
+  if tmpl and tmpl ~= "UIPanelButtonTemplate" and tmpl ~= "InputBoxTemplate" and tmpl ~= "UICheckButtonTemplate" then error("Couldn't find inherited node \"" .. tmpl .. "\"") end
   local f = W(kind)
   f.name, f.parent, f.tmpl = name, parent, tmpl
   if kind == "Button" then
@@ -219,5 +219,27 @@ check(pressed == itA, "API 32: Klick meldet die Zeile")
 itA.btn = nil
 tbl.list:Refresh()
 check(not ra.buttons[2].shown and ra.cells[2].txt == "Text 1", "API 32: Knopf verschwindet, Text kommt zurueck")
+
+-- 14. API 33: Spalte mit Haken in UI.Table
+check(Peon.API >= 33, "API 33")
+local toggled
+local tpanel2 = UI.Panel(UIParent, "list", true)
+tpanel2:SetSize(400, 300)
+local tbl2 = UI.Table(tpanel2, { columns = {
+    { key = "name", title = "Name" },
+    { key = "self", title = "Selbst", width = 50, format = function() return "x" end,
+      check = function(item) return item.on end,
+      onCheck = function(item, on) toggled = { item, on } end },
+  } })
+local kA, kB, kC = { name = "A", on = true }, { name = "B" }, { name = "C", on = false }
+tbl2:SetData({ kA, kB, kC })
+local function RowOf2(it) for _, r in ipairs(tbl2.list.rows) do if r.data == it then return r end end end
+local qa, qb, qc = RowOf2(kA), RowOf2(kB), RowOf2(kC)
+check(qa.checks and qa.checks[2] and qa.checks[2].tmpl == "UICheckButtonTemplate" and qa.checks[2].shown and qa.checks[2]:GetChecked(), "API 33: echter Haken, an")
+check(qa.cells[2].txt == "" and not qb.checks[2].shown and qb.cells[2].txt == "x", "API 33: ohne Haken wie bisher der Text")
+check(qc.checks[2].shown and not qc.checks[2]:GetChecked() and qa.checks[1] == nil, "API 33: Haken aus, andere Spalten ohne Haken")
+qc.checks[2]:SetChecked(true)
+qc.checks[2].scripts.OnClick(qc.checks[2])
+check(toggled and toggled[1] == kC and toggled[2] == true, "API 33: Klick meldet Zeile und neuen Zustand")
 
 print("ALLE TESTS OK")

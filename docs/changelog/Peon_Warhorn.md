@@ -2,6 +2,31 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.9.0
+
+Kurz: Neu: Fenster „Platzhalter und Sprachen“. Dort stellst du je Sprache Rollen, Klassen (männlich und weiblich), Namen und Kürzel aller Dungeons und Füllwörter ein und siehst gleich ein Beispiel.
+Kurz: Weitere Sprachen lassen sich anlegen, umbenennen, sortieren, ausschalten und löschen, höchstens fünf.
+
+- 0.9.0 (17.12.2026, Konzept `docs/konzepte/warhorn/Peon_Warhorn_Sprachen.md`, Abschnitt 6, Bauabschnitt S3):
+  - **Neu, Fenster „Platzhalter und Sprachen“ (`Placeholders.lua`, ersetzt das Fenster „Platzhalter“):** Oben die Sprachen als Reiter (Standardsprache mit Stern, Rechtsklick: Standardsprache, nach links, nach rechts, ausschalten, löschen), Knopf „+“ zum Einschalten ausgeschalteter Sprachen oder für eine neue. Links die Bereiche Übersicht (alle Platzhalter mit Beispielwert, Klick springt in den Bereich, Name einer eigenen Sprache, neue Sprache mit Name und Kürzel), Rollen, Klassen (Form bei `{klasse}`, je Klasse männlich und weiblich), Aktivitäten (Kategorie, Suche, „Nur fehlende“, je Aktivität ausgeschrieben und Kürzel), Füllwörter, Eigene. Unten ein Beispiel mit der Standardvorlage für Gruppen und „Bereich zurücksetzen“ für die gewählte Sprache. Jedes leere Feld zeigt grau den Wert, der gerade gilt.
+  - **Neu, Sprachen verwalten (`Languages.lua`):** `Lang.Add`, `Enable`, `Disable`, `Move`, `SetDefault`, `Rename`, `Delete` (nur eigene Sprachen, mit allen Texten und Wörtern), `ResetArea`, `ActivityIDs` (alle Aktivitäten ohne Filter nach Stufe), `ActivityMissing`. Eigene Sprachen nehmen bis zum Füllen die englischen Wörter.
+  - **Geändert:** Knopf „Platzhalter und Sprachen“ auf der Seite Einstellungen, im Flüsterfenster unten im Menü Platzhalter „Bearbeiten …“.
+  - Tests: `test_warhorn.lua` (Fenster, Übersicht, Klassen, Aktivitäten mit Suche und fehlenden, Füllwörter, neue Sprache, umbenennen, Menü, Reihenfolge, ausschalten, höchstens fünf, löschen).
+
+## 0.8.0
+
+Kurz: Neu: Flüstertexte auf Deutsch und Englisch. Im Rechtsklick gibt es „Schnell anflüstern“ je Sprache, im Flüsterfenster eine Auswahl der Sprache.
+Kurz: Klassen, Rollen und Dungeons erscheinen im Text in der gewählten Sprache. Neu ist der Platzhalter {kuerzel} für Kürzel wie BRD oder WC.
+Kurz: Shift+Doppelklick flüstert in der Standardsprache, Alt+Shift+Doppelklick in der zweiten Sprache.
+
+- 0.8.0 (17.12.2026, Konzept `docs/konzepte/warhorn/Peon_Warhorn_Sprachen.md`, Bauabschnitte S1 und S2):
+  - **Neu, Sprachen (`Languages.lua`):** Mitgelieferte Wörter für Deutsch und Englisch, unabhängig von der Sprache des Spiels: Klassen männlich und weiblich, Rollen, Füllwörter („ und “, „%d weitere“, Trennzeichen der Rollen), die zwei Standardvorlagen und alle 83 Aktivitäten mit Namen und Kürzel (Liste `docs/konzepte/warhorn/Peon_Warhorn_Aktivitaeten.md`). Reihenfolge je Wert: eigener Eintrag, Name des Spiels (nur in Sprache des Spiels), mitgeliefert, Englisch, Name des Spiels. Gespeichert in `PeonWarhornDB.whisper`: `langs` (Reihenfolge, höchstens 5), `lang` (Standardsprache), `langNames`, `words[Sprache]` (`roles`, `classM`, `classF`, `classForm`, `acts`, `short`, `listAnd`, `listMore`, `roleSep`).
+  - **Neu, Platzhalter `{kuerzel}` (englisch `{short}`):** Aktivitäten als Kürzel, ohne Kürzel der volle Name. `{klasse}` nimmt die Form passend zum eigenen Charakter (eine Priesterin schreibt „Priesterin“), einstellbar je Sprache (`classForm`, Fenster dafür in S3).
+  - **Geändert, Vorlagen und eigene Platzhalter (`Whisper.lua`):** Text je Sprache (`texts[Sprache]` statt `text`). Übernahme beim Laden: Der alte Text gilt für die Sprache des Spiels, die mitgelieferten Vorlagen bekommen den englischen Text dazu. `roleWords` wird zu `words[Sprache des Spiels].roles`. `Whisper.Fill(text, ctx, lang)` nimmt die IDs der Aktivitäten (`ctx.activityIDs`) und setzt alles in der gewählten Sprache ein.
+  - **Neu, Bedienung (Variante A):** Rechtsklick in Gruppen, Mitspielern und Wer-Liste mit „Schnell anflüstern (Deutsch)“ und „Schnell anflüstern (English)“ (bei nur einer Sprache wie bisher ein Eintrag). Vorlagen ohne Text in einer Sprache sind dort grau. Fehlt der Text beim Schnell-Flüstern, öffnet sich das Fenster in dieser Sprache. Flüsterfenster mit Auswahl „Sprache“ (setzt die Vorlage neu ein), etwas breiter. Alt+Shift+Doppelklick in der zweiten Sprache.
+  - **Geändert, Einstellungen (`Settings.lua`, `Placeholders.lua`):** Bei den Flüstervorlagen Auswahl „Sprache“ für den Text und „Standardsprache“. Im Fenster „Platzhalter“ Auswahl „Sprache“ für Rollenwörter und Texte eigener Platzhalter.
+  - Tests: `test_warhorn.lua` (Übernahme, Werte je Sprache, Kürzel, Form der Klasse, Fenster, Menü je Sprache, Alt+Shift+Doppelklick, Vorlagen je Sprache).
+
 ## 0.7.1
 
 Kurz: Neu: Der Befehl `/warhorn aktivitaeten` sammelt alle Dungeons und Raids der Gruppensuche. Daraus entstehen die englischen Namen und Kürzel für das Flüstern in mehreren Sprachen.
