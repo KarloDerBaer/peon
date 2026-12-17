@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.5
+
+Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster auch dann nicht mehr kurz, wenn vorher ein anderer Tooltip offen war.
+
+- 0.8.5 (17.12.2026, Fehler von KarloDerBaer, gemessen mit `/ttp vergleich`):
+  - **Behoben:** War vorher ein schmalerer Tooltip offen (etwa der Hinweis zum Werkzeug, 238 statt 461 Punkte breit), liest Blizzard beim Anordnen der Vergleiche im ersten Bild noch die alte Breite. Der Versatz ist dann -50 statt -272 und die Vergleiche stehen auf der falschen Seite, ein Bild lang. Peon_Tooltip merkt sich die Breite beim Anordnen. Ist sie beim `Show` eine andere, bleiben Tooltip und Vergleichs-Tooltips für dieses Bild unsichtbar (Alpha 0). Im nächsten Bild ordnet Blizzard mit der richtigen Breite an, spätestens dann ist alles wieder sichtbar.
+  - Tests: `test_tooltip_items.lua` Abschnitt 20.
+
 ## 0.8.4
 
 Kurz: Die Aufnahme /ttp vergleich läuft jetzt 10 Sekunden und speichert nur Bilder, in denen sich etwas ändert.

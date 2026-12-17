@@ -1,6 +1,6 @@
 # Peon: Stand je Modul
 
-Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.4 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.12.0 / Warhorn 0.7.1 / Tribute 0.4.0.
+Stand: 02.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.5 / ClassBuddy 0.5.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.12.0 / Warhorn 0.7.1 / Tribute 0.4.0.
 
 Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und was wirklich noch offen ist. Kurz halten, höchstens etwa 15 Zeilen je Modul.
 
@@ -21,14 +21,14 @@ Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und wa
 - Noch nicht im Kern: `RegisterUnitEvent`.
 - Offen: nach ein paar Tagen `PeonDB.comm.peers` ansehen, ob sich Peon-Nutzer kennenlernen.
 
-## Peon_Tooltip – 0.8.4
+## Peon_Tooltip – 0.8.5
 
 - Dateien: Locales.lua, Tooltip.lua, Style.lua, Units.lua, Icons.lua, Items.lua, Debug.lua, Options.lua
 - SavedVariables: `PeonTooltipDB`
 - Funktionen: Tooltip folgt der Maus, Größe, Deckkraft, Rahmenfarbe, Spielerinfos, Kampfmodus, PvP- und Quest-Symbol, Teile im Gegenstands-Tooltip sortieren und ausblenden (Konzept `docs\konzepte\tooltip\Peon_Tooltip_Konzept.md`).
 - Optionsseite (ab 0.8.0, Leitfaden für Einstellungen): Reiter Allgemein, Anzeige (mit beiden Beispielen und der Liste der Teile), Erweitert.
 - Befehle: `/ttp` (Optionen), `/ttp reset`, `/ttp debug`, `/ttp teile`, `/ttp log`, `/ttp vergleich` (ab 0.8.2, Aufnahme für die Fehlersuche, `vgLog`).
-- Vergleichs-Tooltips: Späte Vergleichszeilen werden beim `SetShown` aus Blizzards `AnchorShoppingTooltips` ohne `Show` eingeordnet (ab 0.8.1). Ab 0.8.3 zählt der Versatz aus Blizzards `SetAnchorType` während des Anordnens zum bisherigen dazu (`ns.HookCompareAnchor`), sonst sprang der Tooltip im Berufsfenster (Neuaufbau in jedem Bild) zwischen zwei Stellen. Selten springt er noch einmal kurz, offen: mit `/ttp vergleich` (ab 0.8.4 10 Sekunden, nur geänderte Bilder) aufnehmen.
+- Vergleichs-Tooltips: Späte Vergleichszeilen werden beim `SetShown` aus Blizzards `AnchorShoppingTooltips` ohne `Show` eingeordnet (ab 0.8.1). Ab 0.8.3 zählt der Versatz aus Blizzards `SetAnchorType` während des Anordnens zum bisherigen dazu (`ns.HookCompareAnchor`), sonst sprang der Tooltip im Berufsfenster (Neuaufbau in jedem Bild) zwischen zwei Stellen. Ab 0.8.5 bleibt das erste Bild unsichtbar, wenn Blizzard noch mit der Breite des vorigen Tooltips angeordnet hat. Aufnahme dazu: `/ttp vergleich` (ab 0.8.4 10 Sekunden, nur geänderte Bilder).
 
 ## Peon_ClassBuddy – 0.5.0 („Klassenbuddy“)
 

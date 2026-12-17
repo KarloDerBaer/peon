@@ -29,6 +29,10 @@
 --     der aktuellen Stelle aus, setzt ihn aber als neuen Gesamtversatz. Wird der Tooltip in jedem Bild neu
 --     aufgebaut (Berufsfenster), springt er so hin und her: -272, dann fast 0, dann wieder -272 (Aufnahme
 --     /ttp vergleich, 17.12.2026). Peon_Tooltip rechnet den Versatz waehrend des Anordnens zum bisherigen dazu.
+--  9. Erstes Bild nach einem anderen Tooltip (ab 0.8.5): War vorher ein schmalerer Tooltip offen, liest Blizzard
+--     beim Anordnen noch dessen Breite (238 statt 461). Lage und Seite der Vergleiche stimmen dann ein Bild lang
+--     nicht. Peon_Tooltip merkt sich die Breite beim Anordnen. Ist sie beim Show eine andere, bleiben Tooltip und
+--     Vergleiche fuer dieses eine Bild unsichtbar (Alpha 0), im naechsten Bild ordnet Blizzard richtig an.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -355,6 +359,10 @@ local SHOPPING = { ShoppingTooltip1 = true, ShoppingTooltip2 = true,
 local offsets = setmetatable({}, { __mode = "k" })   -- Tooltip -> { x, y }, zuletzt gesetzter Versatz
 local anchorAt                                       -- GetTime(), solange Blizzard die Vergleiche anordnet
 local fixing = false
+local SHOP_OF = { GameTooltip = { "ShoppingTooltip1", "ShoppingTooltip2" },
+    ItemRefTooltip = { "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" } }
+local anchorW = setmetatable({}, { __mode = "k" })   -- Tooltip -> { w, at }, Breite beim Anordnen
+local veiled = setmetatable({}, { __mode = "k" })    -- Frame -> Alpha vor dem Verbergen
 
 local function Now() return GetTime and GetTime() or 0 end
 local function Num(v) return type(v) == "number" and not IsSecret(v) end
@@ -374,6 +382,10 @@ local function OnSetAnchorType(tt, a, x, y)
     if fixing then return end
     if not (Num(x) or x == nil) or not (Num(y) or y == nil) then offsets[tt] = nil return end
     x, y = x or 0, y or 0
+    if anchorAt and anchorAt == Now() and tt.GetWidth then
+        local w = tt:GetWidth()
+        if Num(w) then anchorW[tt] = { w = w, at = Now() } end
+    end
     local prev = offsets[tt]
     if not (prev and anchorAt and anchorAt == Now()) then
         offsets[tt] = { x = x, y = y }
@@ -391,6 +403,45 @@ local function OnSetAnchorType(tt, a, x, y)
     end
 end
 
+-- Erstes Bild mit falscher Breite verbergen (siehe 9. oben)
+local function Frames(tt)
+    local out = { tt }
+    for _, n in ipairs(SHOP_OF[tt:GetName() or ""] or {}) do
+        local f = rawget(_G, n)
+        if f then out[#out + 1] = f end
+    end
+    return out
+end
+
+local function Unveil(tt)
+    for _, f in ipairs(Frames(tt)) do
+        local a = veiled[f]
+        if a ~= nil then veiled[f] = nil; f:SetAlpha(a) end
+    end
+end
+
+local function Veil(tt)
+    local new = false
+    for _, f in ipairs(Frames(tt)) do
+        if veiled[f] == nil then
+            local a = f.GetAlpha and f:GetAlpha()
+            veiled[f] = Num(a) and a or 1
+            f:SetAlpha(0)
+            new = true
+        end
+    end
+    -- spaetestens im naechsten Bild wieder zeigen, auch wenn niemand neu aufbaut
+    if new and C_Timer and C_Timer.After then C_Timer.After(0, function() Unveil(tt) end) end
+end
+
+local function OnCompareShow(tt)
+    local rec = anchorW[tt]
+    if not (rec and rec.at == Now()) then return end
+    local w = tt:GetWidth()
+    if not Num(w) then return end
+    if math.abs(w - rec.w) >= 1 then Veil(tt) else Unveil(tt) end
+end
+
 function ns.HookCompareAnchor()
     if ns.compareHooked then return end
     local M = rawget(_G, "TooltipComparisonManager")
@@ -402,6 +453,12 @@ function ns.HookCompareAnchor()
         if tt and type(tt.SetAnchorType) == "function" and type(tt.SetOwner) == "function" then
             hooksecurefunc(tt, "SetOwner", OnSetOwner)
             hooksecurefunc(tt, "SetAnchorType", OnSetAnchorType)
+            if type(tt.Show) == "function" then
+                hooksecurefunc(tt, "Show", function(t)
+                    local ok, err = pcall(OnCompareShow, t)
+                    if not ok then mod:ReportError("Vergleich", err) end
+                end)
+            end
         end
     end
 end
