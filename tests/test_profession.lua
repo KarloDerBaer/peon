@@ -353,8 +353,23 @@ mod.db.titleButton = true
   lbtn.GetPoint = function(s, i) local p = s.points[i or 1] if p then return unpack(p) end end
   lbtn:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -20, 10)
   form.GetChildren = function() return b, lbtn end
+  -- ab 0.14.0: Aussehen wird uebernommen (Groesse, Kasten aus Atlas, Schrift und Farbe)
+  lbtn.GetSize = function() return 16, 16 end
+  local ltex = { GetAtlas = function() return "checkbox-minimal" end }
+  lbtn.GetNormalTexture = function() return ltex end
+  lbtn.Text = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 10, "" end, GetFontObject = function() return "GameFontNormalSmall" end,
+    GetTextColor = function() return 0.6, 0.6, 0.6, 1 end, GetPoint = function() return "LEFT", lbtn, "RIGHT", 2, 0 end }
+  local myTex = { SetAtlas = function(s, a) s.atlas = a end, SetAllPoints = function() end }
+  b.listCheck.SetNormalTexture = function(s) s.normal = myTex end
+  b.listCheck.GetNormalTexture = function(s) return s.normal end
+  b.listText.SetFontObject = function(s, f) s.fontObj = f end
+  b.listText.SetFont = function(s, f, n) s.fontSize = n end
+  b.listText.SetTextColor = function(s, r, g, bl) s.tc = { r, g, bl } end
   Cr.dirty = true
   Cr.Tick()
+  check(b.listCheck.w == 16 and myTex.atlas == "checkbox-minimal" and b.listText.fontObj == "GameFontNormalSmall"
+      and b.listText.fontSize == 10 and b.listText.tc[1] == 0.6 and b.listText.points[1][2] == b.listCheck and b.listText.points[1][4] == 2,
+      "0.14.0: Haken Einkaufsliste sieht aus wie Rezept listen")
   check(Cr.listBtn == lbtn and lbtn.points[1][1] == "LEFT" and (lbtn.points[1][2] == b.title or lbtn.points[1][2] == b.listText),
       "0.12.0: Haken Rezept listen hinter Einkaufsliste")
   check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: der versetzte Haken begrenzt den Block nicht")

@@ -1352,9 +1352,72 @@ function C.FindListButton(form, anchor, w)
     return found
 end
 
+-- Ab 0.14.0 (Wunsch KarloDerBaer): Haken "Einkaufsliste" sieht aus wie Forevers "Rezept listen". Groesse, Bilder des
+-- Kastens (Atlas oder Datei) und Schrift samt Farbe der Beschriftung werden einmal vom gefundenen Haken uebernommen.
+local TEX = { "Normal", "Pushed", "Highlight", "Checked", "DisabledChecked" }
+local function CopyTex(from, to, n)
+    local get = from["Get" .. n .. "Texture"]
+    if type(get) ~= "function" then return end
+    local ok, t = pcall(get, from)
+    if not ok or type(t) ~= "table" then return end
+    local atlas = t.GetAtlas and select(2, pcall(t.GetAtlas, t))
+    local file = not atlas and t.GetTexture and select(2, pcall(t.GetTexture, t))
+    if type(atlas) ~= "string" or atlas == "" then atlas = nil end
+    if not atlas and file == nil then return end
+    local set, getMine = to["Set" .. n .. "Texture"], to["Get" .. n .. "Texture"]
+    if type(set) ~= "function" or type(getMine) ~= "function" then return end
+    if atlas then
+        pcall(set, to, "Interface\\Buttons\\WHITE8X8")
+        local _, mine = pcall(getMine, to)
+        if type(mine) == "table" and mine.SetAtlas then pcall(mine.SetAtlas, mine, atlas) end
+    else
+        pcall(set, to, file)
+    end
+    local _, mine = pcall(getMine, to)
+    if type(mine) == "table" and mine.SetAllPoints then pcall(mine.SetAllPoints, mine, to) end
+end
+
+local function LabelOf(k)
+    for _, key in ipairs({ "Text", "text", "Label", "label" }) do
+        local fs = rawget(k, key)
+        if type(fs) == "table" and type(fs.GetFont) == "function" then return fs end
+    end
+    if type(k.GetFontString) == "function" then
+        local ok, fs = pcall(k.GetFontString, k)
+        if ok and type(fs) == "table" and type(fs.GetFont) == "function" then return fs end
+    end
+    return nil
+end
+
+function C.StyleListCheck(b, k)
+    if C.styledFrom == k then return end
+    C.styledFrom = k
+    local lc, lt = b.listCheck, b.listText
+    if k.GetSize then
+        local ok, w, h = pcall(k.GetSize, k)
+        if ok and Num(w) and Num(h) and w > 0 and h > 0 then lc:SetSize(w, h) end
+    end
+    for _, n in ipairs(TEX) do CopyTex(k, lc, n) end
+    local fs = LabelOf(k)
+    if not fs then return end
+    local ok, fo = pcall(fs.GetFontObject, fs)
+    if ok and fo and lt.SetFontObject then pcall(lt.SetFontObject, lt, fo) end
+    local okf, font, size, flags = pcall(fs.GetFont, fs)
+    if okf and font and Num(size) and lt.SetFont then pcall(lt.SetFont, lt, font, size, flags) end
+    local okc, r, g, bl, a = pcall(fs.GetTextColor, fs)
+    if okc and Num(r) then lt:SetTextColor(r, g, bl, a or 1) end
+    -- Abstand zwischen Kasten und Text wie beim Vorbild
+    local okp, _, rel, _, x = pcall(fs.GetPoint, fs, 1)
+    if okp and rel == k and Num(x) then
+        lt:ClearAllPoints()
+        lt:SetPoint("LEFT", lc, "RIGHT", x, 0)
+    end
+end
+
 function C.PlaceListButton(b, form, anchor, w)
     local k = C.FindListButton(form, anchor, w)
     if not k then return end
+    C.StyleListCheck(b, k)
     local to = (b.listText:IsShown() and b.listText) or b.title
     local _, rel = k:GetPoint(1)
     if rel == to and C.listBtnMoved then return end

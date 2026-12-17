@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.14.0
+
+Kurz: Der Haken „Einkaufsliste“ im Berufsfenster sieht jetzt genauso aus wie „Rezept listen“ daneben.
+
+- 0.14.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Geändert, Aussehen des Hakens Einkaufsliste** (`Craft.StyleListCheck`): Größe, Bilder des Kastens und Schrift samt Farbe und Abstand der Beschriftung kommen einmal von Forevers Haken „Rezept listen“. Ohne diesen Haken bleibt das bisherige Aussehen.
+  - Tests: Aussehen übernommen (`test_profession.lua`).
+
 ## 0.13.0
 
 Kurz: Im Berufsfenster steht der Haken „Rezept listen“ jetzt oben neben „Einkaufsliste“. Der Hinweis „Herstellen bringt mehr“ steht über der Materialliste, und die Materialliste klappst du mit einem Klick auf und zu.
