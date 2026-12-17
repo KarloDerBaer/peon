@@ -177,6 +177,6 @@ Alle beantwortet am 17.12.2026:
 - **S0: Aktivitäten sammeln** (gebaut in Warhorn 0.7.1, Liste zur Durchsicht in `Peon_Warhorn_Aktivitaeten.md`). Befehl `/warhorn aktivitaeten` schreibt alle Kategorien und Aktivitäten mit ID, vollem und kurzem Namen in `PeonWarhornDB.acts` (nur auf Befehl, wie `/peon warhorn pruefen`). KarloDerBaer führt ihn einmal aus. Danach schreibt Claude die englischen Namen und die Kürzel beider Sprachen als Liste, KarloDerBaer sieht sie durch.
 - **S1: Sprachen und Platzhalter** (gebaut in Warhorn 0.8.0). `Languages.lua` mit Deutsch und Englisch, Datenmodell und Übernahme aus Abschnitt 5, `Whisper.Fill(text, ctx, lang)` mit `{kuerzel}`, Form der Klasse und Füllwörtern je Sprache, Texte je Sprache bei Vorlagen und eigenen Platzhaltern. Tests für Übernahme, Reihenfolge der Werte und jeden Platzhalter je Sprache.
 - **S2: Bedienung nach Variante A** (gebaut in Warhorn 0.8.0). Ein Eintrag „Schnell anflüstern“ je Sprache in allen Rechtsklick-Menüs (Gruppen, Mitspieler, Wer-Liste), Sprache im Flüsterfenster, Standardsprache, Alt+Shift+Doppelklick, Reiter je Sprache im Vorlagen-Editor.
-- **S3: Fenster „Platzhalter und Sprachen“** nach Abschnitt 6, mit eigenen Sprachen. Ersetzt das heutige Fenster „Platzhalter“.
+- **S3: Fenster „Platzhalter und Sprachen“** (gebaut in Warhorn 0.9.0) nach Abschnitt 6, mit eigenen Sprachen. Ersetzt das heutige Fenster „Platzhalter“.
 
 S1 und S2 können zusammen in eine Version, S3 danach. Bis S3 fertig ist, bleibt das heutige Fenster „Platzhalter“ für die Sprache des Spiels nutzbar.

@@ -264,7 +264,7 @@ function St.Create(page)
     del:SetPoint("LEFT", new, "RIGHT", 4, 0)
     St.delBtn = del
     -- ab 0.5.0: Platzhalter bearbeiten (eigenes Fenster)
-    local ph = UI.Button(page, L.SET_PLACEHOLDERS, 110, function() ns.Placeholders.Open() end)
+    local ph = UI.Button(page, L.SET_PLACEHOLDERS, 170, function() ns.Placeholders.Open() end)
     ph:SetPoint("LEFT", del, "RIGHT", 16, 0)
     UI.SetTooltip(ph, { L.SET_PLACEHOLDERS, L.SET_PLACEHOLDERS_TIP })
     St.phBtn = ph

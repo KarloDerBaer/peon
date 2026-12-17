@@ -333,6 +333,9 @@ function Wh.Create()
             local desc = it[2] and it[2] ~= "" and ("  |cff999999" .. it[2]:sub(1, 30) .. "|r") or ""
             root:CreateButton(it[1] .. desc, function() Wh.InsertPlaceholder(it[1]) end)
         end
+        -- ab 0.9.0: Fenster "Platzhalter und Sprachen"
+        if root.CreateDivider then root:CreateDivider() end
+        root:CreateButton(L.PH_EDIT, function() if ns.Placeholders then ns.Placeholders.Open() end end)
     end)
     ins:SetPoint("LEFT", dd, "RIGHT", 8, 0)
     if ins.SetWidth then ins:SetWidth(110) end

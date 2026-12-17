@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.9.0
+
+Kurz: Neu: Fenster „Platzhalter und Sprachen“. Dort stellst du je Sprache Rollen, Klassen (männlich und weiblich), Namen und Kürzel aller Dungeons und Füllwörter ein und siehst gleich ein Beispiel.
+Kurz: Weitere Sprachen lassen sich anlegen, umbenennen, sortieren, ausschalten und löschen, höchstens fünf.
+
+- 0.9.0 (17.12.2026, Konzept `docs/konzepte/warhorn/Peon_Warhorn_Sprachen.md`, Abschnitt 6, Bauabschnitt S3):
+  - **Neu, Fenster „Platzhalter und Sprachen“ (`Placeholders.lua`, ersetzt das Fenster „Platzhalter“):** Oben die Sprachen als Reiter (Standardsprache mit Stern, Rechtsklick: Standardsprache, nach links, nach rechts, ausschalten, löschen), Knopf „+“ zum Einschalten ausgeschalteter Sprachen oder für eine neue. Links die Bereiche Übersicht (alle Platzhalter mit Beispielwert, Klick springt in den Bereich, Name einer eigenen Sprache, neue Sprache mit Name und Kürzel), Rollen, Klassen (Form bei `{klasse}`, je Klasse männlich und weiblich), Aktivitäten (Kategorie, Suche, „Nur fehlende“, je Aktivität ausgeschrieben und Kürzel), Füllwörter, Eigene. Unten ein Beispiel mit der Standardvorlage für Gruppen und „Bereich zurücksetzen“ für die gewählte Sprache. Jedes leere Feld zeigt grau den Wert, der gerade gilt.
+  - **Neu, Sprachen verwalten (`Languages.lua`):** `Lang.Add`, `Enable`, `Disable`, `Move`, `SetDefault`, `Rename`, `Delete` (nur eigene Sprachen, mit allen Texten und Wörtern), `ResetArea`, `ActivityIDs` (alle Aktivitäten ohne Filter nach Stufe), `ActivityMissing`. Eigene Sprachen nehmen bis zum Füllen die englischen Wörter.
+  - **Geändert:** Knopf „Platzhalter und Sprachen“ auf der Seite Einstellungen, im Flüsterfenster unten im Menü Platzhalter „Bearbeiten …“.
+  - Tests: `test_warhorn.lua` (Fenster, Übersicht, Klassen, Aktivitäten mit Suche und fehlenden, Füllwörter, neue Sprache, umbenennen, Menü, Reihenfolge, ausschalten, höchstens fünf, löschen).
+
 ## 0.8.0
 
 Kurz: Neu: Flüstertexte auf Deutsch und Englisch. Im Rechtsklick gibt es „Schnell anflüstern“ je Sprache, im Flüsterfenster eine Auswahl der Sprache.
