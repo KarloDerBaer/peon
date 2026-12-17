@@ -2,6 +2,35 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.19.0
+
+Kurz: In der Rezeptliste steht der Gewinn wieder rechts in einer eigenen Spalte. Die Liste ist dafür etwas breiter, die Namen enden vor dem Betrag.
+Kurz: Lange Überschriften in der Rezeptliste bleiben einzeilig. Passt eine nicht, wird ihre Schrift etwas kleiner, statt umzubrechen oder abgeschnitten zu werden.
+
+- 0.19.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Geändert, Spalte Gewinn** (`Craft.DecorateRow`): Der Betrag steht wieder immer rechts in der Zeile, nicht mehr nur beim Überfahren (so seit 0.12.0). Der Name bleibt nach Gewinn gefärbt und endet vor dem Betrag. Die Einstellung „Rezeptnamen nach Gewinn färben“ heißt jetzt „Spalte Gewinn in der Rezeptliste“.
+  - **Neu, breitere Rezeptliste** (`Craft.WidenList`, `Craft.LIST_EXTRA` = 60): Liste und Berufsfenster werden um die Spalte breiter, das Formular rechts rückt mit. Setzt das Spiel die Breite neu (Reiterwechsel), stellt der Takt sie wieder her. Mit ausgeschalteter Spalte gelten die alten Breiten.
+  - **Behoben, Überschriften der Rezeptliste** (`Craft.FitCategory`): Lange Namen brachen erst in zwei Zeilen um, die über den Rahmen ragten, und wurden kurz danach auf eine Zeile abgeschnitten. Jetzt sind sie immer einzeilig, passt der Name nicht, wird die Schrift kleiner (höchstens auf 70 %).
+  - Tests: Betrag immer sichtbar, Name endet davor, Überschrift einzeilig und kleiner, Untergrenze, breitere Liste auch nach neuer Breite des Spiels, aus mit alten Breiten (`test_profession.lua`).
+
+## 0.18.0
+
+Kurz: Der Doppelklick zum Rezept geht jetzt auch auf die Bilder unter „Reagenzien“ oben im Berufsfenster.
+Kurz: Nach dem Sprung bringt dich der Pfeil oben im Block „Peon Berufe“ neben dem Zahnrad zurück zum vorigen Rezept.
+
+- 0.18.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Neu, Doppelklick auf die Bilder unter Reagenzien** (`Craft.HookSlots`, `Craft.ReagentSlots`, `Craft.SlotItem`): Die Plätze aus `form.reagentSlots` (sonst Kinder des Reagenzien-Bereichs mit Bild) werden einmal eingehakt. Die Zutat wird beim Klick gelesen, weil das Spiel die Plätze für andere Rezepte wiederverwendet. Nur die linke Maustaste zählt, der Tooltip des Bildes nennt den Doppelklick.
+  - **Neu, Knopf Zurück** (`Craft.Back`, `Craft.back`): Jeder Sprung merkt sich das bisherige Rezept (höchstens 20). Der Pfeil links vom Zahnrad erscheint nach einem Sprung, sein Tooltip nennt das Rezept. Mehrmals zurück geht Schritt für Schritt. Beim Schließen des Berufsfensters wird die Liste vergessen.
+  - Tests: Zurück und wieder verschwinden, Bild eingehakt, Rechtsklick springt nicht, Doppelklick auf das Bild, Fenster zu (`test_profession.lua`).
+
+## 0.17.0
+
+Kurz: Im Berufsfenster springst du mit einem Doppelklick auf eine Zutat direkt zu ihrem Rezept, wenn du sie selbst herstellen kannst.
+
+- 0.17.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Neu, Sprung zum Rezept einer Zutat** (`Craft.RowClick`, `Craft.RecipeOf`, `Craft.JumpTo`): Doppelklick auf eine Zeile der Materialliste wählt das Rezept des offenen Berufs, das diese Zutat herstellt. Gewählt wird über die Rezeptliste mit Bildlauf dorthin, steht es dort nicht (Suche, Filter), über die Seite, zuletzt über `C_TradeSkillUI.OpenRecipe`. Der Tooltip der Zutat nennt den Doppelklick, wenn es ein Rezept gibt.
+  - Tests: Rezept zur Zutat, Tooltip, kein Sprung ohne Rezept oder bei langsamen Klicks, Sprung über die Liste und über die Seite (`test_profession.lua`).
+
 ## 0.16.0
 
 Kurz: Im Berufsfenster läuft der Block „Peon Berufe“ nicht mehr über die Knöpfe „Erstellen“. Alles unter der Zeile mit dem Titel scrollt jetzt gemeinsam, auch Kosten, Ertrag und Gewinn, die Scrollleiste nutzt die ganze Höhe.

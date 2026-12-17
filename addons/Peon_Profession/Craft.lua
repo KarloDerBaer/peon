@@ -331,6 +331,7 @@ end
 
 function C.OnShow()
     C.selected = nil
+    C.back = nil
     C.asked = nil
     mod:Call("Berufe", C.ReadAll)
     C.dirty = true
@@ -368,6 +369,94 @@ function C.OnSelect(recipeID)
     mod:Call("Berufe", C.Update)
 end
 
+-- Ab 0.17.0 (Wunsch KarloDerBaer): Rezept des offenen Berufs, das den Gegenstand herstellt (nil = keins). Bei mehreren
+-- die kleinste Rezeptnummer. Nur Rezepte, die der Charakter kann (C.known, sofern das Spiel sie meldet).
+function C.RecipeOf(itemID)
+    if not Num(itemID) then return nil end
+    local known = C.known
+    if type(known) == "table" and not next(known) then known = nil end
+    local best
+    for id, out in pairs(C.byRecipe or {}) do
+        if out == itemID and (not known or known[id]) and (not best or id < best) then best = id end
+    end
+    return best
+end
+
+-- Rezept im Berufsfenster waehlen. Zuerst ueber die Rezeptliste (mit Bildlauf dorthin), steht es dort nicht (Suche,
+-- Filter), ueber die Seite, zuletzt ueber das Spiel (C_TradeSkillUI.OpenRecipe). true = gewaehlt.
+function C.FormRecipe()
+    local f = rawget(_G, "ProfessionsFrame")
+    local page = type(f) == "table" and rawget(f, "CraftingPage")
+    local form = type(page) == "table" and rawget(page, "SchematicForm")
+    if type(form) == "table" and form.GetRecipeInfo then
+        local ok, info = pcall(form.GetRecipeInfo, form)
+        if ok and type(info) == "table" then return info.recipeID end
+    end
+    return nil
+end
+
+-- Ab 0.18.0: noBack = true beim Zurueckgehen, sonst merkt sich der Sprung das bisherige Rezept (C.back, Knopf
+-- Zurueck in der Titelzeile des Blocks). Die Liste gilt, bis das Berufsfenster zugeht.
+C.BACK_MAX = 20
+function C.JumpTo(recipeID, noBack)
+    if not Num(recipeID) then return false end
+    local cur = C.SelectedRecipe()
+    if not noBack and Num(cur) and cur ~= recipeID then
+        C.back = C.back or {}
+        table.insert(C.back, cur)
+        if #C.back > C.BACK_MAX then table.remove(C.back, 1) end
+    end
+    local f = rawget(_G, "ProfessionsFrame")
+    local page = type(f) == "table" and rawget(f, "CraftingPage")
+    local ts = TS()
+    local info
+    if ts and ts.GetRecipeInfo then
+        local ok, i = pcall(ts.GetRecipeInfo, recipeID)
+        if ok and type(i) == "table" then info = i end
+    end
+    local function Done() return C.FormRecipe() == recipeID end
+    if info and type(page) == "table" then
+        local list = rawget(page, "RecipeList")
+        if type(list) == "table" and type(list.SelectRecipe) == "function" then pcall(list.SelectRecipe, list, info, true) end
+        if not Done() and type(page.SelectRecipe) == "function" then pcall(page.SelectRecipe, page, info) end
+    end
+    if not Done() and ts and type(ts.OpenRecipe) == "function" then pcall(ts.OpenRecipe, recipeID) end
+    local ok = Done()
+    mod:Dbg("Berufsfenster: Sprung zu Rezept " .. tostring(recipeID) .. (ok and "" or " (noch nicht sichtbar)"))
+    C.selected = recipeID
+    C.dirty = true
+    mod:Call("Berufe", C.Update)
+    return ok
+end
+
+-- Zurueck zum Rezept vor dem letzten Sprung
+function C.Back()
+    local prev = C.back and table.remove(C.back)
+    if prev then return C.JumpTo(prev, true) end
+    return false
+end
+
+function C.ClearBack() C.back = nil end
+
+-- Doppelklick auf eine Zutat (Zeile der Materialliste oder ab 0.18.0 Bild unter Reagenzien): zum Rezept der Zutat,
+-- wenn der Charakter es herstellen kann. who = angeklicktes Element, itemID = Zutat zur Zeit des Klicks.
+C.DBL = 0.4
+function C.ItemClick(who, itemID, button)
+    if button and button ~= "LeftButton" then return end
+    local now = GetTime and GetTime() or 0
+    local last = C.lastClick
+    C.lastClick = { r = who, t = now }
+    if not (last and last.r == who and now - last.t <= C.DBL) then return end
+    C.lastClick = nil
+    local id = C.RecipeOf(itemID)
+    if id then C.JumpTo(id) end
+end
+
+function C.RowClick(r, button)
+    local m = r.line and r.line.mat
+    C.ItemClick(r, m and m.id, button)
+end
+
 function C.Init()
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_SHOW", function() C.OnShow() end)
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_LIST_UPDATE", function()
@@ -376,7 +465,7 @@ function C.Init()
     end)
     -- Vorrat geaendert: neu rechnen (beim naechsten Takt, nur bei offenem Fenster)
     pcall(mod.RegisterEvent, mod, "BAG_UPDATE_DELAYED", function() if C.Frame() then C.dirty = true end end)
-    pcall(mod.RegisterEvent, mod, "TRADE_SKILL_CLOSE", function() C.selected = nil; if C.box then C.box:Hide() end end)
+    pcall(mod.RegisterEvent, mod, "TRADE_SKILL_CLOSE", function() C.selected = nil; C.back = nil; if C.box then C.box:Hide() end end)
     -- ab 0.12.0: Name eines Materials nachgeladen (C.MatLabel)
     pcall(mod.RegisterEvent, mod, "GET_ITEM_INFO_RECEIVED", function(_, id, ok) C.OnItemInfo(id, ok) end)
     -- gewaehltes Rezept (Retail-Fenster): Ereignis der Rezeptliste
@@ -624,6 +713,8 @@ C.COIN_SIZE = 12
 -- Namen ueberdeckte. Stattdessen ist der Rezeptname eingefaerbt (gruen Gewinn, rot Verlust, orange: Material zu
 -- verkaufen bringt mehr), der Betrag erscheint nur, solange die Maus ueber der Zeile ist. Dann endet der Name vor dem
 -- Betrag mit "...". Welche Rezepte Farbe und Betrag bekommen, bestimmen die Einstellungen wie bisher (C.ListText).
+-- Ab 0.19.0 (Wunsch KarloDerBaer) steht der Betrag wieder immer da, als Spalte Gewinn. Dafuer wird die Liste breiter
+-- (C.WidenList), der Name endet vor dem Betrag.
 -- Farbe des Rezeptnamens oder nil (Blizzards Farbe bleibt)
 function C.NameColor(c)
     if type(c) ~= "table" or not c.profit then return nil end
@@ -675,11 +766,11 @@ local function ApplyColor(row, d)
     end
 end
 
--- Name vor dem Betrag enden lassen (nur waehrend die Maus darueber ist), danach die alte Breite zurueck
+-- Name vor dem Betrag enden lassen (ab 0.19.0 immer, wenn der Betrag steht), sonst die alte Breite zurueck
 local function FitLabel(row, d)
     local l = Label(row)
     if not (l and l.GetRight and l.GetWidth and l.SetWidth and d.fs.GetLeft) then return end
-    if d.hover and d.fs:IsShown() then
+    if d.fs:IsShown() then
         local ok, lr, fl, lw = pcall(function() return l:GetRight(), d.fs:GetLeft(), l:GetWidth() end)
         if ok and type(lr) == "number" and type(fl) == "number" and type(lw) == "number" and lr > fl - 4 then
             d.labelW = d.labelW or lw
@@ -699,9 +790,39 @@ local function HoverHooks(row, d)
     row:HookScript("OnLeave", function(self) d.hover = false; mod:Call("Berufe", C.DecorateRow, self) end)
 end
 
+-- Ab 0.19.0 (Wunsch KarloDerBaer): Ueberschriften der Rezeptliste (Kategorien) bleiben einzeilig. Lange Namen wie
+-- "Verzauberungen fuer verbrauchbare Gegenstaende" brachen erst in zwei Zeilen um, die ueber den Rahmen ragten, und
+-- wurden spaeter abgeschnitten. Passt der Name nicht, wird die Schrift kleiner (hoechstens bis C.CAT_MIN_SCALE).
+C.CAT_MIN_SCALE = 0.7
+C.cats = setmetatable({}, { __mode = "k" })   -- Zeile -> { font, size, flags } (Schrift des Spiels)
+function C.FitCategory(row)
+    local l = Label(row)
+    if not (l and type(l.GetFont) == "function" and type(l.SetFont) == "function" and type(l.GetWidth) == "function") then return end
+    -- Schrift des Spiels einmal je Zeile merken (das Spiel setzt sie beim Neubelegen nicht neu)
+    local d = C.cats[row]
+    if not d then
+        local ok, font, size, flags = pcall(l.GetFont, l)
+        if not (ok and font and Num(size) and size > 0) then return end
+        d = { font = font, size = size, flags = flags, set = size }
+        C.cats[row] = d
+    end
+    if l.SetWordWrap then l:SetWordWrap(false) end
+    if l.SetMaxLines then pcall(l.SetMaxLines, l, 1) end
+    local w = l:GetWidth()
+    local measure = l.GetUnboundedStringWidth or l.GetStringWidth
+    if not (Num(w) and w > 20 and type(measure) == "function") then return end
+    if d.set ~= d.size then l:SetFont(d.font, d.size, d.flags); d.set = d.size end
+    local ok, sw = pcall(measure, l)
+    if not (ok and Num(sw) and sw > w) then return end
+    local size = math.max(d.size * C.CAT_MIN_SCALE, math.floor(d.size * w / sw * 10) / 10)
+    l:SetFont(d.font, size, d.flags)
+    d.set = size
+end
+
 -- fresh = true: das Spiel hat die Zeile gerade neu belegt (Farbe und Breite des Namens sind wieder seine)
 function C.DecorateRow(row, fresh)
     local id = RowRecipeID(row)
+    if not id then return C.FitCategory(row) end
     -- Rezept in der Liste, das wir noch nicht gelesen haben (anderer Beruf, Liste kam spaeter): nachlesen.
     -- Ab 0.8.1 je Rezept nur einmal, bis das Fenster neu aufgeht (C.asked). Meldet das Spiel ein Rezept der Liste beim
     -- Lesen nicht, las Profession sonst alle 0,5 Sek. alles neu und rechnete alle Rezepte neu: Das Spiel ruckelte,
@@ -728,7 +849,7 @@ function C.DecorateRow(row, fresh)
     end
     if fresh then d.colored, d.labelW = false, nil end
     HoverHooks(row, d)
-    local show = text ~= nil and d.hover == true
+    local show = text ~= nil   -- ab 0.19.0 wieder immer (Spalte Gewinn), bis 0.18.0 nur beim Ueberfahren
     d.fs:SetText(show and text or "")
     d.fs:SetShown(show)
     d.coin:ClearAllPoints()
@@ -869,6 +990,87 @@ local function Row(parent)
     return r
 end
 
+-- Ab 0.18.0: Plaetze unter Reagenzien (die Bilder) im Formular. Blizzard legt sie in form.reagentSlots je Art ab,
+-- sonst zaehlen Kinder des Reagenzien-Bereichs mit Bild (Button) oder Schema.
+function C.ReagentSlots(form)
+    local out = {}
+    local rs = rawget(form, "reagentSlots")
+    if type(rs) == "table" then
+        for _, list in pairs(rs) do
+            if type(list) == "table" then for _, s in ipairs(list) do if type(s) == "table" then out[#out + 1] = s end end end
+        end
+    end
+    if #out == 0 then
+        for _, k in ipairs({ "Reagents", "OptionalReagents" }) do
+            local fr = rawget(form, k)
+            -- GetChildren direkt, nie ueber pcall (siehe C.SideOffset)
+            if type(fr) == "table" and type(fr.GetChildren) == "function" then
+                local kids = { fr:GetChildren() }
+                for i = 1, #kids do
+                    local s = kids[i]
+                    if type(s) == "table" and (type(s.GetReagentSlotSchematic) == "function" or type(rawget(s, "Button")) == "table") then
+                        out[#out + 1] = s
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- Tooltip am Knopf Zurueck: Name des Rezepts
+function C.BackTooltip(owner)
+    local prev = C.back and C.back[#C.back]
+    if not prev then return end
+    local ts = TS()
+    local name
+    if ts and ts.GetRecipeInfo then
+        local ok, info = pcall(ts.GetRecipeInfo, prev)
+        if ok and type(info) == "table" and type(info.name) == "string" then name = info.name end
+    end
+    Hint(owner, L.CRAFT_BACK_HINT:format(name or ("#" .. prev)))
+end
+
+-- Zutat eines Platzes zur Zeit des Klicks (Plaetze werden fuer andere Rezepte wiederverwendet)
+local function FirstItem(sch)
+    local r = type(sch) == "table" and type(sch.reagents) == "table" and sch.reagents[1]
+    return type(r) == "table" and Num(r.itemID) and r.itemID or nil
+end
+function C.SlotItem(slot)
+    if type(slot.GetReagentSlotSchematic) == "function" then
+        local ok, sch = pcall(slot.GetReagentSlotSchematic, slot)
+        if ok and FirstItem(sch) then return FirstItem(sch) end
+    end
+    if FirstItem(rawget(slot, "reagentSlotSchematic")) then return FirstItem(rawget(slot, "reagentSlotSchematic")) end
+    local btn = rawget(slot, "Button")
+    if type(btn) == "table" and type(btn.GetItemID) == "function" then
+        local ok, id = pcall(btn.GetItemID, btn)
+        if ok and Num(id) then return id end
+    end
+    return nil
+end
+
+-- Jedes Bild einmal einhaken: Doppelklick springt, der Tooltip nennt den Doppelklick
+function C.HookSlots(form)
+    C.hookedSlots = C.hookedSlots or setmetatable({}, { __mode = "k" })
+    for _, slot in ipairs(C.ReagentSlots(form)) do
+        local btn = rawget(slot, "Button")
+        local f = type(btn) == "table" and btn or slot
+        if not C.hookedSlots[f] and type(f.HookScript) == "function" then
+            C.hookedSlots[f] = true
+            f:HookScript("OnMouseUp", function(self, button) mod:Call("Berufe", C.ItemClick, self, C.SlotItem(slot), button) end)
+            f:HookScript("OnEnter", function(self)
+                if not GameTooltip or not IsOn("craftBlock") then return end
+                if GameTooltip.GetOwner and GameTooltip:GetOwner() ~= self then return end
+                if C.RecipeOf(C.SlotItem(slot)) then
+                    GameTooltip:AddLine(L.CRAFT_JUMP_HINT, 0.4, 0.8, 1, true)
+                    GameTooltip:Show()
+                end
+            end)
+        end
+    end
+end
+
 function C.CreateBlock(form)
     local b = C.block
     if b then
@@ -895,6 +1097,18 @@ function C.CreateBlock(form)
     g:SetScript("OnEnter", function(self) Hint(self, L.CRAFT_MENU_HINT) end)
     g:SetScript("OnLeave", HideTip)
     b.gear = g
+    -- ab 0.18.0: Zurueck zum Rezept vor dem letzten Sprung (Doppelklick auf eine Zutat), nur sichtbar nach einem Sprung
+    local bk = CreateFrame("Button", nil, b)
+    bk:SetSize(20, 20)
+    bk:SetPoint("RIGHT", g, "LEFT", -4, 0)
+    bk:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+    bk:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+    bk:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    bk:SetScript("OnClick", function() mod:Call("Berufe", C.Back) end)
+    bk:SetScript("OnEnter", function(self) mod:Call("Berufe", C.BackTooltip, self) end)
+    bk:SetScript("OnLeave", HideTip)
+    bk:Hide()
+    b.back = bk
     -- ab 0.11.0 (Broker 0.189, Konzept Peon_Broker_Einkaufsliste_Rezept.md 7.4): Haken "Einkaufsliste" statt Knopf.
     -- Zeigt, ob das Rezept in Broker auf der Liste steht. Anhaken legt es mit Menge 0 an, abhaken nimmt es samt Menge
     -- herunter. Die Menge wird nur in Broker eingestellt. Der Haken "Twinks" am Block entfaellt (je Rezept in Broker),
@@ -979,14 +1193,18 @@ local function MatRow(b, i)
         if not m or not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if GameTooltip.SetItemByID then pcall(GameTooltip.SetItemByID, GameTooltip, m.id) end
+        if C.RecipeOf(m.id) then GameTooltip:AddLine(L.CRAFT_JUMP_HINT, 0.4, 0.8, 1, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", HideTip)
+    -- ab 0.17.0: Doppelklick springt zum Rezept des Materials
+    r:SetScript("OnMouseUp", function(self, button) mod:Call("Berufe", C.RowClick, self, button) end)
     r.hoverSrc, r.hoverCost, r.hoverSell = CreateFrame("Frame", nil, r), CreateFrame("Frame", nil, r), CreateFrame("Frame", nil, r)
     for _, h in ipairs({ r.hoverSrc, r.hoverCost, r.hoverSell }) do
         if h.EnableMouse then h:EnableMouse(true) end
         h:SetScript("OnEnter", function(self) mod:Call("Berufe", C.LineTooltip, self, r.line) end)
         h:SetScript("OnLeave", HideTip)
+        h:SetScript("OnMouseUp", function(_, button) mod:Call("Berufe", C.RowClick, r, button) end)
     end
     b.rows[i] = r
     return r
@@ -1091,6 +1309,7 @@ function C.LineTipLines(line)
         local note = VendorNote(m)
         if note then t[#t + 1] = note end
     end
+    if C.RecipeOf(m.id) then t[#t + 1] = L.CRAFT_JUMP_HINT end
     return t
 end
 
@@ -1221,6 +1440,9 @@ function C.UpdateBlock()
     b.listText:SetShown(on ~= nil)
     b.listCheck:SetChecked(on == true)
     C.PlaceListButton(b, form, anchor, w)
+    -- ab 0.18.0: Bilder unter Reagenzien fuer den Doppelklick, Knopf Zurueck
+    C.HookSlots(form)
+    b.back:SetShown(C.back ~= nil and #C.back > 0)
 
     C.FitBody(b, form, anchor, w, c)
     b:Show()
@@ -1656,7 +1878,35 @@ function C.Tick()
         C.Update()
     end
     C.redraw = false
+    C.WidenList()
     C.DecorateList()
+end
+
+-- Ab 0.19.0 (Wunsch KarloDerBaer): Fuer die Spalte Gewinn wird die Rezeptliste um C.LIST_EXTRA breiter, das Fenster
+-- ebenso, das Formular rechts rueckt mit. Das Spiel setzt die Breite des Fensters beim Wechsel der Reiter neu, darum
+-- prueft der Takt sie. Ist die Spalte aus (craftList), kommen die alten Breiten zurueck.
+C.LIST_EXTRA = 60
+function C.WidenList()
+    local f = rawget(_G, "ProfessionsFrame")
+    local page = type(f) == "table" and rawget(f, "CraftingPage")
+    local rl = type(page) == "table" and rawget(page, "RecipeList")
+    if type(rl) ~= "table" or not (rl.GetWidth and rl.SetWidth and f.GetWidth and f.SetWidth) or not Visible(rl) then return end
+    local on = IsOn("craftList")
+    local ok, rw, fw = pcall(function() return rl:GetWidth(), f:GetWidth() end)
+    if not (ok and Num(rw) and Num(fw) and rw > 0 and fw > 0) then return end
+    if not C.listBase then C.listBase = rw end
+    local want = C.listBase + (on and C.LIST_EXTRA or 0)
+    if math.abs(rw - want) > 0.5 then rl:SetWidth(want) end
+    -- Fenster: was das Spiel setzt, plus die Spalte (C.frameWide = Breite, die Profession zuletzt gesetzt hat)
+    if on then
+        if not (C.frameWide and math.abs(fw - C.frameWide) <= 0.5) then
+            C.frameWide = fw + C.LIST_EXTRA
+            f:SetWidth(C.frameWide)
+        end
+    elseif C.frameWide then
+        if math.abs(fw - C.frameWide) <= 0.5 then f:SetWidth(fw - C.LIST_EXTRA) end
+        C.frameWide = nil
+    end
 end
 
 function C.Driver()

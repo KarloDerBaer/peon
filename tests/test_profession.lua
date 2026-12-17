@@ -289,25 +289,69 @@ mod.db.titleButton = true
   -- Rezeptliste: Gewinn, Goldmuenze am besten Rezept (ab 0.12.0 ohne gruenen Pfeil)
   check(not Cr.deco[rows[1]], "Kategorie-Zeile bleibt leer")
   local d11, d12, dg = Cr.deco[rows[2]], Cr.deco[rows[3]], Cr.deco[rows[4]]
-  -- ab 0.12.0: Name gefaerbt, Betrag nur beim Ueberfahren
-  check(d11 and not d11.fs.shown and rows[2].Label.color[2] > 0.8 and rows[2].Label.color[1] < 0.5, "0.12.0: Name gruen, Betrag versteckt")
-  check(d12 and not d12.fs.shown and rows[3].Label.color[1] == 1 and rows[3].Label.color[2] == 0.6, "0.12.0: Name orange, wenn Verkaufen mehr bringt")
+  -- ab 0.12.0: Name gefaerbt, ab 0.19.0 steht der Betrag wieder immer (Spalte Gewinn)
+  check(d11 and d11.fs.shown and d11.fs.text:find("60e060", 1, true) and rows[2].Label.color[2] > 0.8 and rows[2].Label.color[1] < 0.5,
+      "0.19.0: Name gruen, Betrag in der Spalte Gewinn")
+  check(d12 and d12.fs.shown and rows[3].Label.color[1] == 1 and rows[3].Label.color[2] == 0.6, "0.12.0: Name orange, wenn Verkaufen mehr bringt")
   check(Cr.best == 3100 and d11.coin.shown and not d12.coin.shown, "0.2.0: Goldmuenze am besten Rezept")
-  check(d11.coin.points[1][2] == rows[2] and d11.coin.points[1][3] == "RIGHT", "0.12.0: Muenze rechts in der Zeile ohne Betrag")
-  rows[2].scripts.OnEnter(rows[2])
-  check(d11.fs.shown and d11.fs.text:find("60e060", 1, true), "0.12.0: Betrag gruen beim Ueberfahren")
   check(d11.coin.points[1][2] == d11.fs and d11.coin.points[1][3] == "LEFT", "0.2.0: Muenze direkt vor dem Gewinn")
+  rows[2].scripts.OnEnter(rows[2])
   rows[2].scripts.OnLeave(rows[2])
-  check(not d11.fs.shown, "0.12.0: Betrag weg, wenn die Maus die Zeile verlaesst")
+  check(d11.fs.shown, "0.19.0: Betrag bleibt, wenn die Maus die Zeile verlaesst")
+  -- ab 0.19.0: Name endet vor der Spalte
+  rows[2].Label.w = 250
+  rows[2].Label.GetRight = function(s) return 50 + s.w end
+  rows[2].Label.GetWidth = function(s) return s.w or 250 end
+  d11.fs.GetLeft = function() return 260 end
+  Cr.DecorateRow(rows[2])
+  check(rows[2].Label.w == 250 - 40 - 6, "0.19.0: Name endet vor dem Betrag (" .. tostring(rows[2].Label.w) .. ")")
+  -- ab 0.19.0: Ueberschrift einzeilig, zu lange mit kleinerer Schrift
+  local cl = rows[1].Label
+  cl.GetFont = function(s) return "F", s.fs or 16, "" end
+  cl.SetFont = function(s, _, n) s.fs = n end
+  cl.SetWordWrap = function(s, v) s.wrap = v end
+  cl.GetWidth = function() return 200 end
+  cl.GetStringWidth = function(s) return 240 * (s.fs or 16) / 16 end
+  cl.GetUnboundedStringWidth = cl.GetStringWidth
+  Cr.DecorateRow(rows[1], true)
+  check(cl.wrap == false and math.abs(cl.fs - 16 * 200 / 240) < 0.2, "0.19.0: lange Ueberschrift einzeilig mit kleinerer Schrift (" .. tostring(cl.fs) .. ")")
+  cl.GetStringWidth = function(s) return 120 * (s.fs or 16) / 16 end
+  cl.GetUnboundedStringWidth = cl.GetStringWidth
+  Cr.DecorateRow(rows[1])
+  check(cl.fs == 16, "0.19.0: kurze Ueberschrift wieder in voller Groesse")
+  cl.GetStringWidth = function(s) return 900 * (s.fs or 16) / 16 end
+  cl.GetUnboundedStringWidth = cl.GetStringWidth
+  Cr.DecorateRow(rows[1])
+  check(math.abs(cl.fs - 16 * Cr.CAT_MIN_SCALE) < 0.01, "0.19.0: Schrift hoechstens bis zur Untergrenze kleiner")
+  cl.GetFont, cl.SetFont, cl.SetWordWrap, cl.GetWidth, cl.GetStringWidth, cl.GetUnboundedStringWidth = nil, nil, nil, nil, nil, nil
+  -- ab 0.19.0: Liste und Fenster breiter, auch nachdem das Spiel die Breite neu setzt, aus: alte Breiten
+  local rl = ProfessionsFrame.CraftingPage.RecipeList
+  local fwid = 900
+  rl.w, rl.shown, rl.IsVisible = 274, true, function() return true end
+  rl.GetWidth = function(s) return s.w end
+  rl.SetWidth = function(s, v) s.w = v end
+  ProfessionsFrame.GetWidth = function() return fwid end
+  ProfessionsFrame.SetWidth = function(_, v) fwid = v end
+  Cr.Tick()
+  check(rl.w == 274 + Cr.LIST_EXTRA and fwid == 900 + Cr.LIST_EXTRA, "0.19.0: Rezeptliste und Fenster breiter")
+  Cr.Tick()
+  check(rl.w == 274 + Cr.LIST_EXTRA and fwid == 900 + Cr.LIST_EXTRA, "0.19.0: nicht doppelt breiter")
+  fwid = 900
+  Cr.Tick()
+  check(fwid == 900 + Cr.LIST_EXTRA, "0.19.0: setzt das Spiel die Breite neu, wieder breiter")
+  Cr.Set("craftList", false)
+  Cr.Tick()
+  check(rl.w == 274 and fwid == 900, "0.19.0: Spalte aus, alte Breiten")
+  Cr.Set("craftList", true)
+  Cr.Tick()
+  rl.GetWidth, rl.SetWidth, ProfessionsFrame.GetWidth, ProfessionsFrame.SetWidth = nil, nil, nil, nil
   check(not rows[1].Label.color, "0.12.0: Kategorie-Zeile behaelt ihre Farbe")
   check(Cr.guideID == nil and Cr.GuideRecipe == nil and d11.arrow == nil and (dg == nil or dg.arrow == nil), "0.12.0: kein gruener Pfeil am Rezept des Guides")
   Cr.Set("craftListBest", false)
   check(not d11.coin.shown, "Muenze abschaltbar")
   Cr.Set("craftListBest", true)
   Cr.Set("craftListMode", "pct")
-  rows[2].scripts.OnEnter(rows[2])
   check(d11.fs.text:find("%%"), "Liste in Prozent vom Material")
-  rows[2].scripts.OnLeave(rows[2])
   Cr.Set("craftListMode", "money")
   Cr.Set("craftList", false)
   check(rows[2].Label.color[1] == 1 and rows[2].Label.color[2] == 0.82, "0.12.0: ausgeschaltet bekommt der Name seine alte Farbe zurueck")
@@ -326,6 +370,57 @@ mod.db.titleButton = true
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
   check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
+  -- ab 0.17.0: Doppelklick auf ein Material, das der Charakter herstellen kann, springt zu dessen Rezept
+  recipes[13] = { name = "Faden", out = 3002, c = 3, m = { { 3001, 2 } } }
+  Cr.byRecipe[13], Cr.known[13] = 3002, true
+  check(Cr.RecipeOf(3002) == 13 and Cr.RecipeOf(3001) == nil, "0.17.0: Rezept zum Material im offenen Beruf")
+  local tl = Cr.LineTipLines(b.rows[1].line)
+  check(tl[#tl] == "Doppelklick: zum Rezept" and Cr.LineTipLines(b.rows[2].line)[#Cr.LineTipLines(b.rows[2].line)] ~= "Doppelklick: zum Rezept",
+      "0.17.0: Tooltip nennt den Doppelklick nur bei herstellbarem Material")
+  local picked
+  ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function(_, info, scroll) picked = scroll and info.recipeID; selected = info.recipeID end
+  b.rows[2].scripts.OnMouseUp(b.rows[2])
+  now = now + 0.1
+  b.rows[2].scripts.OnMouseUp(b.rows[2])
+  check(picked == nil and selected == 11, "0.17.0: Doppelklick auf Material ohne Rezept tut nichts")
+  b.rows[1].scripts.OnMouseUp(b.rows[1])
+  now = now + 1
+  b.rows[1].scripts.OnMouseUp(b.rows[1])
+  check(picked == nil, "0.17.0: zwei langsame Klicks sind kein Doppelklick")
+  now = now + 0.2
+  b.rows[1].hoverCost.scripts.OnMouseUp(b.rows[1].hoverCost)
+  check(picked == 13 and selected == 13 and Cr.SelectedRecipe() == 13 and b.calc.r == 13, "0.17.0: Doppelklick springt zum Rezept in der Liste")
+  -- ab 0.18.0: Knopf Zurueck nach dem Sprung, fuehrt zum vorigen Rezept und verschwindet
+  check(b.back.shown and Cr.back[1] == 11, "0.18.0: Knopf Zurueck nach dem Sprung")
+  b.back.scripts.OnClick(b.back)
+  check(selected == 11 and b.calc.r == 11 and not b.back.shown and #Cr.back == 0, "0.18.0: Zurueck zum vorigen Rezept")
+  -- ab 0.18.0: Doppelklick auf das Bild unter Reagenzien
+  local slotBtn = CreateFrame("Button")
+  local slot = { Button = slotBtn, GetReagentSlotSchematic = function() return { reagents = { { itemID = 3002 } } } end }
+  form.reagentSlots = { [1] = { slot } }
+  Cr.dirty = true
+  Cr.Tick()
+  now = now + 5
+  check(slotBtn.scripts.OnMouseUp ~= nil and slotBtn.scripts.OnEnter ~= nil, "0.18.0: Bild unter Reagenzien eingehakt")
+  slotBtn.scripts.OnMouseUp(slotBtn, "RightButton")
+  slotBtn.scripts.OnMouseUp(slotBtn, "RightButton")
+  check(selected == 11, "0.18.0: Rechtsklick springt nicht")
+  slotBtn.scripts.OnMouseUp(slotBtn, "LeftButton")
+  now = now + 0.2
+  slotBtn.scripts.OnMouseUp(slotBtn, "LeftButton")
+  check(selected == 13 and b.calc.r == 13 and b.back.shown, "0.18.0: Doppelklick auf das Bild springt zum Rezept")
+  Cr.Back()
+  check(selected == 11, "0.18.0: wieder zurueck")
+  form.reagentSlots = nil
+  fire("TRADE_SKILL_CLOSE")
+  check(Cr.back == nil, "0.18.0: Fenster zu, Zurueck vergessen")
+  -- steht es nicht in der Liste (Suche), waehlt die Seite es
+  ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function() end
+  ProfessionsFrame.CraftingPage.SelectRecipe = function(_, info) selected = info.recipeID end
+  check(Cr.JumpTo(11) and selected == 11 and b.calc.r == 11, "0.17.0: Rueckfall ueber die Seite")
+  ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe, ProfessionsFrame.CraftingPage.SelectRecipe = nil, nil
+  Cr.byRecipe[13], Cr.known[13], recipes[13] = nil, nil, nil
+  now = now + 5
   -- ab 0.12.0: Zeilen im Bereich mit Bildlauf, Scrollbar erst, wenn der Platz bis zu den Knoepfen nicht reicht
   check(b.rows[1].points[1][2] == b.body and b.total.points[1][2] == b.body and b.scroll.points[1][2] == b,
       "0.12.0: Zeilen und Gesamt liegen im Bereich mit Bildlauf")
