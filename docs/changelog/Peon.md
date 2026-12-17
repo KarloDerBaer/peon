@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.33.0
+
+Kurz: Für Entwickler von Modulen: Listen können in einer Spalte echte Haken zeigen, zum Beispiel „Selbst herstellen“ in Peon Broker.
+
+- 0.33.0 (17.12.2026, Konzept `docs/konzepte/broker/Peon_Broker_Nach_Rezept_3.md` Abschnitt 11, KarloDerBaer): **Neu, Kern-API 33:**
+  - **Spalte mit Haken in `UI.Table`:** Eine Spalte mit `check = function(item) return an end` zeigt in jeder Zeile Blizzards Haken (`UICheckButtonTemplate`, 22 groß, `UI.CELL_CHECK`, mittig in der Spalte). `true` an, `false` aus, `nil` heißt kein Haken, dann gilt wie bisher `format`. `onCheck(item, an, haken)` meldet den Klick mit dem neuen Zustand. Maus über dem Haken hebt die Zeile hervor und zeigt ihren Tooltip.
+  - Bestehendes bleibt unverändert.
+  - Tests: `test_uikit.lua` (Haken an, aus, ohne Haken, Klick).
+
 ## 0.32.0
 
 Kurz: Für Entwickler von Modulen: Listen können in einer Spalte echte Knöpfe zeigen, zum Beispiel zum Kaufen in Peon Broker.

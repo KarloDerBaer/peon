@@ -8415,7 +8415,9 @@ end)()
         "0.193: nur die Zutaten des Rezepts, ohne Rezeptzeile, ganz links")
   check(B.recName:GetText() == "Hose" and B.countRow.shown and B.countBox:GetText() == "2" and not B.wishBox.shown, "0.193: Bereich Rezept mit Menge")
   check(B.recInfo:GetText():find(ns.L.ORD_INFO_HAVE:format(1, 2), 1, true), "0.193: Zutaten da von gesamt")
-  check(B.barHint.shown and B.barHint:GetText() == ns.L.ORD_BAR_HINT, "0.193: ohne Zeile ein Hinweis in den Einstellungen")
+  check(not B.itemBar.shown and B.countSlider.shown, "0.194: bei Rezepten kein Bereich Einstellungen, Regler bei der Menge")
+  check(B.itemList.o.columns[3].format(nil, items[2]) == ns.L.ORD_NEED_OF:format(2, 2) and B.itemList.o.columns[3].title == ns.L.BUY_COL_NEED,
+        "0.194: Spalte Fehlt als fehlt von gebraucht")
   B.filling, B.wishSync = false, false
   B.SetWish(4)
   check(O.List()[2].count == 4, "0.183: Menge setzt die Anzahl")
@@ -8509,18 +8511,20 @@ end)()
   mod.char.listOrders = true
   B.Refresh()
   local items = B.itemList:GetItems()
-  check(items[1].name:find(ns.L.ORD_CRAFT_MARK, 1, true) and items[2].name:find("^   ") and not items[2].name:find("^      "), "0.184: Herstellen markiert, Zutaten tiefer eingerueckt (ab 0.193 eine Ebene weniger)")
+  check(B.SelfCheck(items[1]) == true and items[2].name:find("^   ") and not items[2].name:find("^      "), "0.184: Herstellen mit Haken, Zutaten tiefer eingerueckt (ab 0.193 eine Ebene weniger)")
+  check(B.SelfCheck(items[2]) == nil and items[1].group == 1 and items[2].group == 1 and not items[1].groupTop, "0.194: kein Haken ohne Rezept, Unterzutaten in der Gruppe")
   local keepFocus = ns.Go.Focus
   local focused
   ns.Go.Focus = function(x) focused = x return true end
   check(B.ToShop(items[1]) and focused.key == 5001 and focused.list == "orders", "0.191: Doppelklick auf Herstellen oeffnet das Einkaufen")
   ns.Go.Focus = keepFocus
-  B.Select(items[1])
-  check(B.craftCheck.shown and B.craftCheck:GetChecked() and B.craftBy.text:find("Twink-Welt", 1, true), "0.184: Haken Selbst herstellen mit Rezept bei")
-  B.craftCheck:SetChecked(false)
-  B.craftCheck.scripts.OnClick(B.craftCheck)
+  local selfCol = B.itemList.o.columns[2]
+  check(selfCol.check(items[1]) == true and selfCol.title == ns.L.ORD_COL_SELF, "0.194: Haken Selbst in der Zeile")
+  selfCol.onCheck(items[1], false)
   check(O.List()[1].how and O.List()[1].how[5001] == "buy" and #B.itemList:GetItems() == 1, "0.184: Haken aus kauft die Zwischenstufe")
-  check(B.craftCheck.shown and not B.craftCheck:GetChecked(), "0.184: Zeile bleibt gewaehlt")
+  check(selfCol.check(B.itemList:GetItems()[1]) == false, "0.194: Haken aus, Zeile kauft")
+  selfCol.onCheck(B.itemList:GetItems()[1], true)
+  check(O.List()[1].how == nil and B.SelfCheck(B.itemList:GetItems()[1]) == true, "0.194: Haken an, zurueck zur Vorgabe Herstellen")
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   O.RecipeFor, O.Price, B.selected = keepRec, keepPrice, keepSel
   B.Refresh()
@@ -8760,7 +8764,7 @@ end)()
   ns.Scan.ahOpen = false
   B.Refresh()
   local rows = B.itemList:GetItems()
-  check(rows[1].name:find("MinusButton", 1, true) and rows[1].name:find(ns.L.ORD_CRAFT_N:format(1), 1, true) and rows[1].name:find("PocketWatch", 1, true),
+  check(rows[1].name:find("MinusButton", 1, true) and not rows[1].name:find(ns.L.ORD_CRAFT_N:format(1), 1, true) and rows[1].name:find("PocketWatch", 1, true),
     "0.191: Zwischenprodukt mit Minus, Zahl und Uhr")
   check(rows[2].name:find(ns.L.ORD_PART_MARK, 1, true) and rows[3].name:find(B.LEAF, 1, true), "0.191: Rest kaufen und Zutat mit Zeichen")
   check(rows[1].act == "craftbuy" and rows[1].btn == ns.L.ORD_BTN_CRAFTBUY, "0.191: Knopf Trotzdem kaufen an der Herstellen-Zeile (ab 0.193 kurz)")
@@ -8801,13 +8805,16 @@ end)()
   B.Refresh()
   rows = B.itemList:GetItems()
   check(rows[1].cheaper and rows[1].how == "craft" and rows[1].name:find("GoldIcon", 1, true), "0.191: Muenze, wenn Kaufen guenstiger ist")
-  B.Select(rows[1])
-  local info = B.craftBy.text
+  local tip0 = {}
+  local keepTip0 = ns.Window.ShowItemTooltip
+  ns.Window.ShowItemTooltip = function(_, _, fn) fn({ AddLine = function(_, t) tip0[#tip0 + 1] = t end }) end
+  B.RowTooltip({}, rows[1])
+  ns.Window.ShowItemTooltip = keepTip0
+  local info = table.concat(tip0, "|")
   check(info:find("Alchimie: Twinkel, Mirel", 1, true) and not info:find("Welt", 1, true) and info:find("Abklingzeit 1 Std.", 1, true)
-    and info:find("Kaufen ist günstiger", 1, true), "0.191: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis")
-  check(B.cheapBtn.shown, "0.191: Knopf Kaufen statt herstellen")
-  B.cheapBtn.scripts.OnClick(B.cheapBtn)
-  check(O.List()[1].how[6001] == "buy", "0.191: Kaufen statt herstellen gespeichert")
+    and info:find("Kaufen ist günstiger", 1, true), "0.191: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis (ab 0.194 im Tooltip)")
+  B.itemList.o.columns[2].onCheck(rows[1], false)
+  check(O.List()[1].how[6001] == "buy", "0.191: Kaufen statt herstellen gespeichert (ab 0.194 Haken weg)")
   O.SetHow(oid, 6001, nil)
   PRICE[6001] = 500
   -- Tooltip: Twinks immer, mit Abklingzeit

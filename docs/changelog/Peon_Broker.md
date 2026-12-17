@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.194.0
+
+Kurz: Nach Rezept, ob du eine Zutat selbst herstellst oder kaufst, stellst du jetzt mit dem Haken in der Spalte „Selbst“ direkt in der Liste um. Der Bereich darunter entfällt, die Liste wird länger.
+Kurz: Die Spalte „Fehlt“ zeigt „10 von 12“: was noch fehlt von dem, was du brauchst. Jede Zutat des Rezepts steht mit ihren Unterzutaten als eigener Block.
+Kurz: Die Menge eines Rezepts lässt sich auch mit einem Regler einstellen.
+
+- 0.194.0 (17.12.2026, Konzept `Peon_Broker_Nach_Rezept_3.md` Abschnitt 11, KarloDerBaer), braucht Peon ab 0.33.0 (Kern-API 33) für die Haken:
+  - **Geändert, Selbst herstellen in der Liste:** Spalte **Selbst** mit Blizzards Haken bei jeder Zutat, die du oder ein Twink herstellen könnt (`Buy.SelfCheck`, `Buy.SetSelf`). Haken weg heißt kaufen, Haken an zurück zur Vorgabe Herstellen. Die Zusätze „(herstellen)“ und „(1 herstellen)“ hinter dem Namen entfallen. Beruf, Charaktere, Abklingzeit, Fertig bis und „Kaufen ist günstiger“ stehen im Tooltip der Zeile. Der Bereich Einstellungen unter der Liste und der Knopf „Kaufen statt herstellen“ entfallen bei Rezepten.
+  - **Geändert, Spalte Fehlt:** Brauche und Fehlt zusammen als „fehlt von gebraucht“ (`Buy.NeedText`), erledigt grau, blaues + bei unterwegs oder Vorrat der Twinks.
+  - **Geändert, Blöcke je Zutat:** Trennstrich vor jeder Zutat, die direkt zum Rezept gehört, jeder zweite Block leicht hinterlegt (`group`, `groupTop`).
+  - **Neu, Regler bei der Menge** im Bereich Rezept (`Buy.countSlider`), Twinks berücksichtigen und Fertig bis eine Zeile tiefer.
+  - Tests: `test_broker.lua` (Haken an und aus, Spalte Fehlt, Blöcke, Tooltip mit Beruf und Abklingzeit, Regler).
+
 ## 0.193.0
 
 Kurz: Listen, Rezepte stehen jetzt links in einer eigenen Liste unter den Einkaufslisten. Rechts siehst du nur die Zutaten des gewählten Rezepts.

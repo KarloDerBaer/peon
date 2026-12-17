@@ -540,9 +540,14 @@ function B.OrderRows()
     local O = ns.Orders
     local plan = O.Plan()
     local heads = {}
+    local group = 0
     for _, r in ipairs(plan.rows) do
         local e = r.key and ns.Data.Lookup(r.key)
         r.icon = B.Icon(r.key)
+        -- ab 0.194: Gruppe je Zutat, die direkt zum Rezept gehoert (Trennstrich und Hintergrund im Wechsel)
+        if r.kind == "order" then group = 0
+        elseif (r.depth or 1) <= 1 then group = group + 1; r.groupTop = group > 1 end
+        r.group = group
         if r.kind == "order" then
             heads[r.order] = r
             r.name = (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. r.name
@@ -558,9 +563,9 @@ function B.OrderRows()
             if r.how == "craft" then
                 -- ab 0.191: Plus oder Minus zum Zuklappen, Zahl zum Herstellen, Uhr bei Abklingzeit, Muenze wenn Kaufen
                 -- guenstiger ist. Ein Knopf kauft trotzdem (Kauffehler bis 0.189).
-                local mark = (Num(r.craftQty) and r.buyQty and r.buyQty > 0) and L.ORD_CRAFT_N:format(r.craftQty) or L.ORD_CRAFT_MARK
-                -- ab 0.192 (Nach Rezept 3): ohne Rezeptzeile, die Zutaten beginnen ganz links
-                r.name = B.Indent(r.depth) .. (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. nm .. " " .. GREEN .. mark .. "|r"
+                -- ab 0.192 (Nach Rezept 3): ohne Rezeptzeile, die Zutaten beginnen ganz links. Ab 0.194 ohne
+                -- "(herstellen)", das zeigt der Haken in der Spalte Selbst
+                r.name = B.Indent(r.depth) .. (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. nm
                     .. (r.cd and (" " .. B.CD_ICON) or "") .. (r.cheaper and (" " .. B.CHEAP_ICON) or "")
                 r.best, r.bestVendor, r.live = r.cost, false, true
                 r.cdText = B.CraftCdText(r)
@@ -582,6 +587,28 @@ function B.OrderRows()
     for _, h in pairs(heads) do h.cell, h.act, h.btn, h.sum = B.OrderCell(h, plan.rows) end
     for _, r in ipairs(plan.rows) do if r.kind == "mat" then r.priceText = B.PriceText(r) end end   -- ab 0.192
     return plan.rows
+end
+
+-- ab 0.194: Spalte Fehlt als "fehlt von gebraucht", blaues + wenn etwas unterwegs ist oder bei Twinks liegt
+function B.NeedText(r)
+    if not r then return "" end
+    local need, wish = tonumber(r.need) or 0, tonumber(r.wish) or 0
+    local t = L.ORD_NEED_OF:format(need, wish)
+    local more = (Num(r.way) and r.way > 0) or (Num(r.alt) and r.alt > 0)
+    if more then t = t .. "|cff66bbff+|r" end
+    if need <= 0 then return GREY .. t .. "|r" end
+    return t
+end
+
+-- ab 0.194: Haken Selbst in der Zeile. nil = kein Haken (nicht herstellbar oder Rest wegen Abklingzeit)
+function B.SelfCheck(r)
+    if not (r and r.kind == "mat" and r.canCraft and not r.part) then return nil end
+    return r.how == "craft"
+end
+
+function B.SetSelf(r, on)
+    if not (B.OrdersOn() and r and r.kind == "mat" and r.canCraft) then return false end
+    return ns.Orders.SetHow(r.order, r.key, (not on) and "buy" or nil)   -- an: zurueck zur Vorgabe Herstellen
 end
 
 -- ab 0.192 (Nach Rezept 3): Einrueckung je Ebene, die erste Ebene ohne
@@ -1561,8 +1588,7 @@ function B.UpdateView()
     -- Bereich Rezept mit Menge, Twinks und Fertig bis
     local row = B.selected
     local orders = B.OrdersOn()
-    if B.craftCheck then B.craftCheck:SetShown(false); B.craftBy:SetShown(false) end
-    if B.cheapBtn then B.cheapBtn:SetShown(false) end
+    if B.itemBar then B.itemBar:SetShown(not orders) end   -- ab 0.194: bei Rezepten ohne Bereich Einstellungen
     if B.wishRow then B.wishRow:SetShown(false) end
     if B.wishBox then B.wishBox:SetShown(false) end
     if B.upRow then B.upRow:SetShown(false) end
@@ -1571,17 +1597,8 @@ function B.UpdateView()
     local hint
     if B.renaming then
         B.SyncWishSlider(nil)
-    elseif orders and row and row.kind == "mat" and row.canCraft then
-        -- ab 0.184: Zutat, die ein eigener Charakter herstellen kann: Haken Herstellen
-        B.SyncWishSlider(nil)
-        B.craftCheck:SetShown(true)
-        B.craftCheck:SetChecked(row.how == "craft")
-        B.craftBy:SetShown(true)
-        B.craftBy:SetText(B.CraftInfoText(row))   -- ab 0.191: Beruf, Namen ohne Regelsatz, Abklingzeit, Hinweis
-        if B.cheapBtn then B.cheapBtn:SetShown(row.how == "craft" and row.cheaper == true) end
     elseif orders then
         B.SyncWishSlider(nil)
-        hint = (row and row.kind == "mat") and L.ORD_BAR_NOCRAFT or L.ORD_BAR_HINT
     elseif row then
         B.filling = true
         local it = cur and cur.items[row.key]
@@ -1633,6 +1650,7 @@ function B.FillRecipeBar()
     B.filling = true
     B.countRow:SetShown(o ~= nil); B.countBox:SetShown(o ~= nil)
     if not (B.countBox.HasFocus and B.countBox:HasFocus()) then B.countBox:SetText(o and tostring(o.count or 0) or "") end
+    B.SyncWishSlider(o and { wish = math.max(1, tonumber(o.count) or 0) } or nil, B.countSlider)   -- ab 0.194
     -- ab 0.189 (7.3): Twinks beruecksichtigen je Rezept, nur mit Peon_Ledger
     if B.altCheck then
         B.altCheck:SetShown(o ~= nil and ns.Stock.Ledger() ~= nil)
@@ -1659,8 +1677,8 @@ function B.WishMax(wish)
     return math.ceil(v / step) * step
 end
 
-function B.SyncWishSlider(it)
-    local s = B.wishSlider
+function B.SyncWishSlider(it, s)   -- ab 0.194 auch fuer den Regler der Menge eines Rezepts (s)
+    s = s or B.wishSlider
     if not s then return end
     local wish = it and Num(it.wish) and it.wish or 1
     local hi = (s.peonMax and wish <= s.peonMax and s.peonMax >= B.WishMax(wish) / 2) and s.peonMax or B.WishMax(wish)
@@ -1952,18 +1970,17 @@ function B.RowTooltip(row, r)
         if r.how == "craft" then
             if Num(r.crafts) then GT:AddLine(L.ORD_TIP_CRAFT:format(r.crafts), 0.4, 0.9, 0.4, true) end
             if Num(r.buyQty) and r.buyQty > 0 then GT:AddLine(L.ORD_TIP_PART:format(r.craftQty or 0, r.need or 0, r.buyQty), 1, 0.6, 0.2, true) end
-            GT:AddLine(byText, 0.7, 0.7, 0.7, true)
-            if r.cd then GT:AddLine(L.ORD_CD_LINE:format(B.DurText(r.cd)), 0.7, 0.7, 0.7, true) end
+            -- ab 0.194: was frueher unter dem Haken stand (Beruf, Abklingzeit, Fertig bis, Kaufen ist guenstiger)
+            for line in B.CraftInfoText(r):gmatch("[^\n]+") do GT:AddLine(line, 0.7, 0.7, 0.7, true) end
             if Num(r.buyUnit) and Num(r.craftUnit) then
                 GT:AddLine(L.ORD_TIP_PRICES:format(Money(r.buyUnit), Money(r.craftUnit)), 0.85, 0.85, 0.85, true)
             end
-            if r.cheaper then GT:AddLine(L.ORD_TIP_CHEAPER, 1, 0.82, 0, true) end
-            GT:AddLine(r.auto and L.ORD_TIP_AUTO or L.ORD_TIP_OWN, 0.6, 0.6, 0.6, true)
+            GT:AddLine(L.ORD_TIP_SELF_ON, 0.6, 0.6, 0.6, true)
             return
         end
-        if r.canCraft then
+        if r.canCraft and not r.part then
             GT:AddLine(L.ORD_TIP_CAN:format(who), 0.4, 0.9, 0.4, true)
-            GT:AddLine(r.auto and L.ORD_TIP_AUTO or L.ORD_TIP_OWN, 0.6, 0.6, 0.6, true)
+            GT:AddLine(L.ORD_TIP_SELF_OFF, 0.6, 0.6, 0.6, true)   -- ab 0.194: Haken in der Spalte Selbst
         end
         GT:AddLine(L.BUY_TIP_DOUBLE, 0.6, 0.6, 0.6, true)
     end)
@@ -1980,7 +1997,7 @@ end
 -- Linksklick waehlt, Doppelklick zeigt im Markt, Rechtsklick oeffnet das Gegenstandsmenue (Go.Click).
 B.LEFT_W = 240
 B.LISTS_H = 110   -- ab 0.192: Feld der Listen fuer 4 Zeilen
-B.RECIPE_H = 84   -- ab 0.192: Bereich Rezept rechts oben
+B.RECIPE_H = 112  -- ab 0.192: Bereich Rezept rechts oben, ab 0.194 mit Regler (eine Zeile mehr)
 B.BAR_H = 96      -- ab 0.192: Einstellungen der Zeile rechts unten
 B.FORM_X = 30   -- ab 0.74: Formularzeilen etwas eingerueckt, damit die grauen Zusaetze nicht ueber den Rand ragen
 
@@ -2091,24 +2108,31 @@ function B.Build(c)
     end, "gold")
     B.recBtn:SetPoint("TOPRIGHT", -10, -8)
     UI.SetTooltip(B.recBtn, { L.ORD_BTN_ALL_S, L.ORD_TIP_ALLBTN })
-    -- Menge, Twinks beruecksichtigen, Fertig bis in einer Zeile
+    -- Menge mit Regler, darunter Twinks beruecksichtigen und Fertig bis (ab 0.194 zwei Zeilen)
     B.countRow = UI.Text(rb, "label", L.ORD_F_COUNT)
-    B.countRow:SetPoint("TOPLEFT", 14, -56)
+    B.countRow:SetPoint("TOPLEFT", 14, -58)
     B.countBox = UI.Input(rb, 50, { numeric = true })
     B.countBox:SetPoint("LEFT", B.countRow, "RIGHT", 12, 0)
     B.countBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     B.countBox:SetScript("OnEditFocusLost", function(self) B.SetWish(self:GetText() or "") end)
+    -- ab 0.194 (KarloDerBaer 17.12.2026): Regler fuer die Menge wie Brauche in den Listen
+    B.countSlider = UI.Slider(rb, 240, 1, B.WISH_MIN_MAX, 1, 1, function(v)
+        if B.wishSync or B.filling or not Num(v) then return end
+        B.SetWish(v)
+    end)
+    B.countSlider:SetPoint("LEFT", B.countBox, "RIGHT", 16, 0)
+    UI.SetTooltip(B.countSlider, { L.ORD_F_COUNT, L.ORD_COUNT_TIP })
     -- ab 0.189 (7.3): Vorrat der Twinks fuer das gewaehlte Rezept
     B.altCheck = UI.Check(rb, L.ORD_F_ALTS, false, function(on)
         local id = B.OrderSel()
         if B.filling or not (B.OrdersOn() and id) then return end
         mod:Call("Einkaufsliste", ns.Orders.SetAlts, id, on)
     end, { L.ORD_F_ALTS, L.ORD_F_ALTS_TIP })
-    B.altCheck:SetPoint("TOPLEFT", 140, -48)
+    B.altCheck:SetPoint("TOPLEFT", 10, -78)
     B.altCheck:SetShown(false)
     -- ab 0.191: Fertig bis (Abklingzeit) je Rezept, Vorgabe Jetzt
     B.tillLabel = UI.Text(rb, "label", L.ORD_F_TILL)
-    B.tillLabel:SetPoint("TOPLEFT", 340, -56)
+    B.tillLabel:SetPoint("TOPLEFT", 330, -86)
     local tillItems = {}
     for _, t in ipairs(ns.Orders.TILL) do tillItems[#tillItems + 1] = { t[1], B.TillName(t[1]) } end
     B.tillDrop = UI.Dropdown(rb, 110, tillItems, function()
@@ -2158,24 +2182,7 @@ function B.Build(c)
     end)
     B.wishSlider:SetPoint("TOPLEFT", 260, -26)
     UI.SetTooltip(B.wishSlider, { L.BUY_COL_WISH, L.BUY_WISH_TIP })
-    -- Rezept: Zutat selbst herstellen statt kaufen (je Auftrag), daneben Beruf, Abklingzeit und Hinweis
-    B.craftCheck = UI.Check(ib, L.ORD_F_CRAFT, false, function(on)
-        local r = B.selected
-        if not (B.OrdersOn() and r and r.kind == "mat" and r.canCraft) then return end
-        mod:Call("Einkaufsliste", ns.Orders.SetHow, r.order, r.key, on and "craft" or "buy")
-    end, { L.ORD_F_CRAFT, L.ORD_F_CRAFT_TIP })
-    B.craftCheck:SetPoint("TOPLEFT", 12, -10)
-    -- ab 0.191: Kaufen statt herstellen, wenn Kaufen guenstiger ist (Broker schaltet nie selbst um)
-    B.cheapBtn = UI.Button(ib, L.ORD_BTN_INSTEAD, 190, function()
-        local r = B.selected
-        if not (B.OrdersOn() and r and r.kind == "mat" and r.canCraft) then return end
-        mod:Call("Einkaufsliste", ns.Orders.SetHow, r.order, r.key, "buy")
-    end)
-    B.cheapBtn:SetPoint("TOPLEFT", 18, -44)
-    B.craftBy = UI.Text(ib, "small", "")
-    B.craftBy:SetPoint("TOPLEFT", 240, -12)
-    B.craftBy:SetWidth(270)
-    B.craftCheck:SetShown(false); B.craftBy:SetShown(false); B.cheapBtn:SetShown(false)
+    -- ab 0.194: Selbst herstellen steht als Haken in der Liste der Zutaten, Beruf und Abklingzeit im Tooltip
 
     -- Vorrat aller Charaktere (nur mit Peon_Ledger)
     B.allChars = UI.Check(c, L.BUY_F_ALLCHARS, mod.db.keepAllChars == true, function(on)
@@ -2229,7 +2236,7 @@ function B.Build(c)
     -- ohne Spalte Loeschen, Namen in Schrift 12 (Nach Rezept 3, Abschnitt 2)
     local op = UI.Panel(c, "list", true)
     op:SetPoint("TOPLEFT", rb, "BOTTOMLEFT", 0, -2)
-    op:SetPoint("BOTTOMRIGHT", ib, "TOPRIGHT", 0, 2)
+    op:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)   -- ab 0.194 ohne Bereich Einstellungen darunter
     B.orderPanel = op
     B.orderList = Adapt(UI.Table(op, {
         columns = {
@@ -2238,27 +2245,29 @@ function B.Build(c)
                   if r.done then return 0.5, 0.5, 0.5 end
                   return UI.QualityColor(r.quality or 1)
               end },
-            { key = "wish", title = L.BUY_COL_WISH, width = 56, align = "RIGHT", nosort = true,
-              format = function(v, r) return B.Dim(v and tostring(v) or "–", r) end },
-            { key = "need", title = L.BUY_COL_NEED, width = 52, align = "RIGHT", nosort = true,
-              format = function(v, r)
-                  if v == nil then return "–" end
-                  local t = tostring(v) .. ((Num(r.way) and r.way > 0) and ("|cff66bbff+|r") or "")
-                  return v == 0 and (GREY .. "0|r") or t
-              end },
-            { key = "priceText", title = L.ORD_COL_PRICE, width = 104, align = "RIGHT", nosort = true,
+            -- ab 0.194 (KarloDerBaer 17.12.2026): Haken Selbst (herstellen) direkt in der Zeile (Kern-API 33)
+            { key = "self", title = L.ORD_COL_SELF, width = 46, align = "CENTER", nosort = true,
+              format = function() return "" end,
+              check = function(r) return B.SelfCheck(r) end,
+              onCheck = function(r, on) mod:Call("Einkaufsliste", B.SetSelf, r, on) end },
+            -- ab 0.194: Brauche und Fehlt zusammen als "fehlt von gebraucht"
+            { key = "need", title = L.BUY_COL_NEED, width = 72, align = "RIGHT", nosort = true,
+              format = function(_, r) return B.NeedText(r) end },
+            { key = "priceText", title = L.ORD_COL_PRICE, width = 98, align = "RIGHT", nosort = true,
               format = function(v) return v or "" end },
-            { key = "best", title = "", width = 96, align = "CENTER", nosort = true,
+            { key = "best", title = "", width = 92, align = "CENTER", nosort = true,
               format = function() return "" end,
               -- ab 0.191 (Kern-API 32): echter Knopf, gesperrt ausserhalb des Auktionshauses
               button = function(r) if r and r.kind and r.act and r.btn then return r.btn, AHOpen() end end,
               onButton = function(r) if r then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r) end end },
         },
         sortKey = "pos", icon = true, empty = L.ORD_NO_MATS,
-        rowBg = function(r)   -- ab 0.191: Zwischenprodukte leicht gruen
-            if r and r.how == "craft" then return 0.4, 0.9, 0.4, 0.06 end
+        rowBg = function(r)   -- ab 0.191: Zwischenprodukte leicht gruen, ab 0.194 jede zweite Gruppe hinterlegt
+            if r and r.how == "craft" then return 0.4, 0.9, 0.4, 0.07 end
+            if r and r.group and r.group % 2 == 0 then return 1, 1, 1, 0.045 end
             return nil
         end,
+        rowLine = function(r) return r and r.groupTop == true end,   -- ab 0.194: Trennstrich vor jeder Zutat des Rezepts
         onClick = function(r, button) B.RowClick(r, button, op) end,
         onEnter = function(row, r) B.RowEnter(row, r) end,
     }))

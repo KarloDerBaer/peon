@@ -176,3 +176,25 @@ Gilt vor den Varianten A bis C. Die gemeinsamen Regeln aus Abschnitt 2 gelten we
 ```
 
 Bauabschnitte: alles in einem Release (Broker 0.192.0). Gemerkt wird das gewählte Rezept je Charakter (`char.orderSel`).
+
+## 11. Vierte Runde nach dem ersten Blick im Spiel (KarloDerBaer 17.12.2026)
+
+Gebaut ab Broker 0.194.0 mit Kern 0.33.0 (API 33).
+
+1. **Selbst herstellen in der Liste:** Der Bereich Einstellungen unter den Zutaten betraf nur „Selbst herstellen“ und entfällt bei Rezepten. Stattdessen eine schmale Spalte **Selbst** mit Blizzards Haken bei jeder Zutat, die ein eigener Charakter herstellen kann. Haken an herstellen, Haken aus kaufen. Beruf, Abklingzeit und Hinweise stehen im Tooltip. Dafür bekommt `UI.Table` im Kern eine Spalte mit Haken (API 33).
+2. **Blöcke je Zutat:** Trennstrich vor jeder Zutat, die direkt zum Rezept gehört, jeder zweite Block leicht hinterlegt. Eine halbe Leerzeile geht in der Tabelle nicht (alle Zeilen gleich hoch).
+3. **Spalte Fehlt** statt Brauche und Fehlt: „10 von 12“ heißt 10 fehlen von 12 gebrauchten. Gewählt, weil man hier sehen will, was zu kaufen ist.
+4. **Regler bei der Menge** im Bereich Rezept, Twinks berücksichtigen und Fertig bis eine Zeile tiefer.
+
+```
+│ [i] Extrem sicherer Transporter: Gadgetzan             [Alle kaufen] │
+│     0 von 8 Zutaten da, fehlt 7g 34s 52c                             │
+│ Menge [ 1 ]  ◀──●──────────▶                                         │
+│ [ ] Twinks berücksichtigen                    Fertig bis [Jetzt ▾]   │
+├ Zutaten ───────────────────── Selbst ── Fehlt ────── Preis ──────────┤
+│ Mithrilbarren                          10 von 12 1g 18s 80c [Kaufen] │
+│ ──────────────────────────────────────────────────────────────────── │
+│ ⊟ Echtsilberumwandler          [x]     2 von 2               [Trotzdem]
+│   ⊟ Echtsilberbarren ⏱         [x]     3 von 4   bereit 20:31        │
+│       Echtsilberbarren (Rest)          3 von 3          60s [Kaufen] │
+```
