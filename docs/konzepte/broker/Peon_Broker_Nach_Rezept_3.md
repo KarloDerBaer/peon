@@ -1,6 +1,6 @@
 # Peon_Broker: Nach Rezept, dritte Runde (Entwurf)
 
-Stand: Entwurf vom 17.12.2026, noch nicht freigegeben. Baut auf Broker 0.191.0 auf (Konzept `Peon_Broker_Nach_Rezept_2.md`). Wunsch von KarloDerBaer: „Die Einkaufsliste ist noch sehr unübersichtlich. Vielleicht wäre links doch eine Auflistung der Rezepte sinnvoll und rechts nur die Materialien.“ Betrifft nur Peon_Broker, Reiter Listen, Ansicht **Nach Rezept**. Die anderen Einkaufslisten bleiben, wie sie sind.
+Stand: freigegeben von KarloDerBaer am 17.12.2026 mit eigener Aufteilung (Abschnitt 10, gilt vor den Varianten A bis C). Baut auf Broker 0.191.0 auf (Konzept `Peon_Broker_Nach_Rezept_2.md`). Wunsch von KarloDerBaer: „Die Einkaufsliste ist noch sehr unübersichtlich. Vielleicht wäre links doch eine Auflistung der Rezepte sinnvoll und rechts nur die Materialien.“ Betrifft nur Peon_Broker, Reiter Listen, Ansicht **Nach Rezept**. Die anderen Einkaufslisten bleiben, wie sie sind.
 
 ## 1. Was heute stört (Broker 0.191.0, gemessen am Code)
 
@@ -144,3 +144,35 @@ Links bleibt die Liste der Listen. Rechts der Baum wie heute mit allen Rezepten,
 1. Welche Variante (A, B oder C)?
 2. Bei A: Sollen erledigte Zutaten unten grau stehen bleiben oder ganz verschwinden (mit Zahl „3 erledigt“ unter der Liste)?
 3. Soll **Alle Rezepte** beim Öffnen gewählt sein oder das zuletzt gewählte Rezept?
+
+## 10. Entscheidung von KarloDerBaer (17.12.2026): eigene Aufteilung
+
+Gilt vor den Varianten A bis C. Die gemeinsamen Regeln aus Abschnitt 2 gelten weiter.
+
+**Links zwei Listen übereinander, beide mit Bildlaufleiste:**
+
+- Oben die klassischen Einkaufslisten für einzelne Gegenstände. Das Feld ist klein, höchstens 4 Listen sind gleichzeitig zu sehen. Rechtsklick wie bisher (Neu, Umbenennen, Löschen).
+- Darunter die Rezepte, nur mit Namen (und Symbol). Fertig grau, ohne Menge orange, bereit grün. Rechtsklick: Löschen mit Rückfrage.
+- Gewählt ist immer genau eins: eine Liste oder ein Rezept. Rechts steht immer nur ein Rezept, kein „Alle Rezepte“.
+
+**Rechts drei Bereiche untereinander:**
+
+1. **Rezept** (nur bei einem Rezept): Symbol und Name, darunter grau, wie viele Zutaten da sind und was noch fehlt. Rechts der Gold-Knopf **Alle kaufen** (ohne Abfrage **Abfragen**). Darunter Menge, Twinks berücksichtigen und Fertig bis (nur mit Abklingzeit).
+2. **Zutaten** als Baum ohne Rezeptzeile, die Zutaten beginnen ganz links. Spalten Gegenstand, Brauche, Fehlt, Preis (Farbe = Status), Knopf (Kaufen, Abfragen, Trotzdem, Rest kaufen). Erledigte Zutaten bleiben grau stehen. Bei einer Liste die bisherigen Spalten.
+3. **Einstellungen der gewählten Zeile:** bei einer Liste Brauche mit Regler (bei der Beobachtung verkaufen ab), bei einem Rezept je Zutat Selbst herstellen mit Beruf, Abklingzeit und Kaufen statt herstellen. Ohne gewählte Zeile ein Hinweis.
+
+```
+┌ Listen ──────────────┐ ┌ Rezept ─────────────────────────────────────────┐
+│ Erze               6 │ │ [i] Echtsilberumwandler              [Alle kaufen]│
+│ Kräuter            4 │ │     2 von 5 Zutaten da, fehlt etwa 14s 18c       │
+│ Stoffe             2 │ │ Menge [1]  [x] Twinks berücksichtigen  Fertig bis│
+├ Rezepte ─────────────┤ ├ Zutaten ────────────────────────────────────────┤
+│ Echtsilberumwandler  │ │   Stabiler Lederriemen    2   2    8g 70s [Kaufen]│
+│ Elixier des Mungos   │ │ ▼ Echtsilberbarren ⏱      6   6    bereit[Trotzdem]
+│ Schwerer Seidenverb. │ │     Mithrilbarren         1   0  erledigt         │
+│                      │ ├ Einstellungen ──────────────────────────────────┤
+│                      │ │ [x] Selbst herstellen   Alchemie: <Charakter>    │
+└──────────────────────┘ └─────────────────────────────────────────────────┘
+```
+
+Bauabschnitte: alles in einem Release (Broker 0.192.0). Gemerkt wird das gewählte Rezept je Charakter (`char.orderSel`).
