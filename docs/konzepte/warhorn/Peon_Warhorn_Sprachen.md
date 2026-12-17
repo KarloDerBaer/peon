@@ -69,7 +69,7 @@ Dazu je Sprache die **Füllwörter** für Aufzählungen: „ und “, „%d weit
 
 **Form der Klasse** (Einstellung je Sprache): „passend zum Charakter“ (Standard, eine Kriegerin schreibt „Kriegerin“), „immer männlich“ oder „immer weiblich“. Auf Englisch sind beide Formen gleich vorbelegt, sie lassen sich trotzdem getrennt ändern.
 
-**Kürzel:** Mitgeliefert werden die gängigen Kürzel aus dem Chat (etwa „WC“, „RFC“, „BRD“). Für Deutsch sind die Kürzel vorbelegt, die deutsche Spieler üblicherweise schreiben. Wo es keins gibt, steht das englische. Fehlt ein Kürzel ganz, setzt `{kuerzel}` den ausgeschriebenen Namen ein. Die genaue Liste entsteht nach S0 und liegt KarloDerBaer vor dem Bau zur Durchsicht vor.
+**Kürzel:** Mitgeliefert werden die gängigen Kürzel aus dem Chat (etwa „WC“, „RFC“, „BRD“). Deutsch und Englisch bekommen dieselben, englischen Kürzel, weil sie auch bei deutschen Spielern üblich sind (KarloDerBaer, 17.12.2026). Fehlt ein Kürzel, setzt `{kuerzel}` den ausgeschriebenen Namen ein. Die Liste steht in `Peon_Warhorn_Aktivitaeten.md`.
 
 ## 5. Datenmodell
 
