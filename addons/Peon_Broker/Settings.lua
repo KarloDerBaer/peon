@@ -140,12 +140,13 @@ S.QUICK_CHANCES = {
     { "head", "SET_QC_HEAD" },
     { "slider", "qcCount", "SET_QC_COUNT", 3, 30, 1, function(v) return tostring(v) end, off = QuickOff },
     { "money", "qcMinPrice", "SET_QC_MIN", 1, off = QuickOff },
+    { "slider", "qcMinSales", "SET_QC_SALES", 0, 500, 5, function(v) return L.SET_QC_SALES_FMT:format(v) end, off = QuickOff },   -- ab 0.192
     { "slider", "qcProbes", "SET_QC_PROBES", 3, 20, 1, function(v) return L.SET_QC_PROBES_FMT:format(v) end, off = QuickOff },
     { "slider", "qcWaitMax", "SET_QC_WAIT", 1, 60, 1, function(v) return L.SET_MIN_FMT:format(v) end, off = QuickOff },   -- ab 0.120
     { "note", "SET_QC_NOTE" },
 }
 S.SPECS.chances = {
-    title = "SET_CH_TITLE", height = 960,   -- ab 0.119 hoeher (Schnellkauf), ab 0.120 noch ein Regler, ab 0.140 Unterreiter einzeln
+    title = "SET_CH_TITLE", height = 1010,   -- ab 0.192 Absatz mindestens, ab 0.119 hoeher (Schnellkauf), ab 0.120 noch ein Regler, ab 0.140 Unterreiter einzeln
     { "head", "SET_CH_TABS" },   -- ab 0.140: Unterreiter einzeln, in der Reihenfolge der Leiste
     { "check", "chancesShowQ", "SET_CH_Q", "SET_CH_Q_TIP" },
     { "check", "chancesTabBuyout", "SET_CH_TAB_B", "SET_CH_TAB_B_TIP" },

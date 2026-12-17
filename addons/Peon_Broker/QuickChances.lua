@@ -2,8 +2,9 @@
 -- Ab 0.119 (Konzept Peon_Broker_Chancen_Schnellkauf.md, KarloDerBaer 19.11.2026): Chancen der Art Schnellkauf.
 --   Vorschlaege  Massenware aus dem juengsten Stand des Markts. In markets[...].items steht schon der neuere Wert aus
 --                eigenem Komplettscan oder Stand des Managers (Data.ApplyManager). Guenstigster Preis mindestens
---                qcMinPrice, die qcCount mit der groessten Menge. Die Liste bleibt bis zum naechsten Stand, bis sich
---                eine Einstellung aendert oder bis "Neu vorschlagen".
+--                qcMinPrice, ab 0.192 Absatz mindestens qcMinSales. Auswahl nach Gewinn je Stunde (QC.Score), ein
+--                Drittel fuer ungemessene. Die Liste bleibt bis zum naechsten Stand, bis sich eine Einstellung aendert
+--                oder bis "Neu vorschlagen".
 --   Pruefung     ein Gegenstand nach dem anderen, je Gegenstand qcProbes Abfragen direkt hintereinander im Takt des
 --                Radars. Je Paar zaehlen Einstellungen, Kaeufe und Preisspruenge (Measure.Pair) und fremde
 --                Lockangebote (Quick.NewBaits). Bewertet wird gleitend ueber die letzten QC.HIST Pruefungen desselben
@@ -34,6 +35,7 @@ QC.DOTS_MAX = 8      -- bis zu so vielen Abfragen je Pruefung Punkte, darueber "
 QC.STALE = 10        -- Sekunden ohne Abfrage: angefangene Pruefung verwerfen
 QC.RANK = { high = 1, none = 2, mid = 3, low = 4 }
 QC.OLD = 6 * 3600    -- ab 0.126: gespeicherte Bewegung gilt ab so vielen Sekunden als alt (blass)
+QC.EXPLORE = 3       -- ab 0.177: so viele Plaetze mindestens fuer ungemessene Vorschlaege
 
 QC.res = {}          -- [Schluessel] = { probes = { { secs, nNew, nSold, jumps, inAll, sold, baits, n, t } }, min, qty, at, last }
 QC.run = nil         -- laufende Pruefung { key, got, sent, wait, answered, prev, secs, nNew, nSold, jumps, inAll, sold, baits }
@@ -119,7 +121,8 @@ function QC.Candidates(force)
     if not market then QC.cands = nil; return {} end
     local minP = math.max(0, math.floor(tonumber(mod.db.qcMinPrice) or 100))
     local count = math.max(1, math.floor(tonumber(mod.db.qcCount) or 10))
-    local stamp = table.concat({ tostring(ns.MarketKey()), tostring(D.DataAt(market) or 0), minP, count, QC.HiddenCount() }, ":")
+    local stamp = table.concat({ tostring(ns.MarketKey()), tostring(D.DataAt(market) or 0), minP, count, QC.HiddenCount(),
+                                 tostring(mod.db.qcMinSales) }, ":")
     if not force and QC.cands and QC.candStamp == stamp then return QC.cands end
     local all = {}
     for key, e in pairs(market.items) do
@@ -132,32 +135,50 @@ function QC.Candidates(force)
         return a.key < b.key
     end)
     -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Bisher nur nach Menge, Gegenstaende mit guten Einbruechen, aber
-    -- weniger Menge (z. B. Unverwuestliches Leder) fehlten. Jetzt zuerst nach moeglichem Gewinn je Stunde (QC.Score aus
-    -- Einbruechen, Lockangeboten und Zufluss, nur gemessene). Ein Drittel der Plaetze (mindestens QC.EXPLORE) bleibt fuer
-    -- ungemessene nach Menge, damit neue Gegenstaende ueberhaupt gemessen werden.
+    -- weniger Menge (z. B. Unverwuestliches Leder) fehlten. Jetzt zuerst nach moeglichem Gewinn je Stunde (QC.Score).
+    -- Ein Drittel der Plaetze (mindestens QC.EXPLORE) bleibt fuer ungemessene, damit neue Gegenstaende ueberhaupt
+    -- gemessen werden.
+    -- ab 0.192 (KarloDerBaer 17.12.2026): Gegenstaende mit bekanntem Absatz unter qcMinSales Stueck je Tag fallen weg.
+    -- Ungemessene nach Absatz (ohne Wert des Managers nach Menge). Gemessen ohne Gewinn (Score 0) steht ganz hinten,
+    -- bisher belegte es die Plaetze der gemessenen (z. B. Visionenstaub mit 0/0).
     local hide = QC.HideStore(false) or {}
+    local minSales = math.max(0, tonumber(mod.db.qcMinSales) or 20)
+    local mk = ns.MarketKey()
     local pool, scored = {}, {}
     for _, c in ipairs(all) do
         if not hide[c.key] and D.IsCommodity(c.key) then
-            pool[#pool + 1] = c
-            c.score = QC.Score(c.key, c.min)
-            if c.score then scored[#scored + 1] = c end
+            c.sales = QC.SalesPerDay(c.key, mk)
+            if not (c.sales and c.sales < minSales) then
+                pool[#pool + 1] = c
+                c.score = QC.Score(c.key, c.min)
+                if c.score and c.score > 0 then scored[#scored + 1] = c end
+            end
         end
     end
     table.sort(scored, function(a, b)
         if a.score ~= b.score then return a.score > b.score end
         return a.key < b.key
     end)
+    local fresh = {}
+    for _, c in ipairs(pool) do if not c.score then fresh[#fresh + 1] = c end end
+    table.sort(fresh, function(a, b)
+        if (a.sales ~= nil) ~= (b.sales ~= nil) then return a.sales ~= nil end
+        if a.sales and a.sales ~= b.sales then return a.sales > b.sales end
+        if a.qty ~= b.qty then return a.qty > b.qty end
+        return a.key < b.key
+    end)
     local list, taken = {}, {}
+    local function Take(c) list[#list + 1], taken[c.key] = c, true end
     local explore = math.min(count, math.max(QC.EXPLORE, math.floor(count / 3)))
     for _, c in ipairs(scored) do
         if #list >= count - explore then break end
-        list[#list + 1], taken[c.key] = c, true
+        Take(c)
     end
-    for pass = 1, 2 do   -- erst ungemessene nach Menge, dann alles uebrige nach Menge
-        for _, c in ipairs(pool) do
+    -- danach ungemessene, uebrige mit Gewinn, zuletzt gemessene ohne Gewinn (nach Menge)
+    for _, group in ipairs({ fresh, scored, pool }) do
+        for _, c in ipairs(group) do
             if #list >= count then break end
-            if not taken[c.key] and (pass == 2 or not c.score) then list[#list + 1], taken[c.key] = c, true end
+            if not taken[c.key] then Take(c) end
         end
     end
     QC.cands, QC.candStamp = list, stamp
@@ -165,25 +186,54 @@ function QC.Candidates(force)
     return list
 end
 
--- ab 0.177: moeglicher Gewinn je Stunde in Kupfer, nil = noch nicht gemessen. Jeder Einbruch und jedes fremde
--- Lockangebot bringt etwa die Einbruchsgrenze (quickDipPct, Vorgabe 5 %) des Preises, jedes zehnte neue Angebot zaehlt
--- wie ein Einbruch (hoher Zufluss macht Lockangebote wahrscheinlich, KarloDerBaer). Einbrueche aus QuickStats ueber
--- quickStatDays, wenn sicher gemessen, sonst aus den letzten Pruefungen.
-QC.EXPLORE = 3
-QC.FLOW_SHARE = 0.1
+-- ab 0.192: Absatz je Tag vom Manager (Peon_Bridge), nil ohne Wert
+function QC.SalesPerDay(key, market)
+    local G = ns.Pages
+    if not (G and G.SalesPerDay) then return nil end
+    local v = G.SalesPerDay(key, market or ns.MarketKey())
+    if Num(v) and v >= 0 then return v end
+    return nil
+end
+
+-- ab 0.192 (KarloDerBaer 17.12.2026): Gewinn je Stueck eines Einbruchs nach dem Anteil des Hauses.
+-- Ueblicher Preis = Median der Tiefstpreise je Stunde ueber quickStatDays (QuickStats.LowStats), sonst price.
+-- Einbruchspreis und Menge je Einbruch aus den gemerkten Einbruechen (QuickStats.DipStats), sonst quickDipPct unter dem
+-- ueblichen Preis mit 2 Stueck (kleinste Menge eines Einbruchs). Rueckgabe Gewinn je Stueck (auch negativ), Menge,
+-- ueblicher Preis, Einbruchspreis oder nil
+QC.DIP_QTY = 2
+function QC.DipGain(key, price)
+    local QS = ns.QuickStats
+    local usual = QS and QS.LowStats and QS.LowStats(key, QS.Days() * 24) or nil
+    if not (Num(usual) and usual > 0) then usual = price end
+    if not (Num(usual) and usual > 0) then return nil end
+    local dipP, dipQ = nil, nil
+    if QS and QS.DipStats then dipP, dipQ = QS.DipStats(key) end
+    if not (Num(dipP) and dipP > 0) then dipP = usual * (1 - (tonumber(mod.db.quickDipPct) or 5) / 100) end
+    if not (Num(dipQ) and dipQ > 0) then dipQ = QC.DIP_QTY end
+    local cut = ns.Cut and ns.Cut.Guess and ns.Cut.Guess() or ns.Data.Cut()
+    return usual * (1 - cut) - dipP, dipQ, usual, dipP
+end
+
+-- Moeglicher Gewinn je Stunde in Kupfer, nil = noch nicht sicher gemessen (unter 30 Min., QuickStats.SURE).
+-- ab 0.177: Einbrueche, Lockangebote und jedes zehnte neue Angebot je Stunde mal 5 % des Preises, auch aus den
+-- kurzen Pruefungen hochgerechnet.
+-- ab 0.192 (KarloDerBaer 17.12.2026): Das bevorzugte teure Ware mit Nachschub (Arkanitbarren ohne einen Einbruch) und
+-- rechnete wenige Sekunden auf eine Stunde hoch. 5 % Gewinn fraß zudem schon der Anteil des Hauses. Jetzt:
+--   Einbrueche je Std. (nur sicher gemessen) x Menge je Einbruch x Gewinn je Stueck nach Gebuehr (QC.DipGain),
+--   hoechstens so viele Stueck je Stunde, wie sich wieder verkaufen (Absatz je Tag / 24, wenn bekannt).
+-- Neue Angebote und die kurzen Pruefungen zaehlen nicht mehr. Kein Einbruch oder kein Gewinn = 0.
 function QC.Score(key, price)
     if not (Num(price) and price > 0) then return nil end
-    local per, flow
     local st = ns.QuickStats and ns.QuickStats.Get(key)
-    if st and st.sure then per = (st.perHour or 0) + (st.baitsPerHour or 0) end
-    local v = QC.Result(key)
-    if v then
-        if not per then per = ((v.dipsPerMin or 0) + (v.baitsPerMin or 0)) * 60 end
-        flow = (v.newPerMin or 0) * 60
-    end
-    if not per and not flow then return nil end
-    local events = (per or 0) + (flow or 0) * QC.FLOW_SHARE
-    return math.floor(price * (tonumber(mod.db.quickDipPct) or 5) / 100 * events + 0.5)
+    if not (st and st.sure) then return nil end
+    local per = st.perHour or 0
+    if per <= 0 then return 0 end
+    local gain, qty = QC.DipGain(key, price)
+    if not (gain and gain > 0) then return 0 end
+    local units = per * qty
+    local sales = QC.SalesPerDay(key)
+    if sales then units = math.min(units, sales / 24) end
+    return math.floor(gain * units + 0.5)
 end
 
 function QC.IsCandidate(key)
@@ -588,6 +638,7 @@ function QC.Rows()
                     min = res and res.min or c.min, qty = res and res.qty or c.qty, v = v, class = v and v.class or nil,
                     rank = QC.Rank(v), ev = v and v.ev or 0, baits = v and v.baits or nil,
                     dips = ns.QuickStats and ns.QuickStats.Score(key) or 0,   -- ab 0.122: Einbrueche je Std.
+                    gain = QC.Score(key, res and res.min or c.min),   -- ab 0.192: Gewinn je Std. nach Gebuehr
                     running = QC.run ~= nil and QC.run.key == key, watched = Wt and Wt.InQuick(key) or false }
         r.name = (type(e) == "table" and e.nm) or D.ItemName(key, e)
         if not r.name then r.name, r.noName = tostring(key), true; if R then R.RequestName(D.ItemID(key)) end end
