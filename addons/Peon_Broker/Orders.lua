@@ -274,10 +274,15 @@ function O.SetTill(id, key)
 end
 
 -- ab 0.191: ein Zwischenprodukt zu- oder aufklappen (path aus O.Plan)
-function O.SetFoldPath(id, path, on)
+-- ab 0.195: closedByDefault = zugeklappt ist die Vorgabe (Kaufen ist guenstiger), dann wird Aufklappen als false gemerkt
+function O.SetFoldPath(id, path, on, closedByDefault)
     local e = O.Find(id)
     if not (e and type(path) == "string") then return false end
-    on = on and true or nil
+    if closedByDefault then
+        if on then on = nil else on = false end   -- zugeklappt ist die Vorgabe, offen wird als false gemerkt
+    else
+        on = on and true or nil
+    end
     if type(e.folds) ~= "table" then e.folds = {} end
     if e.folds[path] == on then return false end
     e.folds[path] = on
@@ -347,6 +352,17 @@ function O.Plan(price)
     for _, e in ipairs(O.List()) do list[#list + 1] = e end
     table.sort(list, function(a, b) return (tonumber(a.t) or 0) < (tonumber(b.t) or 0) end)
 
+    -- ab 0.195 (KarloDerBaer 17.12.2026): Zutaten, die ein eigener Charakter herstellen kann, stehen auf jeder Ebene unten
+    local function Sorted(ids, depth, seen, e)
+        local plain, craft = {}, {}
+        for _, id in ipairs(ids) do
+            local can = depth < O.MAX_DEPTH and not seen[id] and id ~= e.out and Rec(id) ~= nil
+            if can then craft[#craft + 1] = id else plain[#plain + 1] = id end
+        end
+        for _, id in ipairs(craft) do plain[#plain + 1] = id end
+        return plain
+    end
+
     -- eine Zutat mit Bedarf want. Rueckgabe: Kosten, Preis fehlt, Zahl der Zeilen zum Kaufen mit Fehlt
     -- ab 0.191: path = Weg im Baum ("5001/5003"), parent = Pfad der Zeile darueber (nil unter dem Auftrag)
     local function Expand(e, id, want, depth, seen, parent)
@@ -382,8 +398,19 @@ function O.Plan(price)
         end
         r.how = how
         r.done = r.need == 0
+        -- ab 0.195: Selbst an, aber Kaufen ist guenstiger: darunter eine Zeile "Kauf guenstiger als Herstellung".
+        -- Zugeklappt (Vorgabe) wird das Produkt gekauft, aufgeklappt hergestellt und seine Zutaten gekauft.
+        if how == "craft" and r.cheaper and r.need > 0 then
+            local f = nil
+            if type(e.folds) == "table" then f = e.folds[path] end
+            local closed = f ~= false   -- nur ausdruecklich aufgeklappt (false) ist offen
+            pos = pos + 1
+            rows[#rows + 1] = { kind = "note", order = e.id, key = id, pos = pos, depth = depth + 1, path = path, parent = parent,
+                                fold = closed or nil, save = r.saveUnit, qty = r.need }
+            if closed then how, r.how, r.cheapBuy = "buy", "buy", true end
+        end
         if how == "craft" then
-            r.fold = type(e.folds) == "table" and e.folds[path] == true or nil
+            r.fold = (not r.cheaper) and type(e.folds) == "table" and e.folds[path] == true or nil   -- ab 0.195 klappt bei guenstigerem Kauf die Zeile darunter
             if r.need <= 0 then return 0, false, 0 end
             local n1 = tonumber(rec.n) or 1
             local crafts = math.ceil(r.need / n1)
@@ -414,7 +441,7 @@ function O.Plan(price)
                 local sub = {}
                 for k, v in pairs(seen) do sub[k] = v end
                 sub[id] = true
-                for _, sid in ipairs(rec.o) do
+                for _, sid in ipairs(Sorted(rec.o, depth + 1, sub, e)) do
                     local c, np, k = Expand(e, sid, rec.m[sid] * crafts, depth + 1, sub, path)
                     cost, noPrice, n = cost + c, noPrice or np, n + k
                 end
@@ -448,7 +475,7 @@ function O.Plan(price)
             end
         else
             local cost, noPrice, missing = 0, false, 0
-            for _, id in ipairs(type(e.o) == "table" and e.o or {}) do
+            for _, id in ipairs(Sorted(type(e.o) == "table" and e.o or {}, 1, {}, e)) do
                 local q = type(e.m) == "table" and tonumber(e.m[id])
                 if q then
                     local c, np, n = Expand(e, id, q * (tonumber(e.count) or 1), 1, {}, nil)

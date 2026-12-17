@@ -198,3 +198,19 @@ Gebaut ab Broker 0.194.0 mit Kern 0.33.0 (API 33).
 │   ⊟ Echtsilberbarren ⏱         [x]     3 von 4   bereit 20:31        │
 │       Echtsilberbarren (Rest)          3 von 3          60s [Kaufen] │
 ```
+
+## 12. Fünfte Runde (KarloDerBaer 17.12.2026)
+
+Gebaut ab Broker 0.195.0.
+
+1. **Unterwegs bei Mithrilbarren:** kein Fehler. Am 17.12.2026 um 20:49 und 20:50 kaufte der Knopf „Alle kaufen“ nacheinander 2 Elementarluft, 4 Elementarerde und 11 Mithrilbarren (Gold des Charakters sank in der Zeit um etwa 6g 74s). Käufe im Auktionshaus kommen per Post. Bis die Ware in Taschen oder Bank liegt, zählt sie als unterwegs. Der Tooltip nennt jetzt die Zeit des Kaufs.
+2. **Reihenfolge:** Zutaten, die ein eigener Charakter herstellen kann, stehen auf jeder Ebene unten.
+3. **Selbst an, Herstellen günstiger:** kein Knopf. Kaufen geht über den Haken.
+4. **Selbst an, Kaufen günstiger:** Knopf **Kaufen**, darunter die Zeile „Kauf günstiger als Herstellung“ mit der Ersparnis, Vorgabe zugeklappt.
+   - Zugeklappt: Broker plant Kaufen. Das Produkt zählt bei Fehlt und Alle kaufen, seine Zutaten nicht (Entscheidung KarloDerBaer).
+   - Aufgeklappt: Broker plant Herstellen, die Zutaten stehen darunter und zählen bei Alle kaufen. Der Knopf Kaufen fragt nach.
+
+```
+│ Echtsilberumwandler            [x]     2 von 2      1g 20s  [Kaufen] │
+│    ⊞ Kauf günstiger als Herstellung (spart etwa 40s)                 │
+```

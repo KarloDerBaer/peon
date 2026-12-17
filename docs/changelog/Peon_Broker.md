@@ -2,6 +2,19 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.195.0
+
+Kurz: Nach Rezept, Zutaten, die du selbst herstellen kannst, stehen jetzt immer unten, auch eine Ebene tiefer.
+Kurz: Ist Kaufen günstiger als Herstellen, steht in der Zeile „Kaufen“ und darunter „Kauf günstiger als Herstellung“. Broker kauft dann den Gegenstand. Klappst du die Zeile auf, stellst du ihn her und kaufst die Zutaten.
+Kurz: Ist Herstellen günstiger, gibt es keinen Knopf „Trotzdem“ mehr. Wer trotzdem kaufen will, nimmt den Haken „Selbst“ weg.
+
+- 0.195.0 (17.12.2026, Konzept `Peon_Broker_Nach_Rezept_3.md` Abschnitt 12, KarloDerBaer):
+  - **Geändert, Reihenfolge:** Zutaten, die ein eigener Charakter herstellen kann, stehen auf jeder Ebene unter den anderen (`Orders.Plan`, `Sorted`).
+  - **Neu, Kauf günstiger als Herstellung:** Ist bei Selbst an der Kauf günstiger, steht unter der Zutat eine Zeile mit der Ersparnis (`kind = "note"`). Zugeklappt (Vorgabe) plant Broker Kaufen: das Produkt zählt bei Fehlt und Alle kaufen, Knopf Kaufen ohne Rückfrage (`cheapBuy`). Aufgeklappt plant Broker Herstellen mit den Zutaten darunter, der Knopf Kaufen fragt nach. Gemerkt wird nur das Aufklappen (`folds[path] = false`, `Orders.SetFoldPath` mit `closedByDefault`).
+  - **Geändert, Knopf bei Herstellen:** nur noch, wenn Kaufen günstiger ist, und dann „Kaufen“ statt „Trotzdem“.
+  - **Neu, unterwegs mit Zeit:** Der Tooltip nennt, wann gekauft wurde, und dass Käufe im Auktionshaus per Post kommen. Unterwegs endet, sobald die Ware in Taschen oder Bank liegt.
+  - Tests: `test_broker.lua` (Reihenfolge auf zwei Ebenen, Kauf günstiger zu und auf, Knöpfe, Tooltip).
+
 ## 0.194.0
 
 Kurz: Nach Rezept, ob du eine Zutat selbst herstellst oder kaufst, stellst du jetzt mit dem Haken in der Spalte „Selbst“ direkt in der Liste um. Der Bereich darunter entfällt, die Liste wird länger.
