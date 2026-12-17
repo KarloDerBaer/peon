@@ -35,6 +35,9 @@
 --     und Vergleiche nach dem Oeffnen unsichtbar (Alpha 0), bis ihre Lage zwei Bilder lang gleich bleibt,
 --     hoechstens 8 Bilder. 0.8.5 verbarg nur bei anderer Breite, das reichte nicht. Show setzt die Alpha
 --     eines Tooltips wieder auf 1, darum wird sie nach jedem Show und SetShown neu auf 0 gesetzt (ab 0.8.7).
+--     Auffrischen zaehlt nicht als Oeffnen (ab 0.8.8): Viele Fenster rufen alle 0,2 Sekunden SetOwner fuer denselben
+--     Besitzer erneut auf (UpdateTooltip, etwa im Auktionshaus). War der Tooltip im Bild davor schon zu sehen und
+--     der Besitzer ist derselbe, wird nicht verborgen, sonst flackert er.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -363,7 +366,9 @@ local anchorAt                                       -- GetTime(), solange Blizz
 local fixing = false
 local SHOP_OF = { GameTooltip = { "ShoppingTooltip1", "ShoppingTooltip2" },
     ItemRefTooltip = { "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" } }
-local ownerAt = setmetatable({}, { __mode = "k" })   -- Tooltip -> GetTime() beim letzten SetOwner
+local ownerAt = setmetatable({}, { __mode = "k" })   -- Tooltip -> GetTime() beim letzten SetOwner (neu geoeffnet)
+local ownerOf = setmetatable({}, { __mode = "k" })   -- Tooltip -> Besitzer beim letzten SetOwner
+local wasShown = setmetatable({}, { __mode = "k" })  -- Tooltip -> am Anfang dieses Bildes zu sehen
 local SETTLE_MAX = 8
 local settle                                         -- { tt, n, last } solange auf ruhige Lage gewartet wird
 local veiled = setmetatable({}, { __mode = "k" })    -- Frame -> Alpha vor dem Verbergen
@@ -378,8 +383,11 @@ local function MarkCompare(tt)
 end
 ns.ItemMarkCompare = MarkCompare
 
-local function OnSetOwner(tt, _, _, x, y)
-    ownerAt[tt] = Now()
+local function OnSetOwner(tt, owner, _, x, y)
+    -- derselbe Besitzer bei sichtbarem Tooltip: nur Auffrischen, nicht neu geoeffnet
+    local refresh = owner ~= nil and ownerOf[tt] == owner and wasShown[tt]
+    ownerOf[tt] = owner
+    ownerAt[tt] = not refresh and Now() or nil
     offsets[tt] = { x = Num(x) and x or 0, y = Num(y) and y or 0 }
 end
 
@@ -460,6 +468,15 @@ function ns.CompareSettleTick()
     st.last = where
 end
 
+-- je Bild am Anfang: merken, welche Tooltips zu sehen sind, dann auf ruhige Lage pruefen
+function ns.CompareFrameTick()
+    for n in pairs(SHOP_OF) do
+        local t = rawget(_G, n)
+        if t then wasShown[t] = t:IsShown() and true or false end
+    end
+    if settle then ns.CompareSettleTick() end
+end
+
 -- Blizzard hat die Vergleiche angeordnet: im selben Bild wie SetOwner heisst das, der Tooltip ist neu
 local function OnAnchored(M)
     local tt = M and M.tooltip
@@ -482,8 +499,7 @@ function ns.HookCompareAnchor()
     end)
     local ticker = CreateFrame("Frame")
     ticker:SetScript("OnUpdate", function()
-        if not settle then return end
-        local ok, err = pcall(ns.CompareSettleTick)
+        local ok, err = pcall(ns.CompareFrameTick)
         if not ok then settle = nil; mod:ReportError("Vergleich", err) end
     end)
     for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do

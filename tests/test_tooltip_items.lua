@@ -697,11 +697,12 @@ do
   GameTooltip.GetLeft = function() return 1333 end
   local function frame(open)
     now = now + 1
-    ns.CompareSettleTick()                       -- eigener OnUpdate, liest die Lage des vorigen Bildes
-    if open then GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT") end
+    ns.CompareFrameTick()                        -- eigener OnUpdate, liest die Lage des vorigen Bildes
+    if open then GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT"); GameTooltip.shown = true end
     ShoppingTooltip1:ClearLines()
     TooltipComparisonManager:AnchorShoppingTooltips(true, true)
   end
+  GameTooltip.shown = false                      -- vorher zu: neu geoeffnet
   frame(true)
   check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.6: neu geoeffnet - unsichtbar")
   GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1   -- wie im Spiel: Show setzt die Alpha zurueck
@@ -716,10 +717,26 @@ do
   frame()
   check(GameTooltip.alpha == 1, "0.8.6: Neuaufbau ohne SetOwner verbirgt nichts")
   -- unruhige Lage: spaetestens nach 8 Bildern sichtbar
+  GameTooltip.shown = false
   frame(true)
   for i = 1, 9 do spos = spos + 1; frame() end
   check(GameTooltip.alpha == 1, "0.8.6: nach hoechstens 8 Bildern sichtbar")
+  -- 0.8.8: Auffrischen (UpdateTooltip, alle 0,2 Sekunden SetOwner fuer denselben Besitzer) verbirgt nicht
+  for i = 1, 3 do frame() end
+  check(GameTooltip.alpha == 1, "0.8.8: Vorbedingung - sichtbar und ruhig")
+  frame(true)
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.8: SetOwner fuer denselben Besitzer - kein Flackern")
+  -- anderer Besitzer: neu geoeffnet, wird verborgen
+  now = now + 1
+  ns.CompareFrameTick()
+  GameTooltip:SetOwner(WorldFrame or {}, "ANCHOR_RIGHT")
+  ShoppingTooltip1:ClearLines()
+  TooltipComparisonManager:AnchorShoppingTooltips(true, true)
+  check(GameTooltip.alpha == 0, "0.8.8: anderer Besitzer - verborgen")
+  for i = 1, 4 do frame() end
+  check(GameTooltip.alpha == 1, "0.8.8: danach wieder sichtbar")
   -- Tooltip geht zu: sofort wieder normale Alpha
+  GameTooltip.shown = false
   frame(true)
   GameTooltip.shown = false
   frame()
