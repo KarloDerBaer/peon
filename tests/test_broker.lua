@@ -8496,8 +8496,10 @@ end)()
   O.SetHow(id, 5001, nil)
   check(O.List()[1].how == nil and O.Plan().rows[2].how == "craft", "0.184: ohne Wahl wieder der guenstigere Weg")
   PRICE[5001] = 150
-  local rc = O.Plan().rows[2]
-  check(rc.how == "craft" and rc.cheaper and rc.saveUnit == 250 - 150, "0.191: Herstellen bleibt, Hinweis wenn Kaufen guenstiger ist")
+  local pc = O.Plan()
+  local rc = pc.rows[2]
+  check(rc.cheapBuy and rc.how == "buy" and rc.cheaper and rc.saveUnit == 250 - 150 and pc.rows[3].kind == "note" and pc.rows[4] == nil,
+    "0.195: Kaufen guenstiger: zugeklappt gekauft, Zeile Kauf guenstiger, keine Zutaten")
   PRICE[5001] = nil
   check(O.Plan().rows[2].how == "craft", "0.184: nichts zu kaufen: herstellen")
   PRICE[5001], PRICE[5003] = 1000, nil
@@ -8525,6 +8527,14 @@ end)()
   check(selfCol.check(B.itemList:GetItems()[1]) == false, "0.194: Haken aus, Zeile kauft")
   selfCol.onCheck(B.itemList:GetItems()[1], true)
   check(O.List()[1].how == nil and B.SelfCheck(B.itemList:GetItems()[1]) == true, "0.194: Haken an, zurueck zur Vorgabe Herstellen")
+  -- ab 0.195: herstellbare Zutaten stehen auf jeder Ebene unten
+  mod.char.orders = {}
+  REC[5001].o = { 5003, 5002 }
+  mod:AddOrder({ r = 7100, out = 7101, name = "Sortiert", mats = { { id = 5001, q = 1 }, { id = 5002, q = 1 } }, count = 1 })
+  local ps = O.Plan()
+  check(ps.rows[2].key == 5002 and ps.rows[3].key == 5001 and ps.rows[4].key == 5002 and ps.rows[4].depth == 2 and ps.rows[5].key == 5003,
+    "0.195: herstellbare Zutaten unten, auch eine Ebene tiefer")
+  REC[5001].o = { 5002, 5003 }
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   O.RecipeFor, O.Price, B.selected = keepRec, keepPrice, keepSel
   B.Refresh()
@@ -8767,44 +8777,61 @@ end)()
   check(rows[1].name:find("MinusButton", 1, true) and not rows[1].name:find(ns.L.ORD_CRAFT_N:format(1), 1, true) and rows[1].name:find("PocketWatch", 1, true),
     "0.191: Zwischenprodukt mit Minus, Zahl und Uhr")
   check(rows[2].name:find(ns.L.ORD_PART_MARK, 1, true) and rows[3].name:find(B.LEAF, 1, true), "0.191: Rest kaufen und Zutat mit Zeichen")
-  check(rows[1].act == "craftbuy" and rows[1].btn == ns.L.ORD_BTN_CRAFTBUY, "0.191: Knopf Trotzdem kaufen an der Herstellen-Zeile (ab 0.193 kurz)")
+  check(rows[1].act == nil and #rows == 3, "0.195: Herstellen guenstiger: kein Knopf Trotzdem")
   check(B.itemList.o.columns[4].format(rows[1].priceText, rows[1]):find(ns.L.ORD_CD_READY, 1, true), "0.191: Spalte Preis zeigt die Abklingzeit")
-  -- Knopf (Kern-API 32)
   local col = B.itemList.o.columns[B.BUY_COL]
-  local bt, on = col.button(rows[1])
-  check(bt == ns.L.ORD_BTN_CRAFTBUY and on == false, "0.191: Knopf gesperrt ausserhalb des Auktionshauses")
-  check(col.button({ name = "x" }) == nil, "0.191: normale Listen ohne Knopf")
+  check(col.button(rows[1]) == nil and col.button({ name = "x" }) == nil, "0.195: ohne Knopf, normale Listen ohne Knopf")
   check(B.itemList.o.rowBg(rows[1]) and not B.itemList.o.rowBg(rows[3]), "0.191: Zwischenprodukt farbig hinterlegt")
   -- zuklappen eines Zwischenprodukts
   check(O.SetFoldPath(oid, "6001", true) and #B.itemList:GetItems() == 1, "0.191: Zwischenprodukt zugeklappt, Rest und Zutaten weg")
   check(B.itemList:GetItems()[1].name:find("PlusButton", 1, true), "0.191: Plus am zugeklappten Zwischenprodukt")
   B.ToggleFold(B.itemList:GetItems()[1])
   check(#B.itemList:GetItems() == 3 and O.List()[1].folds == nil, "0.191: wieder aufgeklappt")
-  -- Kauffehler: trotzdem kaufen mit Rueckfrage
-  B.live[6001] = { commodity = true, t = time(), rows = { { price = 400, qty = 50, own = 0 } } }
+  -- ab 0.195: Kaufen ist guenstiger. Zugeklappt (Vorgabe) wird das Produkt gekauft, Zeile darunter klappt auf
+  PRICE[6001] = 50
+  B.live[6001] = { commodity = true, t = time(), rows = { { price = 50, qty = 50, own = 0 } } }
   ns.Scan.ahOpen = true
+  C_AuctionHouse = {}
+  B.Refresh()
+  rows = B.itemList:GetItems()
+  check(#rows == 2 and rows[1].cheapBuy and rows[1].how == "buy" and B.SelfCheck(rows[1]) == true and rows[2].kind == "note" and rows[2].fold
+    and rows[2].name:find(ns.L.ORD_NOTE_CHEAPER, 1, true) and rows[2].name:find("PlusButton", 1, true), "0.195: Kauf guenstiger: Produkt kaufen, Zeile darunter, Zutaten zu")
+  check(O.Plan().buy[6001] == 6 and rows[1].act == "buy" and rows[1].btn == ns.L.ORD_BTN_BUY_S and B.NeedText(rows[2]) == "" and B.SelfCheck(rows[2]) == nil,
+    "0.195: zugeklappt zaehlt das Produkt zum Kaufen, Knopf Kaufen")
+  local tipN
+  local keepGT = GameTooltip
+  GameTooltip = { SetOwner = function() end, SetText = function() end, AddLine = function(_, t) tipN = t end, Show = function() end, Hide = function() end }
+  B.RowEnter({}, rows[2])
+  GameTooltip = keepGT
+  check(tipN == ns.L.ORD_NOTE_TIP_CLOSED, "0.195: Tooltip der Zeile Kauf guenstiger")
+  B.RowClick(rows[2], "LeftButton")
+  rows = B.itemList:GetItems()
+  check(O.List()[1].folds and O.List()[1].folds["6001"] == false and #rows == 4 and rows[1].how == "craft" and not rows[1].name:find("MinusButton", 1, true)
+    and rows[2].kind == "note" and not rows[2].fold and rows[3].part, "0.195: aufgeklappt wird hergestellt, Zutaten darunter")
+  check(rows[1].act == "craftbuy" and rows[1].btn == ns.L.ORD_BTN_BUY_S, "0.195: Knopf Kaufen an der Herstellen-Zeile, wenn Kaufen guenstiger ist")
+  -- Kauffehler: trotzdem kaufen mit Rueckfrage
   local asked
   Peon.UI.Confirm = function(text, yes, _, fn) asked = { text = text, fn = fn } end
   local started
   C_AuctionHouse = { StartCommoditiesPurchase = function(i, q) started = { i, q } end, ConfirmCommoditiesPurchase = function() end }
   B.buying = nil
-  B.Refresh()
-  rows = B.itemList:GetItems()
   check(select(2, col.button(rows[1])) == true, "0.191: Knopf am Auktionshaus aktiv")
   check(B.BuyRow(rows[1]) == false, "0.191: Herstellen kauft nie ohne Rueckfrage")
   check(B.OrderAct(rows[1]) and asked and asked.text:find("1", 1, true) and not started, "0.191: Rueckfrage vor dem Kauf")
   asked.fn()
   check(started and started[1] == 6001 and started[2] == 1, "0.191: kauft die Menge zum Herstellen")
   B.buying = nil
+  ns.Scan.ahOpen = false
+  check(select(2, col.button(rows[1])) == false, "0.191: Knopf gesperrt ausserhalb des Auktionshauses")
+  ns.Scan.ahOpen = true
+  B.RowClick(rows[2], "LeftButton")
+  check(O.List()[1].folds == nil, "0.195: wieder zugeklappt, Vorgabe")
   check(O.OnPurchase(6001, 6) == 6, "0.191: Kauf fuer Herstellen und Rest verbucht")
   p = O.Plan()
   check(p.rows[2].need == 0 and p.rows[2].done and p.rows[3] == nil, "0.191: gekauft, nichts mehr herzustellen")
   mod.char.orderWays = {}
-  -- Hinweis Kaufen ist guenstiger, Anzeige links
-  PRICE[6001] = 50
   B.Refresh()
   rows = B.itemList:GetItems()
-  check(rows[1].cheaper and rows[1].how == "craft" and rows[1].name:find("GoldIcon", 1, true), "0.191: Muenze, wenn Kaufen guenstiger ist")
   local tip0 = {}
   local keepTip0 = ns.Window.ShowItemTooltip
   ns.Window.ShowItemTooltip = function(_, _, fn) fn({ AddLine = function(_, t) tip0[#tip0 + 1] = t end }) end

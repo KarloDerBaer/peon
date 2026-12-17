@@ -553,6 +553,10 @@ function B.OrderRows()
             r.name = (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. r.name
             r.best = r.cost
             r.live = true
+        elseif r.kind == "note" then
+            -- ab 0.195: Zeile "Kauf guenstiger als Herstellung" unter einer Zutat, klappt deren Zutaten auf und zu
+            local save = (Num(r.save) and Num(r.qty)) and (" " .. GREY .. L.ORD_NOTE_SAVE:format(Money(r.save * r.qty)) .. "|r") or ""
+            r.name = B.Indent(r.depth) .. (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. GOLD .. L.ORD_NOTE_CHEAPER .. "|r" .. save
         else
             local nm = ns.Data.ItemName(r.key, e) or ns.GetItemInfo(r.key) or ("#" .. tostring(r.key))
             r.lname = W.Lower(nm)
@@ -565,7 +569,7 @@ function B.OrderRows()
                 -- guenstiger ist. Ein Knopf kauft trotzdem (Kauffehler bis 0.189).
                 -- ab 0.192 (Nach Rezept 3): ohne Rezeptzeile, die Zutaten beginnen ganz links. Ab 0.194 ohne
                 -- "(herstellen)", das zeigt der Haken in der Spalte Selbst
-                r.name = B.Indent(r.depth) .. (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) .. nm
+                r.name = B.Indent(r.depth) .. ((not r.cheaper) and (r.fold and B.FOLD_CLOSED or B.FOLD_OPEN) or "") .. nm
                     .. (r.cd and (" " .. B.CD_ICON) or "") .. (r.cheaper and (" " .. B.CHEAP_ICON) or "")
                 r.best, r.bestVendor, r.live = r.cost, false, true
                 r.cdText = B.CraftCdText(r)
@@ -591,7 +595,7 @@ end
 
 -- ab 0.194: Spalte Fehlt als "fehlt von gebraucht", blaues + wenn etwas unterwegs ist oder bei Twinks liegt
 function B.NeedText(r)
-    if not r then return "" end
+    if not (r and r.kind == "mat") then return "" end
     local need, wish = tonumber(r.need) or 0, tonumber(r.wish) or 0
     local t = L.ORD_NEED_OF:format(need, wish)
     local more = (Num(r.way) and r.way > 0) or (Num(r.alt) and r.alt > 0)
@@ -603,7 +607,7 @@ end
 -- ab 0.194: Haken Selbst in der Zeile. nil = kein Haken (nicht herstellbar oder Rest wegen Abklingzeit)
 function B.SelfCheck(r)
     if not (r and r.kind == "mat" and r.canCraft and not r.part) then return nil end
-    return r.how == "craft"
+    return r.how == "craft" or r.cheapBuy == true   -- ab 0.195: Kauf statt Herstellen laesst den Haken an
 end
 
 function B.SetSelf(r, on)
@@ -619,7 +623,12 @@ function B.Indent(depth) return string.rep(B.ORD_INDENT, math.max(0, (tonumber(d
 B.PRICE_COLOR = { cheap = "|cff60e060", normal = "|cffffffff", expensive = "|cffff4040" }
 function B.PriceText(r)
     if not r or r.kind ~= "mat" then return "" end
-    if r.how == "craft" then return r.cdText or "" end
+    if r.how == "craft" then
+        if r.cheaper and Num(r.buyUnit) and Num(r.craftQty) and r.craftQty > 0 then   -- ab 0.195: Kauf statt Herstellen
+            return GREY .. Money(r.buyUnit * r.craftQty) .. "|r"
+        end
+        return r.cdText or ""
+    end
     if (r.need or 0) <= 0 then
         if (r.alt or 0) > 0 then return "|cff66bbff" .. L.ORD_PRICE_ALTS .. "|r" end
         return GREY .. L.ORD_CELL_DONE .. "|r"
@@ -669,10 +678,12 @@ function B.CraftCdText(r)
 end
 
 -- ab 0.191: Knopf einer Herstellen-Zeile: trotzdem kaufen (mit Rueckfrage), was hergestellt werden soll
+-- ab 0.195 (KarloDerBaer 17.12.2026): nur wenn Kaufen guenstiger ist, und dann mit "Kaufen". Ist Herstellen
+-- guenstiger, kein Knopf (kaufen geht dann ueber den Haken Selbst).
 function B.CraftCell(r)
-    if (r.need or 0) <= 0 or (r.craftQty or 0) <= 0 then return "", nil, nil end
+    if (r.need or 0) <= 0 or (r.craftQty or 0) <= 0 or not r.cheaper then return "", nil, nil end
     local col = AHOpen() and GOLD or GREY
-    return col .. L.ORD_CELL_CRAFTBUY .. "|r", "craftbuy", L.ORD_BTN_CRAFTBUY   -- ab 0.192 kurz: Trotzdem
+    return col .. L.ORD_CELL_CRAFTBUY .. "|r", "craftbuy", L.ORD_BTN_BUY_S   -- mit Rueckfrage, Herstellen ist geplant
 end
 
 -- Was ein Klick kaufen wuerde: { qty, cost, commodity, auctionID, price }, nil ohne Abfrage. Ab 0.189 ohne Preisgrenze:
@@ -1840,6 +1851,7 @@ function B.OverFoldAt(depth) return B.OverColumn(1, B.FOLD_W + (tonumber(depth) 
 
 -- ab 0.189: Zutaten eines Rezepts auf- oder zuklappen, ab 0.191 auch eines Zwischenprodukts
 function B.ToggleFold(r)
+    if r and r.kind == "note" then return ns.Orders.SetFoldPath(r.order, r.path, not r.fold, true) end   -- ab 0.195
     if r and r.kind == "mat" and r.how == "craft" and r.path then return ns.Orders.SetFoldPath(r.order, r.path, not r.fold) end
     if not (r and r.kind == "order") then return false end
     return ns.Orders.SetFold(r.order, not r.fold)
@@ -1884,7 +1896,7 @@ function B.CraftInfoText(r)
             lines[#lines + 1] = GREY .. L.ORD_CD_NEXT:format(date("%H:%M", r.nextReady)) .. "|r"
         end
     end
-    if r.cheaper and r.how == "craft" and Num(r.saveUnit) then
+    if r.cheaper and (r.how == "craft" or r.cheapBuy) and Num(r.saveUnit) then
         local n = math.max(1, tonumber(r.craftQty) or tonumber(r.need) or 1)
         lines[#lines + 1] = GOLD .. L.ORD_CHEAPER:format(Money(r.saveUnit * n)) .. "|r"
     end
@@ -1959,7 +1971,13 @@ function B.RowTooltip(row, r)
         if r.kind == "mat" and r.act == "buy" and r.plan and r.plan.qty > 0 then
             GT:AddLine(L.ORD_TIP_BUYS:format(r.plan.qty, Money(r.plan.cost)), 1, 0.82, 0, true)
         end
-        if Num(r.way) and r.way > 0 then GT:AddLine(L.BUY_TIP_WAY:format(r.way), 0.6, 0.9, 1, true) end
+        if Num(r.way) and r.way > 0 then
+            GT:AddLine(L.BUY_TIP_WAY:format(r.way), 0.6, 0.9, 1, true)
+            -- ab 0.195: wann gekauft (Kaeufe des Auktionshauses kommen per Post)
+            local w = r.kind == "mat" and ns.Orders.Ways()[r.key]
+            local t = type(w) == "table" and type(w.way) == "table" and tonumber(w.way.t)
+            if t then GT:AddLine(L.ORD_TIP_WAY_AT:format(date("%d.%m. %H:%M", t)), 0.6, 0.9, 1, true) end
+        end
         if r.vendorP then GT:AddLine(L.BUY_TIP_VENDOR:format(Money(r.vendorP)), 0.4, 0.73, 1) end
         if r.done then GT:AddLine(L.BUY_TIP_DONE, 0.7, 0.7, 0.7, true) end
         if r.kind == "mat" and Num(r.total) and r.total ~= r.wish then GT:AddLine(L.ORD_TIP_TOTAL:format(r.total), 0.85, 0.85, 0.85, true) end
@@ -1979,8 +1997,13 @@ function B.RowTooltip(row, r)
             return
         end
         if r.canCraft and not r.part then
-            GT:AddLine(L.ORD_TIP_CAN:format(who), 0.4, 0.9, 0.4, true)
-            GT:AddLine(L.ORD_TIP_SELF_OFF, 0.6, 0.6, 0.6, true)   -- ab 0.194: Haken in der Spalte Selbst
+            if r.cheapBuy then   -- ab 0.195: Kauf statt Herstellen, Beruf und Abklingzeit wie bei Herstellen
+                for line in B.CraftInfoText(r):gmatch("[^\n]+") do GT:AddLine(line, 0.7, 0.7, 0.7, true) end
+                GT:AddLine(L.ORD_NOTE_TIP_CLOSED, 0.6, 0.6, 0.6, true)
+            else
+                GT:AddLine(L.ORD_TIP_CAN:format(who), 0.4, 0.9, 0.4, true)
+                GT:AddLine(L.ORD_TIP_SELF_OFF, 0.6, 0.6, 0.6, true)   -- ab 0.194: Haken in der Spalte Selbst
+            end
         end
         GT:AddLine(L.BUY_TIP_DOUBLE, 0.6, 0.6, 0.6, true)
     end)
@@ -2280,6 +2303,10 @@ end
 -- Einkaufen, Rechtsklick das Menue des Gegenstands
 function B.RowClick(r, button, owner)
     if not r then return end
+    if r.kind == "note" then   -- ab 0.195: Zeile Kauf guenstiger klappt bei jedem Klick
+        if button ~= "RightButton" then B.clickKey = nil; mod:Call("Einkaufsliste", B.ToggleFold, r) end
+        return
+    end
     if button == "RightButton" then ns.Go.Menu(r, owner or B.panel); return end
     if not B.OrdersOn() and B.OverDelete() then B.clickKey = nil; mod:Call("Einkaufsliste", B.DeleteRow, r); return end
     if r.act and B.OverColumn(B.BUY_COL) then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r); return end   -- ab 0.185, 0.189
@@ -2296,6 +2323,15 @@ end
 
 function B.RowEnter(row, r)
     if not r then return end
+    if r.kind == "note" then
+        if GameTooltip then
+            GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L.ORD_NOTE_CHEAPER, 1, 0.82, 0)
+            GameTooltip:AddLine(r.fold and L.ORD_NOTE_TIP_CLOSED or L.ORD_NOTE_TIP_OPEN, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+        return
+    end
     if not B.OrdersOn() and B.OverDelete() and GameTooltip then
         GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
         GameTooltip:SetText(L.BUY_DEL_TIP, 1, 0.82, 0)
