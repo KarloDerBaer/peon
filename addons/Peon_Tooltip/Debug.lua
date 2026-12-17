@@ -97,7 +97,9 @@ local function Geo(tt)
     local ok, l, r, t, w = pcall(function() return tt:GetLeft(), tt:GetRight(), tt:GetTop(), tt:GetWidth() end)
     if not ok then return "err" end
     local shown = tt.IsShown and tt:IsShown()
-    return ("%s L%s R%s T%s W%s n%s"):format(shown and "an" or "aus", N(l), N(r), N(t), N(w), N(tt.NumLines and tt:NumLines()))
+    local a = tt.GetAlpha and tt:GetAlpha()
+    return ("%s L%s R%s T%s W%s n%s A%s"):format(shown and "an" or "aus", N(l), N(r), N(t), N(w), N(tt.NumLines and tt:NumLines()),
+        type(a) == "number" and not IsSecret(a) and ("%.1f"):format(a) or N(a))
 end
 
 local function Anchor(tt)

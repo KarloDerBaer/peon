@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.7
+
+Kurz: Der Tooltip eines Gegenstands bleibt im Berufsfenster beim Öffnen wirklich unsichtbar, bis er an seiner endgültigen Stelle steht.
+
+- 0.8.7 (17.12.2026, Fehler von KarloDerBaer: mit 0.8.6 springt es weiter, die Aufnahme zeigt die erwartete Lage, die Vergleiche wechseln im zweiten oder dritten Bild die Seite):
+  - **Behoben (vermutete Ursache):** `Show` setzt die Alpha eines Tooltips wieder auf 1. Das Berufsfenster ruft `Show` in jedem Bild auf, darum wirkte das Verbergen aus 0.8.6 nur bis zum nächsten Neuaufbau. Jetzt wird die Alpha während des Wartens nach jedem `Show` und `SetShown` von Tooltip und Vergleichs-Tooltips neu auf 0 gesetzt.
+  - **Geändert, `/ttp vergleich`:** schreibt zu jedem Tooltip auch die Alpha mit (`A0.0` bis `A1.0`).
+  - Tests: `test_tooltip_items.lua` Abschnitt 20 ergänzt.
+
 ## 0.8.6
 
 Kurz: Der Tooltip eines Gegenstands erscheint im Berufsfenster gleich an seiner endgültigen Stelle, die Vergleichs-Tooltips springen nicht mehr von einer Seite auf die andere.
