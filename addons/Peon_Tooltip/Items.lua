@@ -986,7 +986,10 @@ mod:On("LOGIN", function()
     end
     if TDP.AddTooltipPostCall and Enum.TooltipDataType.Item then
         TDP.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data)
-            if tracked(tt) then OnItemPost(tt, data) end
+            if tracked(tt) then
+                OnItemPost(tt, data)
+                if ns.VgNote then ns.VgNote("Peon", tt) end
+            end
         end)
     end
 end)

@@ -2,6 +2,13 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.8.2
+
+Kurz: Neuer Befehl /ttp vergleich. Er zeichnet für die Fehlersuche 3 Sekunden lang auf, wo Gegenstands- und Vergleichs-Tooltips stehen.
+
+- 0.8.2 (17.12.2026, Fehler von KarloDerBaer: der Tooltip im Berufsfenster springt mit 0.8.1 weiter, zwei Screenshots zeigen ihn an zwei Stellen etwa 310 Punkte auseinander):
+  - **Neu, `/ttp vergleich`** (`Debug.lua`): schreibt 3 Sekunden lang je Bild mit, wo `GameTooltip` und die Vergleichs-Tooltips stehen, dazu jeden Aufruf von `SetRecipeResultItem`, `Show`, `SetOwner`, `SetAnchorType` und `TooltipComparisonManager:AnchorShoppingTooltips` sowie das Ordnen durch Peon_Tooltip. Höchstens 600 Einträge in `vgLog`, gespeichert nach `/reload`. Die Haken werden erst beim ersten Aufruf gesetzt.
+
 ## 0.8.1
 
 Kurz: Der Tooltip eines Gegenstands springt im Berufsfenster nicht mehr hin und her, wenn daneben Vergleichs-Tooltips offen sind.
