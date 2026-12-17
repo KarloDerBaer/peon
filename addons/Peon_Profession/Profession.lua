@@ -1,13 +1,15 @@
 -- Peon_Profession - Profession.lua
--- Berufe: Guide zum Leveln mit Preisen und Einkaufsliste von Peon Broker (Konzept
+-- Berufe: Hilfe beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten, mit Preisen von Peon Broker (Konzept
 -- docs/konzepte/profession/Peon_Profession_Konzept.md). Anmeldung beim Kern, Einstellungen, Berufe des Charakters.
+-- Ab 0.12.0 (KarloDerBaer, 17.12.2026) ohne die Guides zum Leveln (Guide, Route, Material, Verlauf, Leiste am
+-- Berufsfenster, Meilensteine, Messungen). Ihre gespeicherten Werte bleiben ungenutzt liegen.
 --
 -- Ab 0.5.0 Reiter Codex (Codex.lua) und Sammelstellen (Gather.lua), Konzept docs/konzepte/profession/Peon_Profession_Codex.md.
 -- Ab 0.7.0 Alt + Klick in der Tasche: Entzaubern und Schlossknacken (AltClick.lua).
 --
 -- Schnittstelle fuer andere Module (nur lesend):
 --   mod:Professions()      -> { { key, name, icon, skill, max } } Berufe des eingeloggten Charakters
---   mod:Step(key, skill)   -> Schritt der Route fuer diese Stufe (Tabelle aus Routes.lua) oder nil
+--   mod:Step(key, skill)   -> immer nil (ab 0.12.0, frueher Schritt der Route des Guides)
 --   mod:CraftTooltip(id)   -> Text Material und Gewinn fuer ein erlerntes Rezept (ab 0.2.0, fuer Brokers Tooltip)
 --   mod:RecipeFor(id)      -> Rezept fuer einen Gegenstand aus den Rezepten aller eigenen Charaktere (ab 0.10.0, Broker)
 
@@ -26,18 +28,13 @@ local mod = Peon:NewModule(ADDON_NAME, {
     title    = "Profession",
     db       = "PeonProfessionDB",
     charDB   = "PeonProfessionCharDB",
-    charKeys = { sel = true, known = true, skills = true, target = true },
+    charKeys = { sel = true, known = true },   -- skills und target (Guide, bis 0.11.0) bleiben ungenutzt gespeichert
     defaults = {
         minimapShow  = true,
         minimapAngle = 215,
         windowPos    = {},
-        windowTab    = "guide",  -- ab 0.2.0: guide, route, mats
         showAll      = false,    -- ab 0.2.0: auch nicht gelernte Berufe in der Liste
-        craftBar     = true,
         titleButton  = true,     -- ab 0.2.0: Knopf in der Titelleiste des Berufsfensters
-        histDays     = 30,       -- ab 0.4.0: Zeitraum im Reiter Verlauf (7, 14, 30, 90)
-        stepSound    = true,     -- ab 0.4.1: Ton und Chatzeile, wenn das Rezept des Guides wechselt
-        stepSoundKey = "ready",  -- ab 0.4.1: ready, raid, tell, levelup
         codexMode    = "recipes", -- ab 0.5.0: Reiter Codex, Seite recipes oder farm
         codexGroup   = "all",     -- ab 0.5.0: Farming, Gruppe all, mining, herbs, fish
         nodes        = {},   -- ab 0.5.0: [uiMapID] = { Sammelstellen } (Gather.lua)
@@ -46,14 +43,9 @@ local mod = Peon:NewModule(ADDON_NAME, {
         sold         = {},   -- ab 0.5.0: [Beruf][itemID] = Rezepte beim Haendler gesehen
         npcs         = {},   -- ab 0.5.0: [npcID] = Ort von Lehrern und Haendlern
         friends      = {},   -- ab 0.6.0: [Name klein] = Rezepte von Freunden und Gilde (Friends.lua)
-        colors       = {},   -- [recipeID] = { [0..3] = { von, bis } }  gemessene Farben (Measure.lua)
-        ups          = {},   -- [recipeID] = { von, bis }               Stufen, bei denen dieses Rezept Punkte gab
         sel          = 0,    -- je Charakter: zuletzt gewaehlter Beruf (Skill-Linie)
         known        = {},   -- je Charakter: [Beruf] = { [recipeID] = { out, n, m = { id, q, ... }, c } }
-        skills       = {},   -- je Charakter: [Beruf] = letzte bekannte Stufe (Messung der Punkte)
-        target       = {},   -- je Charakter (ab 0.2.0): [Beruf] = Zielstufe
         -- Berufsfenster (ab 0.2.0, vorher Peon_Broker ab 0.39): Gewinn in der Rezeptliste, Block unter den Reagenzien
-        craftGuideMark = true,   -- Rezept des Guides mit gruenem Pfeil
         craftList    = true,     -- Gewinn rechts in der Rezeptliste
         craftListWhich = "all",  -- welche Rezepte: all, profit, top3, top5, top10
         craftListMode = "money", -- Betrag oder Prozent vom Material (pct)
@@ -72,11 +64,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         altLog       = {},       -- ab 0.8.2: Aufzeichnung Alt + Klick im Handel und Sperren (/prof altklick)
     },
     ranges   = { minimapAngle = { 0, 359, 1 } },
-    choices  = { windowTab = { guide = true, route = true, mats = true, history = true, codex = true },   -- history ab 0.4.1, codex ab 0.5.0
-                 codexMode = { recipes = true, farm = true },
+    choices  = { codexMode = { recipes = true, farm = true },
                  codexGroup = { all = true, mining = true, herbs = true, fish = true },
-                 histDays = { [7] = true, [14] = true, [30] = true, [90] = true },
-                 stepSoundKey = { ready = true, raid = true, tell = true, levelup = true },
                  craftListWhich = { all = true, profit = true, top3 = true, top5 = true, top10 = true },
                  craftListMode = { money = true, pct = true } },
     -- Einstellungen des Berufsfensters einmal aus Peon_Broker uebernehmen (bis Broker 0.94 dort)
@@ -91,7 +80,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         end
         acc.craftMigrated = true
     end,
-    keepOnReset = { windowPos = true, colors = true, ups = true, sel = true, known = true, skills = true, target = true,
+    keepOnReset = { windowPos = true, sel = true, known = true,
                     craftMigrated = true, nodes = true, recipes = true, teach = true, sold = true, npcs = true, friends = true,
                     altLog = true },
     slash    = { "/prof" },
@@ -99,8 +88,6 @@ local mod = Peon:NewModule(ADDON_NAME, {
         cmd = (cmd or ""):lower()
         if cmd == "optionen" or cmd == "options" or cmd == "config" then
             m:OpenOptions()
-        elseif cmd == "messungen" or cmd == "measure" then
-            ns.Measure.Report()
         elseif cmd == "pruefen" or cmd == "check" then
             ns.Craft.Probe()
         elseif cmd == "vergessen" or cmd == "forget" then   -- ab 0.4.1
@@ -186,12 +173,45 @@ function ns.ReadProfessions()
 end
 
 function mod:Professions() return ns.ReadProfessions() end
-function mod:Step(key, skill) return ns.Guide and ns.Guide.StepAt(key, skill) end
+-- Ab 0.12.0 ohne Guide: kein Schritt mehr. Bleibt, damit aeltere Aufrufer keinen Fehler bekommen.
+function mod:Step() return nil end
 -- Ab 0.2.0 (fuer den Tooltip von Peon_Broker): "Material 1g 20s · Gewinn +35s" fuer ein erlerntes Rezept, sonst nil
 function mod:CraftTooltip(itemID) return ns.Craft and ns.Craft.TooltipText(itemID) end
 -- Ab 0.10.0 (fuer Peon_Broker, Auftraege): Rezept fuer einen Gegenstand aus den Rezepten aller eigenen Charaktere
 -- { r, out, n, m = { [id] = Menge }, o, by = { Namen }, prof, mine } oder nil (Codex.lua)
 function mod:RecipeFor(itemID) return ns.Codex and ns.Codex.RecipeFor(itemID) end
+
+-- Erlernte Rezepte des Berufs (aus dem Berufsfenster, je Charakter). Ab 0.12.0 hier statt in Guide.lua
+function ns.Known(key)
+    local k = mod.db.known
+    return type(k) == "table" and type(k[key]) == "table" and k[key] or {}
+end
+
+-- Material je Herstellung als Liste { { id, q } } aus { m = { id, q, ... } }
+function ns.MatsOf(rec)
+    local m = type(rec) == "table" and rec.m
+    local out = {}
+    if type(m) ~= "table" then return out end
+    for i = 1, #m - 1, 2 do
+        if type(m[i]) == "number" and type(m[i + 1]) == "number" then out[#out + 1] = { id = m[i], q = m[i + 1] } end
+    end
+    return out
+end
+
+-- Name und Symbol eines Rezepts (Gegenstand bevorzugt, sonst Zauber)
+function ns.RecipeName(item, spell, rec)
+    local name, q
+    if item then name, q = ns.ItemName(item) end
+    if not name and spell then name = ns.SpellName(spell) end
+    if not name and type(rec) == "table" then name = rec.name end
+    return name or ("#" .. tostring(item or spell or "?")), q
+end
+
+function ns.RecipeIcon(item, spell)
+    if item then return ns.ItemIcon(item) end
+    if spell then return ns.SpellIcon(spell) end
+    return "Interface\\Icons\\INV_Misc_QuestionMark"
+end
 
 -- Geld: "1g 20s 5c" (mit Muenzbildern, wenn das Spiel sie kennt)
 function ns.Money(c)

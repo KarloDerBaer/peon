@@ -12,6 +12,15 @@ Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, 
 - **Alt+Shift+Doppelklick flüstert in der zweiten Sprache**, eigene Sprachen kommen gleich mit (KarloDerBaer).
 - **Namen in fremder Sprache bringt Warhorn selbst mit** (Claude): Das Spiel liefert Klassen und Aktivitäten nur in seiner eigenen Sprache. Englische Aktivitäten entstehen aus einer einmal gesammelten Liste der IDs (S0).
 
+## 17.12.2026: Guides aus Peon_Profession entfernt (Profession 0.12.0)
+
+- **Die Guides zum Leveln der Berufe fallen weg** (KarloDerBaer): Nach dem Leveln mehrerer Berufe taugen sie wenig, und mit neuen Rezepten ändern sie sich dauernd. Profession hilft künftig beim Herstellen, Einkaufen, Ansehen und Finden von Rezepten.
+- **Rezepte und Sammelgebiete der Routen bleiben als Daten für den Codex** (KarloDerBaer, auf Rückfrage von Claude): `CodexData.lua` statt `Routes.lua`, ohne Mengen und Reihenfolge zum Leveln. Der Codex bleibt so vollständig wie vorher.
+- **Reiter Material und Verlauf fallen mit weg** (KarloDerBaer): Beide rechneten über den Plan des Guides bis zur Zielstufe. Das Fenster Peon Berufe zeigt nur noch den Codex, ohne Reiter.
+- **Messungen fallen weg** (KarloDerBaer): Farben und Punkte je Rezept (`colors`, `ups`) und `/prof messungen` dienten nur dem Vergleich mit den Routen. Das Lesen der erlernten Rezepte bleibt.
+- **Gespeicherte Daten bleiben liegen** (Vorgabe Mastersession): Zielstufen, Messungen und Einstellungen der Guides werden nicht gelöscht, nur nicht mehr genutzt, wie bei den entfernten Broker-Paketen.
+- **`mod:Step` bleibt und liefert nil** (Claude): Kein anderes Modul nutzt es, ein Aufruf aus einem älteren Stand führt so nicht zu einem Fehler.
+
 ## 16.12.2026: Peon_Tribute ins Release (0.4.0)
 
 - **Tribute kommt mit der nächsten Vorabversion in den Kanal Test** (KarloDerBaer). `local` in `scripts/release.json` entfällt, T1 bis T4 sind umgesetzt.

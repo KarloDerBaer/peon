@@ -6,8 +6,9 @@
 --   Wert          = Zeile 1 des Broker-Tooltips fuer das Ergebnis (broker:ItemValue).
 --   Gewinn        = Wert - Materialkosten.
 -- Preise kommen von Peon_Broker (BuyPrice, AhPrice, ItemValue), ohne Broker bleibt der Block leer. Die erlernten
--- Rezepte liest Measure.lua (mod.db.known). Ab 0.2.0 neu: das Rezept des Guides bekommt in der Rezeptliste einen
--- gruenen Pfeil links, das beste Rezept eine Goldmuenze vor dem Gewinn (statt des goldenen Strichs).
+-- Rezepte liest Measure.lua (mod.db.known). Ab 0.2.0 neu: das beste Rezept bekommt in der Rezeptliste eine
+-- Goldmuenze vor dem Gewinn (statt des goldenen Strichs). Den gruenen Pfeil am Rezept des Guides gibt es ab 0.12.0
+-- mit den Guides nicht mehr.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -376,6 +377,8 @@ function C.Init()
     -- Vorrat geaendert: neu rechnen (beim naechsten Takt, nur bei offenem Fenster)
     pcall(mod.RegisterEvent, mod, "BAG_UPDATE_DELAYED", function() if C.Frame() then C.dirty = true end end)
     pcall(mod.RegisterEvent, mod, "TRADE_SKILL_CLOSE", function() C.selected = nil; if C.box then C.box:Hide() end end)
+    -- ab 0.12.0: Name eines Materials nachgeladen (C.MatLabel)
+    pcall(mod.RegisterEvent, mod, "GET_ITEM_INFO_RECEIVED", function(_, id, ok) C.OnItemInfo(id, ok) end)
     -- gewaehltes Rezept (Retail-Fenster): Ereignis der Rezeptliste
     local reg = rawget(_G, "EventRegistry")
     if type(reg) == "table" and reg.RegisterCallback then
@@ -584,7 +587,7 @@ function C.ListText(c)
 end
 
 ---------------------------------------------------------------------------
--- Rezeptliste: Gewinn rechts in der Zeile, goldener Strich am besten Rezept
+-- Rezeptliste: Name nach Gewinn gefaerbt, Betrag beim Ueberfahren (ab 0.12.0), Goldmuenze am besten Rezept
 ---------------------------------------------------------------------------
 C.deco = setmetatable({}, { __mode = "k" })   -- Zeile -> { fs, bar } (nichts in Blizzards Tabellen schreiben)
 
@@ -612,26 +615,92 @@ local function RowRecipeID(row)
 end
 C.RowRecipeID = RowRecipeID
 
--- Ab Peon_Profession 0.2.0 (Wahl KarloDerBaer 14.11.2026): Rezept des Guides mit gruenem Pfeil links neben der
--- Zeile (im Einzug der Rezeptliste, Blizzards Pfeile fuer Punkte bleiben frei), bestes Rezept mit Goldmuenze direkt
--- vor dem Gewinn rechts in der Zeile.
-C.ARROW = "Interface\\AddOns\\Peon_Profession\\Media\\guide_arrow.tga"
+-- Ab Peon_Profession 0.2.0 (Wahl KarloDerBaer 14.11.2026): bestes Rezept mit Goldmuenze direkt vor dem Gewinn
+-- rechts in der Zeile. Der gruene Pfeil am Rezept des Guides ist ab 0.12.0 entfernt.
 C.COIN = "Interface\\MoneyFrame\\UI-GoldIcon"
-C.ARROW_SIZE, C.COIN_SIZE = 10, 12
+C.COIN_SIZE = 12
 
--- Rezept des Guides im offenen Beruf (das, was "Jetzt" zeigt, auch ein Ersatz), nil ohne Route
-function C.GuideRecipe()
-    if not (ns.Measure and ns.Guide) then return nil end
-    local key, skill = ns.Measure.OpenProfession()
-    if not key or not skill then return nil end
-    local step, i = ns.Guide.CraftStepAt(key, skill)   -- ab 0.4.0: beim Bergbau das Verhuetten
-    local v = step and ns.Guide.View(key, step, skill, i)
-    if not v or v.gather then return nil end
-    local _, rid = ns.Guide.Active(v)
-    return rid
+-- Ab 0.12.0 (Wahl KarloDerBaer 17.12.2026): Der Gewinn steht nicht mehr dauerhaft rechts in der Zeile, wo er lange
+-- Namen ueberdeckte. Stattdessen ist der Rezeptname eingefaerbt (gruen Gewinn, rot Verlust, orange: Material zu
+-- verkaufen bringt mehr), der Betrag erscheint nur, solange die Maus ueber der Zeile ist. Dann endet der Name vor dem
+-- Betrag mit "...". Welche Rezepte Farbe und Betrag bekommen, bestimmen die Einstellungen wie bisher (C.ListText).
+-- Farbe des Rezeptnamens oder nil (Blizzards Farbe bleibt)
+function C.NameColor(c)
+    if type(c) ~= "table" or not c.profit then return nil end
+    if c.sellBetter then return 1, 0.6, 0.2 end
+    if c.profit > 0 then return 0.38, 0.88, 0.38 end
+    if c.profit < 0 then return 1, 0.25, 0.25 end
+    return nil
 end
 
-function C.DecorateRow(row)
+local function Label(row)
+    local l = rawget(row, "Label")
+    if type(l) == "table" and (type(l.SetVertexColor) == "function" or type(l.SetTextColor) == "function") then return l end
+    return nil
+end
+
+-- Blizzard faerbt den Namen ueber die Vertex-Farbe (SetLabelFontColors), darum hier genauso, sonst die Textfarbe
+local function SetColor(l, r, g, b)
+    if type(l.SetVertexColor) == "function" then l:SetVertexColor(r, g, b) else l:SetTextColor(r, g, b) end
+end
+local function GetColor(l)
+    local fn = type(l.SetVertexColor) == "function" and l.GetVertexColor or l.GetTextColor
+    if type(fn) ~= "function" then return nil end
+    local ok, r, g, b = pcall(fn, l)
+    if ok and type(r) == "number" then return { r, g, b } end
+    return nil
+end
+
+-- Blizzards Farbe des Namens wiederherstellen (eigene Methode der Zeile, sonst die gemerkte Farbe)
+local function ResetColor(row, d)
+    local l = Label(row)
+    if not (l and d.colored) then return end
+    d.colored = false
+    if type(row.SetLabelFontColors) == "function" and type(row.GetLabelColor) == "function" then
+        local ok, col = pcall(row.GetLabelColor, row)
+        if ok and type(col) == "table" and pcall(row.SetLabelFontColors, row, col) then return end
+    end
+    if d.orig then SetColor(l, d.orig[1], d.orig[2], d.orig[3]) end
+end
+
+local function ApplyColor(row, d)
+    local l = Label(row)
+    if not l then return end
+    if d.r then
+        if not d.colored then d.orig = GetColor(l) end
+        SetColor(l, d.r, d.g, d.b)
+        d.colored = true
+    else
+        ResetColor(row, d)
+    end
+end
+
+-- Name vor dem Betrag enden lassen (nur waehrend die Maus darueber ist), danach die alte Breite zurueck
+local function FitLabel(row, d)
+    local l = Label(row)
+    if not (l and l.GetRight and l.GetWidth and l.SetWidth and d.fs.GetLeft) then return end
+    if d.hover and d.fs:IsShown() then
+        local ok, lr, fl, lw = pcall(function() return l:GetRight(), d.fs:GetLeft(), l:GetWidth() end)
+        if ok and type(lr) == "number" and type(fl) == "number" and type(lw) == "number" and lr > fl - 4 then
+            d.labelW = d.labelW or lw
+            l:SetWidth(math.max(20, lw - (lr - fl) - 6))
+        end
+    elseif d.labelW then
+        l:SetWidth(d.labelW)
+        d.labelW = nil
+    end
+end
+
+local function HoverHooks(row, d)
+    if d.hooked or type(row.HookScript) ~= "function" then return end
+    d.hooked = true
+    -- HookScript laeuft nach Blizzards Skript, das die Farbe des Namens beim Ueberfahren selbst setzt
+    row:HookScript("OnEnter", function(self) d.hover = true; mod:Call("Berufe", C.DecorateRow, self) end)
+    row:HookScript("OnLeave", function(self) d.hover = false; mod:Call("Berufe", C.DecorateRow, self) end)
+end
+
+-- fresh = true: das Spiel hat die Zeile gerade neu belegt (Farbe und Breite des Namens sind wieder seine)
+function C.DecorateRow(row, fresh)
     local id = RowRecipeID(row)
     -- Rezept in der Liste, das wir noch nicht gelesen haben (anderer Beruf, Liste kam spaeter): nachlesen.
     -- Ab 0.8.1 je Rezept nur einmal, bis das Fenster neu aufgeht (C.asked). Meldet das Spiel ein Rezept der Liste beim
@@ -645,10 +714,9 @@ function C.DecorateRow(row)
     local c = out and C.calc and C.calc[out]
     local text = c and C.ListText(c) or nil
     local best = c ~= nil and out == C.best and IsOn("craftList") and IsOn("craftListBest")
-    local guide = id ~= nil and id == C.guideID and IsOn("craftGuideMark")
     local d = C.deco[row]
     if not d then
-        if not text and not best and not guide then return end
+        if not text and not best then return end
         d = {}
         d.fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         d.fs:SetPoint("RIGHT", row, "RIGHT", -8, 0)
@@ -656,19 +724,20 @@ function C.DecorateRow(row)
         d.coin = row:CreateTexture(nil, "OVERLAY")
         d.coin:SetSize(C.COIN_SIZE, C.COIN_SIZE)
         d.coin:SetTexture(C.COIN)
-        d.arrow = row:CreateTexture(nil, "OVERLAY")
-        d.arrow:SetSize(C.ARROW_SIZE, C.ARROW_SIZE)
-        d.arrow:SetPoint("RIGHT", row, "LEFT", -1, 0)
-        d.arrow:SetTexture(C.ARROW)
-        d.arrow:SetVertexColor(0.55, 0.81, 0.3)
         C.deco[row] = d
     end
-    d.fs:SetText(text or "")
-    d.fs:SetShown(text ~= nil)
+    if fresh then d.colored, d.labelW = false, nil end
+    HoverHooks(row, d)
+    local show = text ~= nil and d.hover == true
+    d.fs:SetText(show and text or "")
+    d.fs:SetShown(show)
     d.coin:ClearAllPoints()
-    if text ~= nil then d.coin:SetPoint("RIGHT", d.fs, "LEFT", -3, 0) else d.coin:SetPoint("RIGHT", row, "RIGHT", -8, 0) end
+    if show then d.coin:SetPoint("RIGHT", d.fs, "LEFT", -3, 0) else d.coin:SetPoint("RIGHT", row, "RIGHT", -8, 0) end
     d.coin:SetShown(best and true or false)
-    d.arrow:SetShown(guide and true or false)
+    d.r, d.g, d.b = nil, nil, nil
+    if text ~= nil then d.r, d.g, d.b = C.NameColor(c) end
+    ApplyColor(row, d)
+    FitLabel(row, d)
 end
 
 function C.DecorateList()
@@ -848,12 +917,34 @@ function C.CreateBlock(form)
     b.head.src:SetText(GREY .. L.CRAFT_COL_SRC .. "|r")
     b.head.cost:SetText(GREY .. L.CRAFT_COL_COST .. "|r")
     b.head.sell:SetText(GREY .. L.CRAFT_COL_SELL .. "|r")
+    -- ab 0.12.0: Zeilen, Gesamt und Hinweis liegen in einem Bereich mit Bildlauf (b.body). Reicht der Platz bis zu den
+    -- Knoepfen "Erstellen" nicht, bekommt er eine Scrollbar (C.BlockRoom), sonst ist er so hoch wie sein Inhalt.
+    local U = Peon.UI
+    local sf = (U and U.TryFrame and (U.TryFrame("ScrollFrame", nil, b, "ScrollFrameTemplate")
+        or U.TryFrame("ScrollFrame", nil, b, "UIPanelScrollFrameTemplate"))) or CreateFrame("ScrollFrame", nil, b)
+    local body = CreateFrame("Frame", nil, sf)
+    body:SetSize(C.BLOCK_W, 10)
+    if sf.SetScrollChild then sf:SetScrollChild(body) end
+    -- Scrollbar nur, wenn es etwas zu scrollen gibt (beide Vorlagen)
+    sf.scrollBarHideable = true
+    local bar = rawget(sf, "ScrollBar")
+    if type(bar) == "table" and type(bar.SetHideIfUnscrollable) == "function" then pcall(bar.SetHideIfUnscrollable, bar, true) end
+    if not bar and sf.EnableMouseWheel then
+        -- Rueckfall ohne Vorlage: Mausrad selbst
+        sf:EnableMouseWheel(true)
+        sf:SetScript("OnMouseWheel", function(self, delta)
+            local max = (self.GetVerticalScrollRange and self:GetVerticalScrollRange()) or 0
+            local v = (self.GetVerticalScroll and self:GetVerticalScroll() or 0) - delta * C.ROW_H * 2
+            if self.SetVerticalScroll then self:SetVerticalScroll(math.max(0, math.min(max, v))) end
+        end)
+    end
+    b.scroll, b.body = sf, body
     b.rows = {}
-    b.sep = b:CreateTexture(nil, "ARTWORK")
+    b.sep = body:CreateTexture(nil, "ARTWORK")
     b.sep:SetColorTexture(0.55, 0.45, 0.3, 0.4)
     b.sep:SetHeight(1)
-    b.total = Row(b)
-    b.hint = FS(b)
+    b.total = Row(body)
+    b.hint = FS(body)
     if b.hint.SetWordWrap then b.hint:SetWordWrap(true) end
     C.block = b
     return b
@@ -863,7 +954,7 @@ end
 local function MatRow(b, i)
     local r = b.rows[i]
     if r then return r end
-    r = Row(b)
+    r = Row(b.body or b)
     if r.EnableMouse then r:EnableMouse(true) end
     r:SetScript("OnEnter", function(self)
         local m = self.line and self.line.mat
@@ -1032,6 +1123,54 @@ function C.BoxTooltip(owner, i)
     if type(c) == "table" and i then ShowLines(owner, C.BoxLines(c, i)) end
 end
 
+-- Ab 0.12.0: Platz fuer den Block (in seinem Massstab) von der Unterkante der Reagenzien bis knapp ueber die Knoepfe
+-- unten im Berufsfenster ("Erstellen", "Alle erstellen", in Forever auch "Rezept listen"). Gesucht werden sichtbare,
+-- niedrige Rahmen der Seite unter den Reagenzien, die waagerecht mit dem Block ueberlappen. Ohne solche Knoepfe zaehlt
+-- die Unterkante des Formulars. nil = unbekannt (dann waechst der Block wie bisher).
+C.BLOCK_GAP, C.BTN_MAX_H = 6, 60
+function C.BlockRoom(form, anchor, w)
+    local al, _, _, ab, asc = Rect(anchor)
+    if not al then return nil end
+    local ar = al + w * asc
+    local limit
+    local _, _, _, fb = Rect(form)
+    local page = rawget(rawget(_G, "ProfessionsFrame") or {}, "CraftingPage")
+    local function Check(k)
+        if type(k) ~= "table" or k == form or k == C.block or not Visible(k) then return end
+        local l, r, t, bo, sc = Rect(k)
+        if not l or t >= ab or t - bo > C.BTN_MAX_H * sc or r <= al or l >= ar then return end
+        if not limit or t > limit then limit = t end
+    end
+    if type(page) == "table" then
+        for _, k in ipairs({ "CreateButton", "CreateAllButton", "CreateMultipleInputBox", "ViewGuildCraftersButton" }) do Check(rawget(page, k)) end
+        -- GetChildren direkt, nie ueber pcall (siehe C.SideOffset)
+        if type(page.GetChildren) == "function" then
+            local kids = { page:GetChildren() }
+            for i = 1, #kids do Check(kids[i]) end
+        end
+    end
+    if not limit then limit = fb end
+    if not limit or limit >= ab then return nil end
+    return (ab - limit) / asc - 10 - C.BLOCK_GAP
+end
+
+-- Ab 0.12.0: Name eines Materials. Kennt das Spiel ihn noch nicht, steht vorerst "#Nummer" da. Das Spiel laedt den
+-- Namen nach (ns.ItemName fragt ihn an) und meldet ihn mit GET_ITEM_INFO_RECEIVED, dann zeichnet C.Tick den Block neu.
+function C.MatLabel(id)
+    local n = ns.ItemName(id)
+    if n then return n end
+    C.pendingNames = C.pendingNames or {}
+    C.pendingNames[id] = true
+    return "#" .. tostring(id)
+end
+
+function C.OnItemInfo(id, ok)
+    local p = C.pendingNames
+    if not (p and id ~= nil and p[id]) then return end
+    p[id] = nil
+    if ok ~= false then C.redraw = true end
+end
+
 -- Block fuellen; true = Block zustaendig (auch wenn ausgeschaltet), false = Rueckfall auf die Box
 function C.UpdateBlock()
     local form = C.Form()
@@ -1089,12 +1228,15 @@ function C.UpdateBlock()
     Place(b.head, b, y)
     Columns(b.head)
     y = y - C.ROW_H
+    local top = y   -- ab 0.12.0: ab hier im Bereich mit Bildlauf, Lage relativ zu b.body
+    local body = b.body
+    y = 0
     for i, line in ipairs(c.lines) do
         local r = MatRow(b, i)
         r.line = line
-        Place(r, b, y)
+        Place(r, body, y)
         Columns(r)
-        r.name:SetText((line.n > 1 and (GREY .. line.n .. "× |r") or "") .. (ns.ItemName(line.mat.id) or ("#" .. line.mat.id)))
+        r.name:SetText((line.n > 1 and (GREY .. line.n .. "× |r") or "") .. C.MatLabel(line.mat.id))
         r.src:SetText(C.SrcText(line))
         local tilde = (line.guess or line.est) and (GREY .. "~|r") or ""
         r.cost:SetText(line.cost and (tilde .. Money(line.cost)) or (ORANGE .. "?|r"))
@@ -1108,10 +1250,10 @@ function C.UpdateBlock()
     end
     for i = #c.lines + 1, #b.rows do b.rows[i]:Hide() end
     b.sep:ClearAllPoints()
-    b.sep:SetPoint("TOPLEFT", b, "TOPLEFT", 0, y - 1)
-    b.sep:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, y - 1)
+    b.sep:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y - 1)
+    b.sep:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, y - 1)
     y = y - 3
-    Place(b.total, b, y)
+    Place(b.total, body, y)
     Columns(b.total)
     b.total.name:SetText(L.CRAFT_TOTAL)
     b.total.src:SetText("")
@@ -1123,17 +1265,44 @@ function C.UpdateBlock()
     local text, lines = C.HintText(c)
     if IsOn("craftHint") and lines > 0 then
         y = y - 4
-        b.hint:SetPoint("TOPLEFT", b, "TOPLEFT", 0, y)
-        b.hint:SetWidth(w)
+        b.hint:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
         b.hint:SetText(text)
         b.hint:Show()
         y = y - 14 * lines
     else
         b.hint:Hide()
     end
-    b:SetHeight(-y + 4)
+    C.FitBody(b, form, anchor, w, top, -y)
     b:Show()
     return true
+end
+
+-- Ab 0.12.0: Bereich mit Bildlauf einpassen. top = Lage unter dem Tabellenkopf, h = Hoehe des Inhalts.
+-- Passt der Inhalt nicht bis zu den Knoepfen, wird der Bereich so hoch wie der Platz und bekommt eine Scrollbar.
+C.BAR_W = 16
+function C.FitBody(b, form, anchor, w, top, h)
+    local room = C.BlockRoom(form, anchor, w)
+    local avail = room and (room + top) or nil   -- Platz unter dem Tabellenkopf
+    if avail and avail < C.ROW_H * 3 then avail = C.ROW_H * 3 end
+    local scroll = avail ~= nil and h > avail
+    local bw = scroll and (w - C.BAR_W - 4) or w
+    local vh = scroll and avail or h
+    local sf, body = b.scroll, b.body
+    sf:ClearAllPoints()
+    sf:SetPoint("TOPLEFT", b, "TOPLEFT", 0, top)
+    sf:SetSize(bw, vh)
+    body:SetSize(bw, h)
+    b.hint:SetWidth(bw)
+    local bar = rawget(sf, "ScrollBar")
+    if type(bar) == "table" and bar.SetShown then bar:SetShown(scroll) end
+    -- anderes Rezept: wieder oben anfangen
+    if b.scrollFor ~= b.calc.r or not scroll then
+        b.scrollFor = b.calc.r
+        if sf.SetVerticalScroll then sf:SetVerticalScroll(0) end
+    end
+    if sf.UpdateScrollChildRect then sf:UpdateScrollChildRect() end
+    b.scrolls = scroll
+    b:SetHeight(-top + vh + 4)
 end
 
 ---------------------------------------------------------------------------
@@ -1145,7 +1314,6 @@ function C.MenuSpec()
     local function Chk(key, text, hint) s[#s + 1] = { kind = "check", key = key, text = text, hint = hint } end
     local function Radio(key, text, opts, hint) s[#s + 1] = { kind = "radio", key = key, text = text, opts = opts, hint = hint } end
     T(L.CRAFT_M_LIST)
-    Chk("craftGuideMark", L.CRAFT_O_GUIDE, L.CRAFT_O_GUIDE_HINT)
     Chk("craftList", L.CRAFT_O_LIST, L.CRAFT_O_LIST_HINT)
     Radio("craftListWhich", L.CRAFT_O_WHICH, { { "all", L.CRAFT_W_ALL }, { "profit", L.CRAFT_W_PROFIT },
         { "top3", L.CRAFT_W_TOP:format(3) }, { "top5", L.CRAFT_W_TOP:format(5) }, { "top10", L.CRAFT_W_TOP:format(10) } })
@@ -1311,9 +1479,12 @@ function C.Tick()
     if C.dirty then
         C.dirty = false
         C.Compute()
-        C.guideID = C.GuideRecipe()
+        C.Update()
+    elseif C.redraw then
+        -- ab 0.12.0: nur ein Name kam nach, Block neu zeichnen ohne alles neu zu rechnen
         C.Update()
     end
+    C.redraw = false
     C.DecorateList()
 end
 
@@ -1332,7 +1503,7 @@ function C.Driver()
     -- Zeilen der Rezeptliste sofort beschriften, wenn das Spiel sie (neu) belegt
     local sb = C.ListBox()
     if sb and ScrollUtil and type(ScrollUtil.AddInitializedFrameCallback) == "function" then
-        pcall(ScrollUtil.AddInitializedFrameCallback, sb, function(_, row) mod:Call("Berufe", C.DecorateRow, row) end, C, false)
+        pcall(ScrollUtil.AddInitializedFrameCallback, sb, function(_, row) mod:Call("Berufe", C.DecorateRow, row, true) end, C, false)
     end
 end
 
@@ -1364,18 +1535,6 @@ function C.Probe()
         pcall(sb.ForEachFrame, sb, function(row) n = n + 1; if RowRecipeID(row) then hit = hit + 1 end end)
     end
     Add("Rezeptliste: " .. (sb and (n .. " Zeilen, " .. hit .. " mit Rezept") or "fehlt"))
-    -- Platz fuer den Pfeil des Guides: Abstand der Rezeptzeilen zum linken Rand der Liste (ab 0.2.0)
-    if sb and type(sb.ForEachFrame) == "function" and sb.GetLeft then
-        local gap
-        pcall(sb.ForEachFrame, sb, function(row)
-            if not gap and RowRecipeID(row) and row.GetLeft then
-                local ok, a, b = pcall(function() return row:GetLeft(), sb:GetLeft() end)
-                if ok and type(a) == "number" and type(b) == "number" then gap = math.floor(a - b + 0.5) end
-            end
-        end)
-        Add("Einzug der Rezeptzeilen: " .. tostring(gap) .. " (Pfeil braucht " .. (C.ARROW_SIZE + 1) .. ")")
-    end
-    Add("Guide-Rezept: " .. tostring(C.guideID))
     if ns.Measure and ns.Measure.ProbeLines then for _, l in ipairs(ns.Measure.ProbeLines()) do Add(l) end end
     Add("Gewaehlt: " .. tostring(C.SelectedRecipe()) .. ", Rezepte gelesen: " .. #(C.open or {}))
     if type(mod.acc) == "table" then mod.acc.craftProbe = out end

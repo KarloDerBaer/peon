@@ -152,8 +152,8 @@ function M.CompareLevels(A, B, target, zone)
     local zNew, zSold = 0, 0
     local function In(p) return zone == nil or p <= zone end
     local cap = math.huge
-    if A.partial then cap = math.min(cap, A.maxP) end
-    if B.partial then cap = math.min(cap, B.maxP) end
+    if A.partial then cap = math.min(cap, A.lvMax or A.maxP) end
+    if B.partial then cap = math.min(cap, B.lvMax or B.maxP) end
     local prices = {}
     for p in pairs(A.levels) do if p <= cap then prices[#prices + 1] = p end end
     table.sort(prices)
@@ -197,18 +197,37 @@ function M.Sample(rows, t, target)
     for _, l in ipairs(lv) do if target and l.price < target then under = under + l.qty end end
     local s = { t = t, offers = offers, min = lv[1] and lv[1].price or nil, under = under, partial = rows.partial and true or false, maxP = maxP,
                 lv = lv }   -- ab 0.104: Stufen fuer das Diagramm im Schnellkauf (Menge unter Kaufen bis)
-    if rows.commodity then   -- ab 0.74: Preisstufen fuer den Vergleich (alle Stueck, auch eigene)
-        local levels, top = {}, 0
-        for _, r in ipairs(rows) do
-            if Num(r.price) and Num(r.qty) and r.qty > 0 then
-                levels[r.price] = (levels[r.price] or 0) + r.qty
-                if r.price > top then top = r.price end
-            end
+    -- ab 0.74: Preisstufen fuer den Vergleich (alle Stueck, auch eigene). Ab 0.190 auch fuer Einzelware: Deren
+    -- Auktionsnummern wechselten im Spiel ebenfalls von Abfrage zu Abfrage (Seite Verkaufen, Marktlage mit ueber 1000
+    -- je Min. fuer einen Gegenstand mit 20 Angeboten). M.Pair nimmt sie, wenn die Nummern nicht tragen.
+    local levels, top = {}, 0
+    for _, r in ipairs(rows) do
+        if Num(r.price) and Num(r.qty) and r.qty > 0 then
+            levels[r.price] = (levels[r.price] or 0) + r.qty
+            if r.price > top then top = r.price end
         end
-        s.levels = levels
-        if rows.partial then s.maxP = top end
     end
+    s.levels = levels
+    s.byLevels = rows.commodity and true or false
+    if rows.partial then s.lvMax = top end
+    if rows.commodity and rows.partial then s.maxP = top end
     return s
+end
+
+-- ab 0.190: Tragen die Auktionsnummern zweier Abfragen? Ja, wenn mindestens die Haelfte der Angebote der kleineren
+-- Abfrage in beiden steht. Bei hoechstens einem Angebot je Seite gilt die Preisstufe (gleiches Ergebnis, sicherer).
+M.ID_SHARE = 0.5
+function M.IdsStable(A, B)
+    if not (A.offers and B.offers) then return false end
+    local nA, nB, both = 0, 0, 0
+    for id in pairs(A.offers) do
+        nA = nA + 1
+        if B.offers[id] then both = both + 1 end
+    end
+    for _ in pairs(B.offers) do nB = nB + 1 end
+    local small = math.min(nA, nB)
+    if small < 2 then return false end
+    return both >= small * M.ID_SHARE
 end
 
 -- Vergleich zweier Abfragen hintereinander (ab 0.119 eigene Funktion, siehe M.Sample)
@@ -234,7 +253,8 @@ end
 function M.Pair(prev, s, target)
     local pr
     local zone = M.Zone(prev, s)
-    if prev.levels and s.levels then pr = M.CompareLevels(prev, s, target, zone)
+    if prev.levels and s.levels and (prev.byLevels or s.byLevels or not M.IdsStable(prev, s)) then
+        pr = M.CompareLevels(prev, s, target, zone)
     else pr = M.Compare(prev, s, target, zone) end
     -- ab 0.108: Preissprung = guenstigster Preis anders als in der vorigen Abfrage, ab 0.120 erst ab quickJumpPct
     pr.jump = M.IsJump(prev.min, s.min)

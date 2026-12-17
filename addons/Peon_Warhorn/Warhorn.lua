@@ -48,6 +48,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         wText      = "",            -- je Charakter: letzte Wer-Suche
         contacts   = {},            -- je Charakter, ab 0.5.0: angefluesterte und eingeladene Spieler (Contacts.lua)
         contactKeep = 120,          -- ab 0.5.0: so viele Minuten werden Anfragen gemerkt
+        allLevels  = false,         -- ab 0.7.0: "Alle Stufen anzeigen" (aus = nur Aktivitaeten passend zur Stufe)
     },
     choices  = { tab = { groups = true, players = true } },
     keepOnReset = { probe = true, taint = true, taintNow = true, category = true, activities = true, tab = true, whisper = true, contacts = true,
