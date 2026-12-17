@@ -679,33 +679,50 @@ do
   GetTime = oldGT
 end
 
--- 20) 0.8.5: Vorher war ein schmalerer Tooltip offen. Blizzard ordnet im ersten Bild mit dessen Breite an (238 statt
---     461), Lage und Seite stimmen ein Bild lang nicht. Dieses Bild bleibt unsichtbar, im naechsten wieder sichtbar.
+-- 20) 0.8.6: Blizzard waehlt Lage und Seite der Vergleiche in den ersten Bildern nach dem Oeffnen anders als danach
+--     (Aufnahmen /ttp vergleich, 17.12.2026). Tooltip und Vergleiche bleiben unsichtbar, bis die Lage zwei Bilder
+--     lang gleich ist, hoechstens 8 Bilder.
 do
   local now = 2000
   local oldGT = GetTime
   GetTime = function() return now end
-  GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1
   -- Nachbau aus 19) bleibt: AnchorShoppingTooltips ruft SetAnchorType, die Haken von Peon_Tooltip haengen daran
-  local function build(wAtAnchor, wFinal)
+  TooltipComparisonManager.tooltip = GameTooltip
+  GameTooltip.alpha, ShoppingTooltip1.alpha = 1, 1
+  GameTooltip.shown, ShoppingTooltip1.shown = true, true
+  local spos = 2042
+  ShoppingTooltip1.GetLeft = function() return spos end
+  ShoppingTooltip1.GetTop = function() return 934 end
+  GameTooltip.GetTop = function() return 934 end
+  GameTooltip.GetLeft = function() return 1333 end
+  local function frame(open)
     now = now + 1
-    GameTooltip.w = wAtAnchor
-    GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT")
+    ns.CompareSettleTick()                       -- eigener OnUpdate, liest die Lage des vorigen Bildes
+    if open then GameTooltip:SetOwner(UIParent, "ANCHOR_RIGHT") end
     ShoppingTooltip1:ClearLines()
     TooltipComparisonManager:AnchorShoppingTooltips(true, true)
-    GameTooltip.w = 271; GameTooltip:Show()          -- Zwischenstand beim Ordnen
-    GameTooltip.w = wFinal; GameTooltip:Show()
   end
-  build(238, 461)
-  check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.5: erstes Bild mit alter Breite unsichtbar")
-  build(461, 461)
-  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.5: naechstes Bild mit richtiger Breite sichtbar")
-  build(238, 461)
-  runTimers()
-  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.5: ohne Neuaufbau spaetestens im naechsten Bild sichtbar")
-  GameTooltip.alpha = 1
-  build(461, 461)
-  check(GameTooltip.alpha == 1, "0.8.5: gleiche Breite, nichts verborgen")
+  frame(true)
+  check(GameTooltip.alpha == 0 and ShoppingTooltip1.alpha == 0, "0.8.6: neu geoeffnet - unsichtbar")
+  frame()                                        -- Bild 1 war rechts
+  spos = 1082
+  frame()                                        -- Bild 2 links: Seite gewechselt
+  check(GameTooltip.alpha == 0, "0.8.6: Seite wechselt - weiter unsichtbar")
+  frame()                                        -- liest Bild 3 = Bild 2: zwei Bilder gleich
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.6: zwei Bilder gleich - sichtbar")
+  frame()
+  check(GameTooltip.alpha == 1, "0.8.6: Neuaufbau ohne SetOwner verbirgt nichts")
+  -- unruhige Lage: spaetestens nach 8 Bildern sichtbar
+  frame(true)
+  for i = 1, 9 do spos = spos + 1; frame() end
+  check(GameTooltip.alpha == 1, "0.8.6: nach hoechstens 8 Bildern sichtbar")
+  -- Tooltip geht zu: sofort wieder normale Alpha
+  frame(true)
+  GameTooltip.shown = false
+  frame()
+  check(GameTooltip.alpha == 1 and ShoppingTooltip1.alpha == 1, "0.8.6: geschlossen - Alpha zurueck")
+  GameTooltip.shown = true
+  GameTooltip.GetLeft, GameTooltip.GetTop = nil, nil
   GetTime = oldGT
 end
 

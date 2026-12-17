@@ -29,10 +29,11 @@
 --     der aktuellen Stelle aus, setzt ihn aber als neuen Gesamtversatz. Wird der Tooltip in jedem Bild neu
 --     aufgebaut (Berufsfenster), springt er so hin und her: -272, dann fast 0, dann wieder -272 (Aufnahme
 --     /ttp vergleich, 17.12.2026). Peon_Tooltip rechnet den Versatz waehrend des Anordnens zum bisherigen dazu.
---  9. Erstes Bild nach einem anderen Tooltip (ab 0.8.5): War vorher ein schmalerer Tooltip offen, liest Blizzard
---     beim Anordnen noch dessen Breite (238 statt 461). Lage und Seite der Vergleiche stimmen dann ein Bild lang
---     nicht. Peon_Tooltip merkt sich die Breite beim Anordnen. Ist sie beim Show eine andere, bleiben Tooltip und
---     Vergleiche fuer dieses eine Bild unsichtbar (Alpha 0), im naechsten Bild ordnet Blizzard richtig an.
+--  9. Erste Bilder (ab 0.8.6): Blizzard waehlt Lage und Seite der Vergleiche im ersten Bild nach dem Oeffnen oft
+--     anders als danach (alte Breite des vorigen Tooltips, Vergleiche erst rechts, ein bis zwei Bilder spaeter
+--     links). Wird der Tooltip in jedem Bild neu aufgebaut, sieht man das als Sprung. Peon_Tooltip laesst Tooltip
+--     und Vergleiche nach dem Oeffnen unsichtbar (Alpha 0), bis ihre Lage zwei Bilder lang gleich bleibt,
+--     hoechstens 8 Bilder. 0.8.5 verbarg nur bei anderer Breite, das reichte nicht.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -361,7 +362,9 @@ local anchorAt                                       -- GetTime(), solange Blizz
 local fixing = false
 local SHOP_OF = { GameTooltip = { "ShoppingTooltip1", "ShoppingTooltip2" },
     ItemRefTooltip = { "ItemRefShoppingTooltip1", "ItemRefShoppingTooltip2" } }
-local anchorW = setmetatable({}, { __mode = "k" })   -- Tooltip -> { w, at }, Breite beim Anordnen
+local ownerAt = setmetatable({}, { __mode = "k" })   -- Tooltip -> GetTime() beim letzten SetOwner
+local SETTLE_MAX = 8
+local settle                                         -- { tt, n, last } solange auf ruhige Lage gewartet wird
 local veiled = setmetatable({}, { __mode = "k" })    -- Frame -> Alpha vor dem Verbergen
 
 local function Now() return GetTime and GetTime() or 0 end
@@ -375,6 +378,7 @@ end
 ns.ItemMarkCompare = MarkCompare
 
 local function OnSetOwner(tt, _, _, x, y)
+    ownerAt[tt] = Now()
     offsets[tt] = { x = Num(x) and x or 0, y = Num(y) and y or 0 }
 end
 
@@ -382,10 +386,6 @@ local function OnSetAnchorType(tt, a, x, y)
     if fixing then return end
     if not (Num(x) or x == nil) or not (Num(y) or y == nil) then offsets[tt] = nil return end
     x, y = x or 0, y or 0
-    if anchorAt and anchorAt == Now() and tt.GetWidth then
-        local w = tt:GetWidth()
-        if Num(w) then anchorW[tt] = { w = w, at = Now() } end
-    end
     local prev = offsets[tt]
     if not (prev and anchorAt and anchorAt == Now()) then
         offsets[tt] = { x = x, y = y }
@@ -403,7 +403,7 @@ local function OnSetAnchorType(tt, a, x, y)
     end
 end
 
--- Erstes Bild mit falscher Breite verbergen (siehe 9. oben)
+-- Erste Bilder verbergen, bis die Lage ruhig ist (siehe 9. oben)
 local function Frames(tt)
     local out = { tt }
     for _, n in ipairs(SHOP_OF[tt:GetName() or ""] or {}) do
@@ -421,25 +421,47 @@ local function Unveil(tt)
 end
 
 local function Veil(tt)
-    local new = false
     for _, f in ipairs(Frames(tt)) do
         if veiled[f] == nil then
             local a = f.GetAlpha and f:GetAlpha()
             veiled[f] = Num(a) and a or 1
             f:SetAlpha(0)
-            new = true
         end
     end
-    -- spaetestens im naechsten Bild wieder zeigen, auch wenn niemand neu aufbaut
-    if new and C_Timer and C_Timer.After then C_Timer.After(0, function() Unveil(tt) end) end
 end
 
-local function OnCompareShow(tt)
-    local rec = anchorW[tt]
-    if not (rec and rec.at == Now()) then return end
-    local w = tt:GetWidth()
-    if not Num(w) then return end
-    if math.abs(w - rec.w) >= 1 then Veil(tt) else Unveil(tt) end
+local function Where(tt)
+    local out = {}
+    for _, f in ipairs(Frames(tt)) do
+        local l, t = f:GetLeft(), f:GetTop()
+        local shown = f:IsShown()
+        out[#out + 1] = (shown and "a" or "-") .. (Num(l) and ("%.0f"):format(l) or "?") .. "/" .. (Num(t) and ("%.0f"):format(t) or "?")
+    end
+    return table.concat(out, " ")
+end
+
+-- je Bild: zeigen, sobald die Lage zwei Bilder lang gleich ist (oder nach SETTLE_MAX Bildern)
+function ns.CompareSettleTick()
+    local st = settle
+    if not st then return end
+    local ok, where = pcall(Where, st.tt)
+    st.n = st.n + 1
+    if not ok or not st.tt:IsShown() or st.n > SETTLE_MAX or (st.n > 1 and where == st.last) then
+        settle = nil
+        Unveil(st.tt)
+        return
+    end
+    st.last = where
+end
+
+-- Blizzard hat die Vergleiche angeordnet: im selben Bild wie SetOwner heisst das, der Tooltip ist neu
+local function OnAnchored(M)
+    local tt = M and M.tooltip
+    if not (tt and SHOP_OF[tt:GetName() or ""] and ownerAt[tt] == Now()) then return end
+    if settle and settle.tt == tt and settle.at == Now() then return end
+    if settle and settle.tt ~= tt then Unveil(settle.tt) end
+    settle = { tt = tt, n = 0, at = Now() }
+    Veil(tt)
 end
 
 function ns.HookCompareAnchor()
@@ -447,18 +469,22 @@ function ns.HookCompareAnchor()
     local M = rawget(_G, "TooltipComparisonManager")
     if type(M) ~= "table" or type(M.AnchorShoppingTooltips) ~= "function" then return end
     ns.compareHooked = true
-    hooksecurefunc(M, "AnchorShoppingTooltips", function() anchorAt = nil end)
+    hooksecurefunc(M, "AnchorShoppingTooltips", function(self)
+        anchorAt = nil
+        local ok, err = pcall(OnAnchored, self)
+        if not ok then mod:ReportError("Vergleich", err) end
+    end)
+    local ticker = CreateFrame("Frame")
+    ticker:SetScript("OnUpdate", function()
+        if not settle then return end
+        local ok, err = pcall(ns.CompareSettleTick)
+        if not ok then settle = nil; mod:ReportError("Vergleich", err) end
+    end)
     for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
         local tt = _G[n]
         if tt and type(tt.SetAnchorType) == "function" and type(tt.SetOwner) == "function" then
             hooksecurefunc(tt, "SetOwner", OnSetOwner)
             hooksecurefunc(tt, "SetAnchorType", OnSetAnchorType)
-            if type(tt.Show) == "function" then
-                hooksecurefunc(tt, "Show", function(t)
-                    local ok, err = pcall(OnCompareShow, t)
-                    if not ok then mod:ReportError("Vergleich", err) end
-                end)
-            end
         end
     end
 end
