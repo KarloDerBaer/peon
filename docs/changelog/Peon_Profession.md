@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.16.0
+
+Kurz: Im Berufsfenster läuft der Block „Peon Berufe“ nicht mehr über die Knöpfe „Erstellen“. Alles unter der Zeile mit dem Titel scrollt jetzt gemeinsam, auch Kosten, Ertrag und Gewinn, die Scrollleiste nutzt die ganze Höhe.
+
+- 0.16.0 (17.12.2026, Wunsch KarloDerBaer):
+  - **Behoben, Block über den Knöpfen** (`Craft.FitBody`): Bisher lagen Ergebniszeile, Hinweis, Kopf der Materialliste und Spaltenköpfe fest über dem Bildlauf. Blieb darunter weniger Platz als drei Zeilen, galten trotzdem drei Zeilen, und der Block lief bei Rezepten mit vielen Reagenzien über „Alle erstellen“ und „Erstellen“. Jetzt endet der Block immer knapp über den Knöpfen.
+  - **Geändert, Bildlauf über den ganzen Block** (`Craft.LayoutBody`, `Craft.BODY_TOP`): Kosten, Ertrag, Gewinn, Hinweis, „Material“, Spaltenköpfe, Zeilen und Gesamt liegen in einem Bereich mit Bildlauf direkt unter der Titelzeile. Fest bleibt nur die Titelzeile mit Einkaufsliste, Rezept listen und Zahnrad. Mit Scrollleiste wird der Inhalt schmaler gelegt, damit nichts unter der Leiste liegt.
+  - Tests: alles unter der Titelzeile im Bildlauf, Block endet bei wenig Platz über den Knöpfen, schmalerer Inhalt mit Scrollleiste, zugeklappt (`test_profession.lua`).
+
 ## 0.15.0
 
 Kurz: Neu im Fenster Peon Berufe: Der Knopf „Abklingzeiten“ neben „Rezepte“ und „Farming“ zeigt für alle deine Charaktere, wann Rezepte mit Abklingzeit (zum Beispiel Transmutationen) wieder bereit sind.

@@ -316,9 +316,9 @@ mod.db.titleButton = true
   local b = Cr.block
   check(b and b.shown and b.points[1][2] == form.Reagents, "Block unter den Reagenzien")
   -- ab 0.12.0: Materialliste zu Beginn zugeklappt, zu steht die Summe der Kosten, Hinweis ueber der Liste
-  check(mod.db.craftMatOpen == false and b.matHead.shown and not b.scroll.shown and not b.head.shown and b.matHead.sum.text == "50c",
+  check(mod.db.craftMatOpen == false and b.matHead.shown and not b.head.shown and not b.total.shown and b.matHead.sum.text == "50c",
       "0.12.0: Materialliste zugeklappt mit Summe")
-  check(b.hint.shown and b.hint.points[1][2] == b and b.hint.points[1][5] > b.matHead.points[1][5], "0.12.0: Hinweis ueber der Materialliste")
+  check(b.hint.shown and b.hint.points[1][2] == b.body and b.hint.points[1][5] > b.matHead.points[1][5], "0.12.0: Hinweis ueber der Materialliste")
   local hClosed = b.h
   b.matHead.scripts.OnClick(b.matHead)
   check(mod.db.craftMatOpen == true and b.scroll.shown and b.head.shown and b.matHead.sum.text == "" and b.h > hClosed,
@@ -329,6 +329,10 @@ mod.db.titleButton = true
   -- ab 0.12.0: Zeilen im Bereich mit Bildlauf, Scrollbar erst, wenn der Platz bis zu den Knoepfen nicht reicht
   check(b.rows[1].points[1][2] == b.body and b.total.points[1][2] == b.body and b.scroll.points[1][2] == b,
       "0.12.0: Zeilen und Gesamt liegen im Bereich mit Bildlauf")
+  -- ab 0.16.0: auch Ergebniszeile, Hinweis, Kopf der Materialliste und Spaltenkoepfe scrollen mit, die Titelzeile nicht
+  check(b.boxes[1].points[1][2] == b.body and b.hint.points[1][2] == b.body and b.matHead.points[1][2] == b.body
+      and b.head.points[1][2] == b.body and b.scroll.points[1][5] == -Cr.BODY_TOP and b.title.points[1][2] == b,
+      "0.16.0: alles unter der Titelzeile liegt im Bereich mit Bildlauf")
   local function Box(f, l, r, t, bo) f.GetLeft = function() return l end f.GetRight = function() return r end
     f.GetTop = function() return t end f.GetBottom = function() return bo end return f end
   Box(form.Reagents, 100, 440, 500, 400)
@@ -341,8 +345,14 @@ mod.db.titleButton = true
   Box(cbtn, 300, 420, 300, 278)
   Cr.dirty = true
   Cr.Tick()
-  check(b.scrolls and b.scroll.h == 45 and b.h == 123 + 45 + 4 and b.body.h > 45,
-      "0.12.0: zu wenig Platz, Bereich endet ueber den Knoepfen und scrollt (" .. tostring(b.scroll.h) .. ", " .. tostring(b.h) .. ")")
+  -- ab 0.16.0: bis 0.15.0 galten hier drei Zeilen Mindesthoehe unter dem festen Kopf, der Block lief ueber die Knoepfe
+  check(b.scrolls and b.scroll.h == 84 - Cr.BODY_TOP - 4 and b.h == 84 and b.h <= Cr.BlockRoom(form, form.Reagents, 340) and b.body.h > b.scroll.h,
+      "0.16.0: zu wenig Platz, Bereich endet ueber den Knoepfen und scrollt (" .. tostring(b.scroll.h) .. ", " .. tostring(b.h) .. ")")
+  check(b.body.w == 340 - Cr.BAR_W - 4 and b.boxes[1].w == math.floor((340 - Cr.BAR_W - 4 - 12) / 3) and b.hint.w == b.body.w,
+      "0.16.0: mit Scrollbar wird der Inhalt schmaler gelegt")
+  b.matHead.scripts.OnClick(b.matHead)
+  check(not b.total.shown and b.h <= 84 and b.scroll.shown, "0.16.0: zugeklappt bleibt der Block ueber den Knoepfen")
+  b.matHead.scripts.OnClick(b.matHead)
   Box(cbtn, 600, 700, 300, 278)
   check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: Knopf neben dem Block zaehlt nicht, dann die Unterkante des Formulars")
   ProfessionsFrame.CraftingPage.CreateButton = nil

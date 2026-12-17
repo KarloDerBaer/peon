@@ -909,17 +909,10 @@ function C.CreateBlock(form)
     b.listText = FS(b)
     b.listText:SetPoint("LEFT", lc, "RIGHT", 0, 0)
     b.listText:SetText(L.CRAFT_LIST_CHECK)
-    -- Ergebniszeile
-    b.boxes = { NewBox(b), NewBox(b), NewBox(b) }
-    for i, x in ipairs(b.boxes) do x.index = i end
-    -- Tabelle: Spaltenkoepfe, Zeilen je Material und Quelle, Gesamt
-    b.head = Row(b)
-    b.head.name:SetText(GREY .. L.CRAFT_COL_MAT .. "|r")
-    b.head.src:SetText(GREY .. L.CRAFT_COL_SRC .. "|r")
-    b.head.cost:SetText(GREY .. L.CRAFT_COL_COST .. "|r")
-    b.head.sell:SetText(GREY .. L.CRAFT_COL_SELL .. "|r")
-    -- ab 0.12.0: Zeilen, Gesamt und Hinweis liegen in einem Bereich mit Bildlauf (b.body). Reicht der Platz bis zu den
-    -- Knoepfen "Erstellen" nicht, bekommt er eine Scrollbar (C.BlockRoom), sonst ist er so hoch wie sein Inhalt.
+    -- ab 0.16.0: alles unter der Titelzeile (Ergebniszeile, Hinweis, Kopf der Materialliste, Spaltenkoepfe, Zeilen,
+    -- Gesamt) liegt in einem Bereich mit Bildlauf (b.body). Reicht der Platz bis zu den Knoepfen "Erstellen" nicht,
+    -- bekommt er eine Scrollbar ueber die volle Hoehe (C.BlockRoom, C.FitBody), sonst ist er so hoch wie sein Inhalt.
+    -- Die Titelzeile mit Zahnrad, Einkaufsliste und Rezept listen bleibt fest.
     local U = Peon.UI
     local sf = (U and U.TryFrame and (U.TryFrame("ScrollFrame", nil, b, "ScrollFrameTemplate")
         or U.TryFrame("ScrollFrame", nil, b, "UIPanelScrollFrameTemplate"))) or CreateFrame("ScrollFrame", nil, b)
@@ -940,18 +933,27 @@ function C.CreateBlock(form)
         end)
     end
     b.scroll, b.body = sf, body
+    -- Ergebniszeile
+    b.boxes = { NewBox(body), NewBox(body), NewBox(body) }
+    for i, x in ipairs(b.boxes) do x.index = i end
+    -- Tabelle: Spaltenkoepfe, Zeilen je Material und Quelle, Gesamt
+    b.head = Row(body)
+    b.head.name:SetText(GREY .. L.CRAFT_COL_MAT .. "|r")
+    b.head.src:SetText(GREY .. L.CRAFT_COL_SRC .. "|r")
+    b.head.cost:SetText(GREY .. L.CRAFT_COL_COST .. "|r")
+    b.head.sell:SetText(GREY .. L.CRAFT_COL_SELL .. "|r")
     b.rows = {}
     b.sep = body:CreateTexture(nil, "ARTWORK")
     b.sep:SetColorTexture(0.55, 0.45, 0.3, 0.4)
     b.sep:SetHeight(1)
     b.total = Row(body)
-    -- ab 0.12.0: Hinweis ueber der Materialliste, nicht mehr im Bereich mit Bildlauf
-    b.hint = FS(b)
+    -- ab 0.12.0: Hinweis ueber der Materialliste
+    b.hint = FS(body)
     -- ab 0.12.0: Materialliste auf- und zuklappbar (craftMatOpen, Standard zu), zu steht rechts die Summe der Kosten
     local function Toggle(open) mod.db.craftMatOpen = open and true or false; mod:Call("Berufe", C.Update) end
-    local mh = (U and U.Collapse and U.Collapse(b, "", DB().craftMatOpen == true, Toggle)) or nil
+    local mh = (U and U.Collapse and U.Collapse(body, "", DB().craftMatOpen == true, Toggle)) or nil
     if not mh then
-        mh = CreateFrame("Button", nil, b)
+        mh = CreateFrame("Button", nil, body)
         mh.open = DB().craftMatOpen == true
         mh.text = FS(mh)
         mh.text:SetPoint("LEFT", mh, "LEFT", 0, 0)
@@ -1220,7 +1222,15 @@ function C.UpdateBlock()
     b.listCheck:SetChecked(on == true)
     C.PlaceListButton(b, form, anchor, w)
 
-    local y = -28
+    C.FitBody(b, form, anchor, w, c)
+    b:Show()
+    return true
+end
+
+-- Ab 0.16.0: Inhalt unter der Titelzeile in b.body legen (Breite w). Gibt die Hoehe des Inhalts zurueck.
+function C.LayoutBody(b, c, w)
+    local body = b.body
+    local y = 0
     -- Ergebniszeile: Kosten, Ertrag, Gewinn
     local boxes = IsOn("craftSummary")
     for _, x in ipairs(b.boxes) do x:ClearAllPoints(); x:SetShown(boxes) end
@@ -1232,7 +1242,7 @@ function C.UpdateBlock()
             { L.CRAFT_BOX_PROFIT, C.ProfitText(c) },
         }
         for i, x in ipairs(b.boxes) do
-            x:SetPoint("TOPLEFT", b, "TOPLEFT", (i - 1) * (bw + 6), y)
+            x:SetPoint("TOPLEFT", body, "TOPLEFT", (i - 1) * (bw + 6), y)
             x:SetSize(bw, 32)
             x.label:SetText(GREY .. vals[i][1] .. "|r")
             x.value:SetText(vals[i][2])
@@ -1246,7 +1256,7 @@ function C.UpdateBlock()
     b.hint:ClearAllPoints()
     local text, lines = C.HintText(c)
     if IsOn("craftHint") and lines > 0 then
-        b.hint:SetPoint("TOPLEFT", b, "TOPLEFT", 0, y)
+        b.hint:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
         b.hint:SetWidth(w)
         b.hint:SetText(text)
         b.hint:Show()
@@ -1265,23 +1275,19 @@ function C.UpdateBlock()
     end
     mh.text:SetText(L.CRAFT_MAT_HEAD:format(#c.mats))
     mh.sum:SetText(open and "" or (Money(c.cost) .. (c.missing > 0 and (ORANGE .. " +?|r") or "")))
-    Place(mh, b, y)
+    Place(mh, body, y)
     y = y - C.HEAD_H - 2
     b.head:SetShown(open)
-    b.scroll:SetShown(open)
     if not open then
-        b.scrolls = false
-        b:SetHeight(-y + 4)
-        b:Show()
-        return true
+        for i = 1, #b.rows do b.rows[i]:Hide() end
+        b.sep:Hide()
+        b.total:Hide()
+        return -y
     end
     -- Tabelle
-    Place(b.head, b, y)
+    Place(b.head, body, y)
     Columns(b.head)
     y = y - C.ROW_H
-    local top = y   -- ab 0.12.0: ab hier im Bereich mit Bildlauf, Lage relativ zu b.body
-    local body = b.body
-    y = 0
     for i, line in ipairs(c.lines) do
         local r = MatRow(b, i)
         r.line = line
@@ -1300,10 +1306,12 @@ function C.UpdateBlock()
         y = y - C.ROW_H
     end
     for i = #c.lines + 1, #b.rows do b.rows[i]:Hide() end
+    b.sep:Show()
     b.sep:ClearAllPoints()
     b.sep:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y - 1)
     b.sep:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, y - 1)
     y = y - 3
+    b.total:Show()
     Place(b.total, body, y)
     Columns(b.total)
     b.total.name:SetText(L.CRAFT_TOTAL)
@@ -1311,9 +1319,7 @@ function C.UpdateBlock()
     b.total.cost:SetText(Money(c.cost) .. (c.missing > 0 and (ORANGE .. " +?|r") or ""))
     b.total.sell:SetText(c.stockUsed and M(c.erl) or (GREY .. "-|r"))
     y = y - C.ROW_H
-    C.FitBody(b, form, anchor, w, top, -y)
-    b:Show()
-    return true
+    return -y
 end
 
 -- Ab 0.12.0 (Wunsch KarloDerBaer): Forevers Haken "Rezept listen" liegt unten im Formular und wurde von der
@@ -1434,31 +1440,40 @@ function C.RestoreListButton()
     C.listBtnMoved = false
 end
 
--- Ab 0.12.0: Bereich mit Bildlauf einpassen. top = Lage unter dem Tabellenkopf, h = Hoehe des Inhalts.
--- Passt der Inhalt nicht bis zu den Knoepfen, wird der Bereich so hoch wie der Platz und bekommt eine Scrollbar.
-C.BAR_W = 16
-function C.FitBody(b, form, anchor, w, top, h)
+-- Ab 0.12.0: Bereich mit Bildlauf einpassen. Ab 0.16.0 beginnt er direkt unter der Titelzeile (C.BODY_TOP) und
+-- umfasst alles darunter. Passt der Inhalt nicht bis zu den Knoepfen, wird der Bereich so hoch wie der Platz, der
+-- Inhalt wird mit Platz fuer die Scrollbar neu gelegt (der Hinweis bricht dann anders um) und scrollt.
+-- Bis 0.15.0 lag der Kopf fest ueber dem Bereich. War der Platz darunter kleiner als drei Zeilen, galten trotzdem
+-- drei Zeilen, und der Block lief ueber die Knoepfe.
+C.BAR_W, C.BODY_TOP = 16, 28
+function C.FitBody(b, form, anchor, w, c)
+    local h = C.LayoutBody(b, c, w)
     local room = C.BlockRoom(form, anchor, w)
-    local avail = room and (room + top) or nil   -- Platz unter dem Tabellenkopf
-    if avail and avail < C.ROW_H * 3 then avail = C.ROW_H * 3 end
+    local avail = room and (room - C.BODY_TOP - 4) or nil   -- Platz unter der Titelzeile
+    if avail and avail < C.ROW_H * 2 then avail = C.ROW_H * 2 end
     local scroll = avail ~= nil and h > avail
-    local bw = scroll and (w - C.BAR_W - 4) or w
+    local bw = w
+    if scroll then
+        bw = w - C.BAR_W - 4
+        h = C.LayoutBody(b, c, bw)
+    end
     local vh = scroll and avail or h
     local sf, body = b.scroll, b.body
+    sf:Show()
     sf:ClearAllPoints()
-    sf:SetPoint("TOPLEFT", b, "TOPLEFT", 0, top)
+    sf:SetPoint("TOPLEFT", b, "TOPLEFT", 0, -C.BODY_TOP)
     sf:SetSize(bw, vh)
     body:SetSize(bw, h)
     local bar = rawget(sf, "ScrollBar")
     if type(bar) == "table" and bar.SetShown then bar:SetShown(scroll) end
     -- anderes Rezept: wieder oben anfangen
-    if b.scrollFor ~= b.calc.r or not scroll then
-        b.scrollFor = b.calc.r
+    if b.scrollFor ~= c.r or not scroll then
+        b.scrollFor = c.r
         if sf.SetVerticalScroll then sf:SetVerticalScroll(0) end
     end
     if sf.UpdateScrollChildRect then sf:UpdateScrollChildRect() end
     b.scrolls = scroll
-    b:SetHeight(-top + vh + 4)
+    b:SetHeight(C.BODY_TOP + vh + 4)
 end
 
 ---------------------------------------------------------------------------

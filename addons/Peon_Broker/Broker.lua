@@ -138,6 +138,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         chancesTradeNote = true,   -- ab 0.127: Hinweis am Zielhaus auf Ware aus dem Markttausch
         qcCount      = 10,      -- ab 0.119: so viele Vorschlaege fuer den Schnellkauf
         qcMinPrice   = 300,     -- ab 0.119: guenstigster Preis je Stueck mindestens (Kupfer), ab 0.177 Vorgabe 3 Silber
+        qcMinSales   = 20,      -- ab 0.192: Absatz je Tag vom Manager mindestens (Stueck), ohne Wert zaehlt er nicht
         qcProbes     = 5,       -- ab 0.119: Abfragen je Pruefung eines Gegenstands
         watchProbes  = 3,       -- ab 0.140: Abfragen je Gegenstand in Beobachten (1 bis 5, Regler oben rechts)
         qcWaitMax    = 10,      -- ab 0.120: ruhige Vorschlaege hoechstens alle so viele Minuten pruefen (maessige gleitend oefter)
@@ -176,7 +177,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
                  radarRenewSec = { 15, 600, 15 }, radarRenewMax = { 30, 1200, 30 }, radarSearchPct = { 0, 80, 5 },
                  salesWindow = { 1, 24, 1 }, salesMidMin = { 10, 600, 10 }, salesSureMin = { 20, 1440, 10 },
                  salesCancelPct = { 0, 50, 5 },
-                 qcCount = { 3, 30, 1 }, qcMinPrice = { 0, 1000000, 1 }, qcProbes = { 3, 20, 1 },   -- ab 0.119
+                 qcCount = { 3, 30, 1 }, qcMinPrice = { 0, 1000000, 1 }, qcMinSales = { 0, 500, 5 }, qcProbes = { 3, 20, 1 },   -- ab 0.119
                  qcWaitMax = { 1, 60, 1 }, quickZonePct = { 1, 50, 1 }, quickJumpPct = { 0, 20, 1 }, quickDipPct = { 1, 30, 1 }, quickStatDays = { 1, 60, 1 }, quickLimitPct = { 10, 100, 5 }, quickGoldDefault = { 0, 100000000, 1 } },   -- ab 0.120
     choices  = { undercutMode = { copper = true, percent = true }, undercutMassMode = { copper = true, percent = true },
                  duration = { [2] = true, [8] = true, [24] = true },

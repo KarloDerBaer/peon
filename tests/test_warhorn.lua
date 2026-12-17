@@ -571,19 +571,20 @@ local function Menu(e)
   return items
 end
 local items = Menu(e21)
-check(items.title == "Tyrande" and items[3].enabled, "Menue: Einladen fuer Einzelspieler")
-check(items[2].text == ns.L.MENU_QUICK and #items[2].children == #Wh.Templates(), "Menue: Untermenue Schnell anfluestern mit allen Vorlagen")
-items[3].fn()
+check(items.title == "Tyrande" and items[4].enabled, "Menue: Einladen fuer Einzelspieler")
+check(items[2].text == "Schnell anflüstern (Deutsch)" and #items[2].children == #Wh.Templates(), "Menue: Untermenue Schnell anfluestern mit allen Vorlagen")
+check(items[3].text == "Schnell anflüstern (English)" and items[3].children[1].text == "Gruppe anfragen", "ab 0.8.0: Untermenue je Sprache")
+items[4].fn()
 check(invited[1] == "Tyrande", "Einladen")
 check(ns.Contacts.Get("Tyrande") and ns.Contacts.Get("Tyrande").invite, "Einladung gemerkt")
 items = Menu(e11)
-check(not items[3].enabled, "Gruppen kann man nicht einladen")
+check(not items[4].enabled, "Gruppen kann man nicht einladen")
 inGroup = true
 items = Menu(e21)
-check(not items[3].enabled, "in einer Gruppe ohne Anfuehrer kein Einladen")
+check(not items[4].enabled, "in einer Gruppe ohne Anfuehrer kein Einladen")
 inGroup = false
 items = Menu(e31)
-check(not items[1].enabled and not items[2].enabled, "geheimer Name: kein Anfluestern, auch nicht schnell")
+check(not items[1].enabled and not items[2].enabled and not items[3].enabled, "geheimer Name: kein Anfluestern, auch nicht schnell")
 
 -- ===== Aktualisierung und neue Eintraege =====
 results[11].members[3] = P("Malfurion", "DRUID", 30, "HEALER", { healer = true })
@@ -804,11 +805,11 @@ Wh.frame.shown = false
 Who.OnRowClick(Who.list[2], "RightButton")
 local wi = {}
 menus[#menus](nil, MockMenu(wi))
-check(not wi[1].enabled and not wi[2].enabled and not wi[3].enabled, "sich selbst weder anfluestern noch einladen")
+check(not wi[1].enabled and not wi[2].enabled and not wi[3].enabled and not wi[4].enabled, "sich selbst weder anfluestern noch einladen")
 Who.OnRowClick(Who.list[1], "RightButton")
 wi = {}
 menus[#menus](nil, MockMenu(wi))
-wi[3].fn()
+wi[4].fn()
 check(invited[#invited] == "Arthas", "Einladen aus der Wer-Liste")
 check(ns.Contacts.Get("arthas").invite and Who.Columns()[1].format(nil, Who.list[1]):find("GossipGossipIcon", 1, true), "Wer-Liste: Einladung gemerkt und markiert")
 wi[2].children[1].fn()
@@ -842,7 +843,7 @@ St.nameInput:SetText("Kurz")
 St.nameInput.scripts.OnTextChanged(St.nameInput, true)
 St.textInput:SetText("Hi {name}, {rolle} hier!")
 St.textInput.scripts.OnTextChanged(St.textInput, true)
-check(mod.db.whisper.templates[3].name == "Kurz" and mod.db.whisper.templates[3].text == "Hi {name}, {rolle} hier!", "Vorlage bearbeitet")
+check(mod.db.whisper.templates[3].name == "Kurz" and mod.db.whisper.templates[3].texts.de == "Hi {name}, {rolle} hier!", "Vorlage bearbeitet")
 mod.db.whisper.groupTpl = 3
 Win.Whisper(e11)
 check(Wh.edit:GetText() == "Hi Thrall, Heiler hier!", "eigene Vorlage als Standard fuer Gruppen")
@@ -972,7 +973,7 @@ check(Wh.Fill("{gre}") == "Viel Spass", "Text des neuen Platzhalters")
 Ph.DeleteVar()
 check(#Wh.Vars() == 1 and Ph.sel == 1, "Platzhalter geloescht")
 local phItems = Wh.PlaceholderItems()
-check(#phItems == 7 and phItems[1][1] == "{name}" and phItems[3][1] == "{suchrolle}" and phItems[7][1] == "{gruss}", "Menue Platzhalter im Fluesterfenster")
+check(#phItems == 8 and phItems[1][1] == "{name}" and phItems[3][1] == "{suchrolle}" and phItems[7][1] == "{kuerzel}" and phItems[8][1] == "{gruss}", "Menue Platzhalter im Fluesterfenster")
 Wh.Open("Bob", {}, "player")
 Wh.edit:SetText("")
 Wh.edit.Insert = function(s, t) s.txt = (s.txt or "") .. t end
@@ -1222,6 +1223,120 @@ do
   mod.db.tab = "groups"
   Win.tabs:Select("groups")
   fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+end
+
+-- ===== ab 0.8.0: Sprachen beim Fluestern =====
+do
+  local Lang, St, Ph = ns.Lang, ns.Settings, ns.Placeholders
+  local B = Lang.BUILTIN
+  local keepWhisper = mod.db.whisper
+  -- Uebernahme aus 0.7: text wird zu texts der Sprache des Spiels, mitgelieferte Vorlagen bekommen Englisch dazu
+  mod.db.whisper = { init = true, groupTpl = 1, playerTpl = 2,
+    templates = { { name = "A", text = B.de.templates[1] }, { name = "B", text = "Eigen {name}" } },
+    roleWords = { dps = "Schadensausteiler", tank = " " }, vars = { { name = "g", text = "Hallo" } } }
+  Wh.InitDefaults()
+  local w = mod.db.whisper
+  check(w.templates[1].texts.de == B.de.templates[1] and w.templates[1].texts.en == B.en.templates[1] and w.templates[1].text == nil, "Uebernahme: mitgelieferte Vorlage auf Deutsch und Englisch")
+  check(w.templates[2].texts.de == "Eigen {name}" and w.templates[2].texts.en == nil, "Uebernahme: eigene Vorlage nur in Sprache des Spiels")
+  check(w.roleWords == nil and w.words.de.roles.dps == "Schadensausteiler" and w.words.de.roles.tank == nil, "Uebernahme: Rollenwoerter")
+  check(w.vars[1].texts.de == "Hallo" and w.vars[1].text == nil, "Uebernahme: eigene Platzhalter")
+  check(w.langs[1] == "de" and w.langs[2] == "en" and #w.langs == 2 and Lang.Default() == "de" and Lang.Second() == "en", "Sprachen: Deutsch, Englisch")
+  w.lang = "en"
+  check(Lang.Default() == "en" and Lang.Second() == "de", "Standardsprache Englisch, zweite Deutsch")
+  w.lang = "xx"
+  check(Lang.Default() == "de", "unbekannte Standardsprache: die erste")
+  mod.db.whisper = keepWhisper
+  Wh.InitDefaults()
+
+  -- Werte je Sprache
+  local ctx = { name = "Bob-Realm", activityIDs = { 801, 802 } }
+  check(Wh.Fill("{klasse}|{rolle}|{aktivitaet}|{kuerzel}", ctx, "en") == "Priest|Healer|Blackfathom Deeps and The Stockade|BFD and Stocks", "Englisch: Klasse, Rolle, Aktivitaeten, Kuerzel")
+  check(Wh.Fill("{class}|{activity}|{short}", ctx, "de") == "Priester|Kloster und Uldaman|BFD und Stocks", "Deutsch: Namen aus dem Spiel, Kuerzel mitgeliefert")
+  check(Wh.Fill("{kuerzel}", { activityIDs = { 1978 } }, "en") == "Shaper's Terrace" and Wh.Fill("{aktivitaet}", { activity = "Uldaman" }, "en") == "Uldaman", "ohne Kuerzel der Name, ohne IDs der Text")
+  check(Wh.Fill("{aktivitaet}", { activityIDs = { 801, 802, 803, 796, 797 } }, "en") == "Blackfathom Deeps, The Stockade, Gnomeregan and 2 more", "Englisch: and 2 more")
+  Lang.SetOwn("en", "short", 801, "BFDx")
+  Lang.SetOwn("en", "acts", 802, "Stocks Prison")
+  check(Wh.Fill("{kuerzel}|{aktivitaet}", { activityIDs = { 801, 802 } }, "en") == "BFDx and Stocks|Blackfathom Deeps and Stocks Prison", "eigene Namen und Kuerzel")
+  Lang.SetOwn("en", "short", 801, "")
+  check(Lang.ActivityShort("en", 801) == "BFD", "leeres Feld: wieder das mitgelieferte Kuerzel")
+  Lang.SetOwn("en", "acts", 802, nil)
+  -- Form der Klasse
+  UnitSex = function() return 3 end
+  check(Wh.Fill("{klasse}", {}, "de") == "Priesterin" and Wh.Fill("{klasse}", {}, "en") == "Priest", "weiblicher Charakter: Priesterin")
+  Lang.SetClassForm("de", "male")
+  check(Wh.Fill("{klasse}", {}, "de") == "Priester", "Form immer maennlich")
+  Lang.SetClassForm("de", "char")
+  Lang.SetOwn("de", "classF", "PRIEST", "Heilerin des Lichts")
+  check(Wh.Fill("{klasse}", {}, "de") == "Heilerin des Lichts" and Lang.Own("de").classForm == nil, "eigener Name der weiblichen Form")
+  Lang.SetOwn("de", "classF", "PRIEST", "")
+  UnitSex = nil
+  -- Rollenwoerter je Sprache im Fenster Platzhalter
+  Ph.SetLang("en")
+  Ph.SetRoleWord("dps", "Damage")
+  Ph.SetLang("en")
+  check(Wh.RoleWord("dps", "en") == "Damage" and Wh.RoleWord("dps", "de") == "DD" and Ph.roleInputs.dps:GetText() == "Damage", "Rollenwort nur fuer Englisch")
+  Ph.SetRoleWord("dps", "")
+  check(Wh.RoleWord("dps", "en") == "DPS", "Englisch: Vorgabe DPS")
+  Ph.Select(1)
+  Ph.SetVarText(1, "Hello {name}")
+  check(Wh.Fill("{gruss}", { name = "Bob" }, "en") == "Hello Bob" and Wh.Fill("{gruss}", { name = "Bob" }, "de") == "Hallo Bob", "eigener Platzhalter je Sprache")
+  Ph.SetLang("de")
+
+  -- Fluesterfenster: Sprache wechseln
+  Wh.Open("Thrall", { activityIDs = { 801 } }, "group", 1)
+  check(Wh.lang == "de" and Wh.edit:GetText():find("^Hallo Thrall") and Wh.edit:GetText():find("Kloster"), "Fenster in der Standardsprache")
+  Wh.SetLang("en")
+  check(Wh.edit:GetText() == "Hi Thrall, I would like to join for Blackfathom Deeps as Healer (Priest, level 34).", "Fenster: Vorlage auf Englisch neu eingesetzt")
+  Wh.frame.shown = false
+  Wh.Open("Thrall", {}, "group", 1, "en")
+  check(Wh.lang == "en" and Wh.edit:GetText():find("^Hi Thrall"), "Fenster mit Sprache geoeffnet")
+  Wh.frame.shown = false
+
+  -- schnell anfluestern je Sprache
+  local c0 = #chat
+  check(Wh.QuickSend("Bob", { activityIDs = { 801 } }, "group", 1, "en") and chat[#chat].text:find("^Hi Bob") and chat[#chat].text:find("Blackfathom Deeps"), "schnell auf Englisch")
+  local own = #Wh.Templates() + 1
+  Wh.Templates()[own] = { name = "Nur Deutsch", texts = { de = "Moin {name}" } }
+  local items = {}
+  Wh.AddQuickMenu(MockMenu(items), "Bob", {}, "group", true)
+  check(#items == 2 and items[1].children[own].fn and items[2].children[own].enabled == false, "Vorlage ohne englischen Text im englischen Menue grau")
+  check(not Wh.QuickSend("Bob", {}, "group", own, "en") and Wh.frame.shown and Wh.lang == "en" and Wh.tpl == own and Wh.edit:GetText() == "" and #chat == c0 + 1, "ohne Text: Fenster in der Sprache statt Senden")
+  Wh.frame.shown = false
+  table.remove(Wh.Templates(), own)
+  -- nur eine Sprache: ein Eintrag wie bisher
+  local keepLangs = mod.db.whisper.langs
+  mod.db.whisper.langs = { "de" }
+  items = {}
+  Wh.AddQuickMenu(MockMenu(items), "Bob", {}, "group", true)
+  check(#items == 1 and items[1].text == ns.L.MENU_QUICK, "eine Sprache: ein Untermenue Schnell anfluestern")
+  mod.db.whisper.langs = keepLangs
+
+  -- Alt+Shift+Doppelklick: zweite Sprache
+  IsShiftKeyDown = function() return true end
+  IsAltKeyDown = function() return true end
+  c0 = #chat
+  Win.OnRowClick(e11, "LeftButton")
+  now = now + 0.2
+  Win.OnRowClick(e11, "LeftButton")
+  check(#chat == c0 + 1 and chat[#chat].text:find("^Hi Thrall"), "Alt+Shift+Doppelklick sendet auf Englisch")
+  IsAltKeyDown = nil
+  now = now + 1
+  Win.OnRowClick(e11, "LeftButton")
+  now = now + 0.2
+  Win.OnRowClick(e11, "LeftButton")
+  check(#chat == c0 + 2 and chat[#chat].text:find("^Hallo Thrall"), "Shift+Doppelklick in der Standardsprache")
+  IsShiftKeyDown = nil
+
+  -- Einstellungen: Text je Sprache
+  St.SelectTemplate(1)
+  St.SetLang("en")
+  check(St.textInput:GetText() == B.en.templates[1], "Vorlagen: englischer Text")
+  St.textInput:SetText("Hey {name}")
+  St.textInput.scripts.OnTextChanged(St.textInput, true)
+  check(Wh.Templates()[1].texts.en == "Hey {name}" and Wh.Templates()[1].texts.de == B.de.templates[1], "Vorlagen: nur der englische Text geaendert")
+  St.SetLang("de")
+  check(St.textInput:GetText() == B.de.templates[1], "Vorlagen: zurueck auf Deutsch")
+  Wh.Templates()[1].texts.en = B.en.templates[1]
 end
 
 -- ===== Ohne Gruppensuche =====
