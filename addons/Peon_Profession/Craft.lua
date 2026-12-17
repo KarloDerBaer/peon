@@ -777,6 +777,7 @@ end
 -- Block unter den Reagenzien
 ---------------------------------------------------------------------------
 C.BLOCK_W, C.ROW_H, C.COL_SRC, C.COL_MONEY = 340, 15, 52, 66
+C.HEAD_H = 18   -- ab 0.12.0: Zeile zum Auf- und Zuklappen der Materialliste
 
 -- Rezeptformular des modernen Berufsfensters (nur wenn sichtbar)
 function C.Form()
@@ -964,7 +965,22 @@ function C.CreateBlock(form)
     b.sep:SetColorTexture(0.55, 0.45, 0.3, 0.4)
     b.sep:SetHeight(1)
     b.total = Row(body)
-    b.hint = FS(body)
+    -- ab 0.12.0: Hinweis ueber der Materialliste, nicht mehr im Bereich mit Bildlauf
+    b.hint = FS(b)
+    -- ab 0.12.0: Materialliste auf- und zuklappbar (craftMatOpen, Standard zu), zu steht rechts die Summe der Kosten
+    local function Toggle(open) mod.db.craftMatOpen = open and true or false; mod:Call("Berufe", C.Update) end
+    local mh = (U and U.Collapse and U.Collapse(b, "", DB().craftMatOpen == true, Toggle)) or nil
+    if not mh then
+        mh = CreateFrame("Button", nil, b)
+        mh.open = DB().craftMatOpen == true
+        mh.text = FS(mh)
+        mh.text:SetPoint("LEFT", mh, "LEFT", 0, 0)
+        mh:SetScript("OnClick", function(self) self.open = not self.open; Toggle(self.open) end)
+    end
+    mh:SetHeight(C.HEAD_H)
+    mh.sum = FS(mh, "RIGHT")
+    mh.sum:SetPoint("RIGHT", mh, "RIGHT", 0, 0)
+    b.matHead = mh
     if b.hint.SetWordWrap then b.hint:SetWordWrap(true) end
     C.block = b
     return b
@@ -1156,7 +1172,7 @@ function C.BlockRoom(form, anchor, w)
     local _, _, _, fb = Rect(form)
     local page = rawget(rawget(_G, "ProfessionsFrame") or {}, "CraftingPage")
     local function Check(k)
-        if type(k) ~= "table" or k == form or k == C.block or not Visible(k) then return end
+        if type(k) ~= "table" or k == form or k == C.block or k == C.listBtn or not Visible(k) then return end
         local l, r, t, bo, sc = Rect(k)
         if not l or t >= ab or t - bo > C.BTN_MAX_H * sc or r <= al or l >= ar then return end
         if not limit or t > limit then limit = t end
@@ -1203,6 +1219,7 @@ function C.UpdateBlock()
     local rec = sel and C.ReadRecipe(sel)
     if not IsOn("craftBlock") or not rec then
         if C.block then C.block:Hide() end
+        C.RestoreListButton()
         return true
     end
     local c = C.CalcFull(rec, rec.out, {})
@@ -1221,6 +1238,7 @@ function C.UpdateBlock()
     b.listCheck:SetShown(on ~= nil)
     b.listText:SetShown(on ~= nil)
     b.listCheck:SetChecked(on == true)
+    C.PlaceListButton(b, form, anchor, w)
 
     local y = -28
     -- Ergebniszeile: Kosten, Ertrag, Gewinn
@@ -1243,6 +1261,39 @@ function C.UpdateBlock()
             else x.bg:SetColorTexture(0.14, 0.12, 0.09, 0.6) end
         end
         y = y - 32 - 8
+    end
+    -- ab 0.12.0: Hinweis ueber der Materialliste (Hoehe nach Umbruch)
+    b.hint:ClearAllPoints()
+    local text, lines = C.HintText(c)
+    if IsOn("craftHint") and lines > 0 then
+        b.hint:SetPoint("TOPLEFT", b, "TOPLEFT", 0, y)
+        b.hint:SetWidth(w)
+        b.hint:SetText(text)
+        b.hint:Show()
+        local hh = b.hint.GetStringHeight and b.hint:GetStringHeight()
+        if not Num(hh) or hh < 14 * lines then hh = 14 * lines end
+        y = y - hh - 6
+    else
+        b.hint:Hide()
+    end
+    -- ab 0.12.0: Kopf der Materialliste zum Auf- und Zuklappen
+    local mh = b.matHead
+    local open = DB().craftMatOpen == true
+    mh.open = open
+    if mh.icon and mh.icon.SetTexture then
+        pcall(mh.icon.SetTexture, mh.icon, open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+    end
+    mh.text:SetText(L.CRAFT_MAT_HEAD:format(#c.mats))
+    mh.sum:SetText(open and "" or (Money(c.cost) .. (c.missing > 0 and (ORANGE .. " +?|r") or "")))
+    Place(mh, b, y)
+    y = y - C.HEAD_H - 2
+    b.head:SetShown(open)
+    b.scroll:SetShown(open)
+    if not open then
+        b.scrolls = false
+        b:SetHeight(-y + 4)
+        b:Show()
+        return true
     end
     -- Tabelle
     Place(b.head, b, y)
@@ -1280,21 +1331,64 @@ function C.UpdateBlock()
     b.total.cost:SetText(Money(c.cost) .. (c.missing > 0 and (ORANGE .. " +?|r") or ""))
     b.total.sell:SetText(c.stockUsed and M(c.erl) or (GREY .. "-|r"))
     y = y - C.ROW_H
-    -- Hinweis
-    b.hint:ClearAllPoints()
-    local text, lines = C.HintText(c)
-    if IsOn("craftHint") and lines > 0 then
-        y = y - 4
-        b.hint:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
-        b.hint:SetText(text)
-        b.hint:Show()
-        y = y - 14 * lines
-    else
-        b.hint:Hide()
-    end
     C.FitBody(b, form, anchor, w, top, -y)
     b:Show()
     return true
+end
+
+-- Ab 0.12.0 (Wunsch KarloDerBaer): Forevers Haken "Rezept listen" liegt unten im Formular und wurde von der
+-- Materialliste ueberdeckt. Er rueckt in die Titelzeile des Blocks hinter "Einkaufsliste". Gefunden wird er als
+-- sichtbarer Haken (CheckButton) des Formulars oder der Seite unter den Reagenzien, der waagerecht mit dem Block
+-- ueberlappt (der Name des Rahmens ist nicht bekannt). Nur der Anker aendert sich, ist der Block aus, kommt der alte
+-- Anker zurueck.
+function C.FindListButton(form, anchor, w)
+    if C.listBtn then return C.listBtn end
+    local al, _, _, ab, asc = Rect(anchor)
+    if not al then return nil end
+    local ar = al + w * asc
+    local found
+    local function Check(k)
+        if found or type(k) ~= "table" or type(k.GetObjectType) ~= "function" then return end
+        if k.GetParent and C.block and k:GetParent() == C.block then return end
+        local ok, kind = pcall(k.GetObjectType, k)
+        if not ok or kind ~= "CheckButton" or not Visible(k) then return end
+        local l, r, t = Rect(k)
+        if l and t < ab and r > al and l < ar then found = k end
+    end
+    local page = rawget(rawget(_G, "ProfessionsFrame") or {}, "CraftingPage")
+    for _, p in ipairs({ form, page }) do
+        -- GetChildren direkt, nie ueber pcall (siehe C.SideOffset)
+        if type(p) == "table" and type(p.GetChildren) == "function" then
+            local kids = { p:GetChildren() }
+            for i = 1, #kids do Check(kids[i]) end
+        end
+    end
+    if not found then return nil end
+    local pts = {}
+    local n = found.GetNumPoints and found:GetNumPoints() or 0
+    for i = 1, n do pts[i] = { found:GetPoint(i) } end
+    C.listBtn, C.listBtnPts = found, pts
+    mod:Dbg("Berufsfenster: Haken unten gefunden, rueckt in den Block")
+    return found
+end
+
+function C.PlaceListButton(b, form, anchor, w)
+    local k = C.FindListButton(form, anchor, w)
+    if not k then return end
+    local to = (b.listText:IsShown() and b.listText) or b.title
+    local _, rel = k:GetPoint(1)
+    if rel == to and C.listBtnMoved then return end
+    k:ClearAllPoints()
+    k:SetPoint("LEFT", to, "RIGHT", 10, 0)
+    C.listBtnMoved = true
+end
+
+function C.RestoreListButton()
+    local k, pts = C.listBtn, C.listBtnPts
+    if not (k and pts and C.listBtnMoved) then return end
+    k:ClearAllPoints()
+    for _, p in ipairs(pts) do k:SetPoint(unpack(p)) end
+    C.listBtnMoved = false
 end
 
 -- Ab 0.12.0: Bereich mit Bildlauf einpassen. top = Lage unter dem Tabellenkopf, h = Hoehe des Inhalts.
@@ -1312,7 +1406,6 @@ function C.FitBody(b, form, anchor, w, top, h)
     sf:SetPoint("TOPLEFT", b, "TOPLEFT", 0, top)
     sf:SetSize(bw, vh)
     body:SetSize(bw, h)
-    b.hint:SetWidth(bw)
     local bar = rawget(sf, "ScrollBar")
     if type(bar) == "table" and bar.SetShown then bar:SetShown(scroll) end
     -- anderes Rezept: wieder oben anfangen

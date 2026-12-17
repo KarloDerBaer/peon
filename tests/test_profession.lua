@@ -410,6 +410,14 @@ mod.db.titleButton = true
   -- Block unter den Reagenzien
   local b = Cr.block
   check(b and b.shown and b.points[1][2] == form.Reagents, "Block unter den Reagenzien")
+  -- ab 0.12.0: Materialliste zu Beginn zugeklappt, zu steht die Summe der Kosten, Hinweis ueber der Liste
+  check(mod.db.craftMatOpen == false and b.matHead.shown and not b.scroll.shown and not b.head.shown and b.matHead.sum.text == "50c",
+      "0.12.0: Materialliste zugeklappt mit Summe")
+  check(b.hint.shown and b.hint.points[1][2] == b and b.hint.points[1][5] > b.matHead.points[1][5], "0.12.0: Hinweis ueber der Materialliste")
+  local hClosed = b.h
+  b.matHead.scripts.OnClick(b.matHead)
+  check(mod.db.craftMatOpen == true and b.scroll.shown and b.head.shown and b.matHead.sum.text == "" and b.h > hClosed,
+      "0.12.0: Klick klappt die Materialliste auf (gemerkt)")
   check(b.boxes[1].value.text == "50c" and b.rows[1].src.text == "AH" and b.rows[2].src.text == "Vorrat" and b.total.cost.text == "50c",
       "Block: Kosten, Quelle je Zeile, Gesamt")
   check(b.ck == nil and b.listButton == nil, "0.11.0: kein Haken Twinks und kein Knopf mehr am Block")
@@ -428,11 +436,27 @@ mod.db.titleButton = true
   Box(cbtn, 300, 420, 300, 278)
   Cr.dirty = true
   Cr.Tick()
-  check(b.scrolls and b.scroll.h == 45 and b.h == 83 + 45 + 4 and b.body.h > 45,
+  check(b.scrolls and b.scroll.h == 45 and b.h == 123 + 45 + 4 and b.body.h > 45,
       "0.12.0: zu wenig Platz, Bereich endet ueber den Knoepfen und scrollt (" .. tostring(b.scroll.h) .. ", " .. tostring(b.h) .. ")")
   Box(cbtn, 600, 700, 300, 278)
   check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: Knopf neben dem Block zaehlt nicht, dann die Unterkante des Formulars")
   ProfessionsFrame.CraftingPage.CreateButton = nil
+  -- ab 0.12.0: Forevers Haken "Rezept listen" rueckt in die Titelzeile des Blocks, ausgeschaltet zurueck
+  local lbtn = Vis(Box(CreateFrame("CheckButton"), 300, 320, 140, 120))
+  lbtn.GetObjectType = function() return "CheckButton" end
+  lbtn.GetNumPoints = function(s) return #s.points end
+  lbtn.GetPoint = function(s, i) local p = s.points[i or 1] if p then return unpack(p) end end
+  lbtn:SetPoint("BOTTOMRIGHT", form, "BOTTOMRIGHT", -20, 10)
+  form.GetChildren = function() return b, lbtn end
+  Cr.dirty = true
+  Cr.Tick()
+  check(Cr.listBtn == lbtn and lbtn.points[1][1] == "LEFT" and (lbtn.points[1][2] == b.title or lbtn.points[1][2] == b.listText),
+      "0.12.0: Haken Rezept listen hinter Einkaufsliste")
+  check(Cr.BlockRoom(form, form.Reagents, 340) == 284, "0.12.0: der versetzte Haken begrenzt den Block nicht")
+  Cr.Set("craftBlock", false)
+  check(#lbtn.points == 1 and lbtn.points[1][1] == "BOTTOMRIGHT" and lbtn.points[1][2] == form, "0.12.0: Block aus, Haken wieder am alten Platz")
+  Cr.Set("craftBlock", true)
+  check(lbtn.points[1][1] == "LEFT", "0.12.0: Block an, Haken wieder im Block")
   -- ab 0.12.0: Name eines Materials kommt nach, der Block zeigt ihn ohne neue Rechnung
   check(b.rows[1].name.text == "#3002", "0.12.0: unbekannter Name vorerst als Nummer")
   NAMES[3002] = "Grober Faden"
