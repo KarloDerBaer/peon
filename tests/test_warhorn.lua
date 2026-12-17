@@ -183,9 +183,11 @@ C_LFGList = {
   GetSearchResultLeaderInfo = function(id) return results[id] and results[id].members[1] end,
   GetSearchResultPlayerInfo = function(id, i) return results[id] and results[id].members[i] end,
   GetAvailableCategories = function() return { 2, 5 } end,
-  GetAvailableActivities = function(cat) return cat == 2 and { 801, 802 } or { 901 } end,
+  -- 803 (ab 0.7.0) liegt ueber der eigenen Stufe 34 und ist nur mit "Alle Stufen anzeigen" zu sehen
+  GetAvailableActivities = function(cat) return cat == 2 and { 801, 802, 803 } or { 901 } end,
   GetLfgCategoryInfo = function(id) return { name = id == 2 and "Dungeons" or "Raids" } end,
-  GetActivityInfoTable = function(id) return { fullName = ({ [801] = "Kloster", [802] = "Uldaman", [901] = "Geschmolzener Kern" })[id] } end,
+  GetActivityInfoTable = function(id) return { fullName = ({ [801] = "Kloster", [802] = "Uldaman", [803] = "Stratholme", [901] = "Geschmolzener Kern" })[id],
+    categoryID = id >= 900 and 5 or 2, minLevelSuggestion = ({ [801] = 30, [802] = 0, [803] = 55, [901] = 0 })[id], maxLevelSuggestion = ({ [801] = 40, [803] = 60 })[id] or 0 } end,
 }
 local myRoles = { tank = false, healer = true, dps = false }
 C_LFGListRoles = { GetRoles = function() return { tank = myRoles.tank, healer = myRoles.healer, dps = myRoles.dps } end,
@@ -1141,6 +1143,75 @@ do
   LFDMicroButton.IsEnabled = function() return false end
   check(l:SecureTarget() == nil, "0.6.4: abgeschaltet (etwa zu niedrige Stufe): normaler Klick")
   LFDMicroButton = nil
+end
+
+-- ===== 0.7.0: Alle Stufen anzeigen (eigener Schalter, nicht Blizzards CVar) =====
+do
+  local cvarSet = 0
+  local savedSetCVar = SetCVar
+  SetCVar = function() cvarSet = cvarSet + 1 end
+  check(PeonWarhornDB.allLevels == false, "0.7.0: Alle Stufen standardmaessig aus")
+  local acts = S.Activities(2)
+  check(#acts == 2 and acts[1] == 801 and acts[2] == 802, "0.7.0: Stratholme (ab 55) bei Stufe 34 ausgeblendet")
+  check(S.FitsLevel(801, 34) and not S.FitsLevel(801, 41) and not S.FitsLevel(803, 34) and S.FitsLevel(802, 80), "0.7.0: Regel wie Blizzard")
+  active = { activityIDs = { 803 } }
+  check(#S.Activities(2) == 3, "0.7.0: Aktivitaet des eigenen Eintrags bleibt sichtbar")
+  active = nil
+  mod.db.category, mod.db.activities = 2, {}
+  local n0 = #searches
+  local ar2 = MenuRoot()
+  Win.actDD.menuGen(nil, ar2)
+  local box = ar2.items[#ar2.items]
+  check(box.kind == "check" and box.text == "Alle Stufen anzeigen" and box.a() == false and ar2.items[#ar2.items - 1].kind == "div",
+    "0.7.0: Haken Alle Stufen anzeigen unten im Menue der Aktivitaeten")
+  box.b()
+  check(PeonWarhornDB.allLevels == true and box.a() == true and #S.Activities(2) == 3, "0.7.0: Haken an zeigt alle Stufen")
+  check(#searches == n0 + 1 and #searches[#searches].acts == 3, "0.7.0: Umschalten sucht gleich neu mit allen Aktivitaeten")
+  mod.db.activities = { 801, 803 }
+  mod.db.lCategory, mod.db.lActivities = 2, { 803 }
+  Lst.dirty = false
+  box.b()
+  check(PeonWarhornDB.allLevels == false and #mod.db.activities == 1 and mod.db.activities[1] == 801, "0.7.0: Haken aus kuerzt die Auswahl der Suche")
+  check(#mod.db.lActivities == 0 and Lst.dirty, "0.7.0: Haken aus kuerzt die Auswahl beim Eintragen")
+  check(cvarSet == 0, "0.7.0: Blizzards CVar bleibt unberuehrt")
+  mod.db.activities, mod.db.lActivities = {}, {}
+  Lst.dirty = false
+  SetCVar = savedSetCVar
+end
+
+-- ===== 0.7.0: Nach dem Eintragen zeigt die Suche den eigenen Eintrag =====
+do
+  -- eigener Eintrag allein: steht bei Mitspielern, Rolle passt nicht zum Filter
+  Group(41, { 802 }, { P("Ich", "DRUID", 34, "DAMAGER", { dps = true }, true) }, { DAMAGER = 1, TANK_REMAINING = 1, HEALER_REMAINING = 1, DAMAGER_REMAINING = 2 }, { hasSelf = true })
+  order[#order + 1] = 41
+  mod.db.pFilter.roles = { healer = true }
+  mod.db.category, mod.db.activities, mod.db.tab = 5, {}, "groups"
+  Win.tabs:Select("groups")
+  local n0 = #searches
+  active = { activityIDs = { 802, 901 } }
+  fire("LFG_LIST_ACTIVE_ENTRY_UPDATE", false)
+  check(mod.db.category == 5 and mod.db.tab == "groups", "0.7.0: Aenderung am Eintrag stellt nichts um")
+  fire("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
+  check(mod.db.category == 2 and #mod.db.activities == 1 and mod.db.activities[1] == 802, "0.7.0: neuer Eintrag: Suche auf Kategorie und Aktivitaeten des Eintrags")
+  check(mod.db.tab == "players" and Win.panels.players.shown and not Win.panels.groups.shown, "0.7.0: allein: Reiter Mitspieler")
+  check(#searches == n0, "0.7.0: Warhorn sucht aus dem Ereignis nicht selbst")
+  fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
+  local shown = false
+  for _, e in ipairs(Win.tables.players.items or {}) do if e.id == 41 then shown = true end end
+  check(shown and F.Player(S.entries[41], mod.db.pFilter) and not F.Player(S.entries[22], mod.db.pFilter), "0.7.0: eigener Eintrag trotz Filter sichtbar")
+  inGroup = true
+  fire("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
+  check(mod.db.tab == "groups", "0.7.0: in der Gruppe: Reiter Gruppen")
+  inGroup = false
+  active = nil
+  fire("LFG_LIST_ACTIVE_ENTRY_UPDATE", true)
+  check(mod.db.tab == "groups", "0.7.0: ohne Eintrag bleibt alles")
+  results[41] = nil
+  table.remove(order)
+  mod.db.pFilter.roles = {}
+  mod.db.tab = "groups"
+  Win.tabs:Select("groups")
+  fire("LFG_LIST_SEARCH_RESULTS_RECEIVED")
 end
 
 -- ===== Ohne Gruppensuche =====
