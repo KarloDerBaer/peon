@@ -1,6 +1,6 @@
 # Peon_Broker: Nach Rezept, zweite Runde (Entwurf)
 
-Stand: Entwurf vom 17.12.2026, noch nicht freigegeben. Wünsche von KarloDerBaer aus der Obsidian-Canvas Broker nach der ersten Nutzung von Broker 0.189.0. Baut auf `Peon_Broker_Einkaufsliste_Rezept.md` auf (Abschnitte 3 und 7) und nutzt die Abklingzeiten aus `docs/konzepte/profession/Peon_Profession_Cooldowns.md`. Betrifft Peon_Broker, Peon_Profession und für echte Knöpfe den Kern.
+Stand: freigegeben von KarloDerBaer am 17.12.2026 mit den Entscheidungen in Abschnitt 10, noch nicht gebaut. Wünsche von KarloDerBaer aus der Obsidian-Canvas Broker nach der ersten Nutzung von Broker 0.189.0. Baut auf `Peon_Broker_Einkaufsliste_Rezept.md` auf (Abschnitte 3 und 7) und nutzt die Abklingzeiten aus `docs/konzepte/profession/Peon_Profession_Cooldowns.md`. Betrifft Peon_Broker, Peon_Profession und für echte Knöpfe den Kern.
 
 ## 1. Ziel
 
@@ -226,18 +226,32 @@ Ist die Abklingzeit gerade nicht bereit: „Herstellen 0 (bereit um 15:40), kauf
 ## 9. Bauabschnitte
 
 1. **Kauffehler beheben** (Broker, klein, zuerst): Abschnitt 3. Herstellen-Zeilen bekommen den Knopf „Trotzdem kaufen“ mit Rückfrage, Doppelklick öffnet das Einkaufen, Käufe zählen als unterwegs. Mit Tests für `O.Plan`, `O.Missing`, `O.OnPurchase` und `B.OrderAct`.
-2. **Selbst herstellen als Vorgabe und Anzeige** (Broker, Profession): Abschnitt 6 und 7 ohne Abklingzeit. Profession gibt in `mod:RecipeFor` zusätzlich die Namen ohne Regelsatz und den Namen des Berufs mit (nur erweitert).
+2. **Selbst herstellen als Vorgabe und Anzeige** (Broker, Profession): Abschnitt 6 und 7 ohne Abklingzeit, mit dem Hinweis „Kaufen ist günstiger“ und dem Tooltip zu den Twinks (Abschnitt 10). Profession gibt in `mod:RecipeFor` zusätzlich die Namen ohne Regelsatz und den Namen des Berufs mit (nur erweitert).
 3. **Ebenen** (Broker): Abschnitt 4, Variante A, mit Zuklappen je Zwischenprodukt.
 4. **Echte Knöpfe** (Kern API 32, Broker): Abschnitt 5, Variante A.
 5. **Abklingzeit** (Broker, braucht Profession mit Abklingzeiten aus Bauabschnitt 2 des Konzepts Cooldowns): Abschnitt 8.
 
 1 und 2 lassen sich in einem Release bauen. 3 und 4 sind unabhängig voneinander. 5 kommt nach dem Profession-Teil.
 
-## 10. Offene Entscheidungen für KarloDerBaer
+## 10. Entscheidungen von KarloDerBaer (17.12.2026)
 
-1. Ebenen: Variante A (Baum in der Liste), B (Rezepte links) oder C (Baum und Einkaufszettel)?
-2. Knöpfe: Variante A (Kern-Erweiterung, API 32) oder B (nur in Broker)?
-3. Selbst herstellen: immer (A) oder außer Kaufen ist deutlich günstiger (B)?
-4. Bis wann herstellen: nur jetzt (A), fester Zeitraum (B) oder je Rezept wählbar mit Vorgabe Jetzt (C)?
-5. Abklingzeit der Twinks mitzählen (A) oder nur der eingeloggte Charakter (B)?
-6. Wort im Spiel: „Abklingzeit“ wie im deutschen Client oder „Cooldown“?
+Gelten vor den Varianten oben, wo sie sich widersprechen.
+
+1. **Ebenen:** Baum in der bisherigen Liste (Abschnitt 4, Variante A).
+2. **Knöpfe:** im Kern (Abschnitt 5, Variante A). Knöpfe in Zeilen einer Tabelle gab es bisher nicht. Bis Broker 0.136.0 gab es nur einen einzelnen Gold-Knopf „Kaufen“ in einer Kaufzeile unter der Liste.
+3. **Selbst herstellen:** immer an, solange man nichts anderes wählt. Ist Kaufen günstiger, schlägt Broker Kaufen vor, schaltet aber nicht selbst um. Der Vorschlag steht links unter dem Haken („Kaufen ist günstiger, spart etwa 1g 20s“, mit Knopf **Kaufen statt herstellen**) und im Tooltip der Zeile. Die Zeile trägt dann hinter dem Namen ein kleines Zeichen.
+4. **Bis wann herstellen:** je Rezept wählbar (Abschnitt 8.2, Variante C) mit der Vorgabe **Jetzt**.
+5. **Abklingzeit der Twinks:** zählt mit, wenn beim Rezept der Haken **Twinks berücksichtigen** gesetzt ist (wie der Vorrat der Twinks). Ohne Haken zählt nur der eingeloggte Charakter. Der Tooltip einer Zutat zeigt aber immer, welcher Twink sie herstellen kann oder im Vorrat hat und ob seine Abklingzeit für dieses Rezept gerade läuft, auch ohne Haken.
+6. **Wort:** wie im Client, auf Deutsch also **Abklingzeit**.
+
+Skizze des Tooltips zu 5:
+
+```
+Echtsilberbarren
+Herstellen: 1 von 6 (Abklingzeit), kaufen 5
+Alchemie: <Charakter> bereit
+Twinks (zählen hier nicht mit):
+  <Twink> kann es herstellen, Abklingzeit bis 15:40
+  <Twink 2> hat 3 im Vorrat
+Kauf je Stück 42s, selbst hergestellt etwa 18s
+```

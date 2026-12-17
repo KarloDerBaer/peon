@@ -1,8 +1,8 @@
 # Peon_Profession: Abklingzeiten von Rezepten (Entwurf)
 
-Stand: Entwurf vom 17.12.2026, noch nicht freigegeben. Wunsch von KarloDerBaer aus der Obsidian-Canvas. Betrifft Peon_Profession, als Nutzer Peon_Broker (`Peon_Broker_Nach_Rezept_2.md`, Abschnitt 8), später vielleicht den Peon Manager.
+Stand: freigegeben von KarloDerBaer am 17.12.2026 mit den Entscheidungen in Abschnitt 10, noch nicht gebaut. Wunsch von KarloDerBaer aus der Obsidian-Canvas. Betrifft Peon_Profession, als Nutzer Peon_Broker (`Peon_Broker_Nach_Rezept_2.md`, Abschnitt 8), später vielleicht den Peon Manager.
 
-Im deutschen Client heißt ein Cooldown **Abklingzeit**. Dieses Konzept nutzt das Wort des Spiels (offene Entscheidung im Konzept Nach Rezept 2, Punkt 6).
+Im deutschen Client heißt ein Cooldown **Abklingzeit**. Peon nutzt das Wort des Clients (Entscheidung von KarloDerBaer, 17.12.2026).
 
 ## 1. Ziel
 
@@ -134,7 +134,7 @@ Profession prüft jede halbe Minute alle gespeicherten Zeiten (eine kleine Schle
 
 Weil die Zeiten für das ganze Konto gespeichert sind, kommt die Meldung auch für Twinks, egal welcher Charakter gerade spielt. Beim Einloggen fasst Profession alles zusammen, was in der Zwischenzeit bereit wurde („2 Rezepte sind wieder bereit, Details unter Abklingzeiten“), statt jede Meldung einzeln.
 
-Einstellungen (Seite von Profession, Allgemein): Meldung an oder aus (Vorgabe an), auch für Twinks (Vorgabe an), Bildschirmmitte (Vorgabe an).
+Einstellungen (Seite von Profession, Allgemein): Meldung an oder aus (Vorgabe an), auch für Twinks (Vorgabe an), Bildschirmmitte (Vorgabe aus, Entscheidung 17.12.2026).
 
 ### 8.2 Später: Peon Manager
 
@@ -149,9 +149,12 @@ Der Manager liest schon SavedVariables des Spiels (zum Beispiel `Peon_Bridge.lua
 5. **Broker nutzt es**: Bauabschnitt 5 im Konzept Nach Rezept 2.
 6. **Später Manager**: Abschnitt 8.2.
 
-## 10. Offene Entscheidungen für KarloDerBaer
+## 10. Entscheidungen von KarloDerBaer (17.12.2026)
 
-1. Übersicht als eigener Reiter (A), im Codex (B) oder nur im Tooltip (C)?
-2. Meldung zusätzlich in der Bildschirmmitte (A) oder nur Chat und Ton (B)?
-3. Meldung für Twinks ab Werk an?
-4. Manager-Meldung später vormerken?
+Gelten vor den Varianten oben, wo sie sich widersprechen.
+
+1. **Übersicht:** eigener Reiter „Abklingzeiten“ im Profession-Fenster (Abschnitt 7.1, Variante A).
+2. **Meldung:** einstellbar. Vorgabe Chat und Ton, die Bildschirmmitte lässt sich dazuschalten (Abschnitt 8.1).
+3. **Meldung für Twinks:** ab Werk an.
+4. **Peon Manager:** vorgemerkt für später (Abschnitt 8.2), erst wenn die Meldung im Spiel gut läuft.
+5. Broker zählt die Abklingzeit der Twinks nur mit, wenn beim Rezept der Haken **Twinks berücksichtigen** gesetzt ist. Der Tooltip zeigt sie immer (Konzept Nach Rezept 2, Abschnitt 10). `mod:Cooldown` liefert darum immer alle Charaktere, Broker wählt aus.
