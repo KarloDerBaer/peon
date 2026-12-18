@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.10.0
+
+Kurz: Neu: Sieben weitere fertige Flüstervorlagen auf Deutsch und Englisch, etwa für Schlachtzüge, Questen, Schlachtfelder und ein kurzes Danke.
+Kurz: Deine eigenen Vorlagen bleiben unverändert, die neuen kommen einmalig hinten dazu.
+
+- 0.10.0 (18.12.2026, Wunsch KarloDerBaer):
+  - **Neu, mitgelieferte Vorlagen (`Languages.lua`, `Lang.TEMPLATES`):** Zu „Gruppe anfragen“ und „Mitspieler einladen“ kommen „Kurz anfragen“ (mit `{kuerzel}`), „Schlachtzug anfragen“, „Für Schlachtzug einladen“ (mit `{suchrolle}`), „Zusammen questen“, „Schlachtfeld“, „Gruppe ist voll“ und „Danke“, jede mit Text in Deutsch und Englisch. Die Texte stehen jetzt mit Schlüssel statt Nummer in `BUILTIN.<Sprache>.templates`.
+  - **Neu, einmalig ergänzen (`Whisper.lua`):** Bei vorhandenen Daten kommen die neuen Vorlagen einmal hinten dazu (`whisper.tplSet` = 2). Eigene Vorlagen und die Wahl für Gruppen und Mitspieler bleiben, eine Vorlage mit schon vorhandenem Text wird nicht doppelt angelegt, gelöschte kommen nicht wieder.
+  - Tests: `test_warhorn.lua` (neun Vorlagen bei neuen Daten, Ergänzung bei alten, keine Doppelten).
+
 ## 0.9.0
 
 Kurz: Neu: Fenster „Platzhalter und Sprachen“. Dort stellst du je Sprache Rollen, Klassen (männlich und weiblich), Namen und Kürzel aller Dungeons und Füllwörter ein und siehst gleich ein Beispiel.

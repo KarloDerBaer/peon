@@ -251,8 +251,15 @@ Lang.BUILTIN = {
         listAnd = " und ", listMore = "%d weitere", roleSep = "/",
         acts = ACTS_DE, short = SHORT,
         templates = {
-            "Hallo {name}, ich würde gern als {rolle} mit in {aktivitaet} kommen ({klasse}, Stufe {stufe}).",
-            "Hallo {name}, wir suchen noch einen {suchrolle} für {aktivitaet}. Lust mitzukommen?",
+            group = "Hallo {name}, ich würde gern als {rolle} mit in {aktivitaet} kommen ({klasse}, Stufe {stufe}).",
+            player = "Hallo {name}, wir suchen noch einen {suchrolle} für {aktivitaet}. Lust mitzukommen?",
+            quick = "Hi {name}, {rolle} ({klasse}, {stufe}) für {kuerzel}, noch Platz?",
+            raid = "Hallo {name}, ich würde mich gern eurem Schlachtzug in {aktivitaet} anschließen. {klasse}, Stufe {stufe}, spiele {rolle}.",
+            raidInvite = "Hallo {name}, unser Schlachtzug für {aktivitaet} sucht noch einen {suchrolle}. Hast du Interesse?",
+            quest = "Hallo {name}, hast du Lust, in {aktivitaet} zusammen zu questen? Ich bin {klasse}, Stufe {stufe}.",
+            bg = "Hallo {name}, wir gehen gleich {kuerzel}. Kommst du mit?",
+            full = "Danke {name}, wir sind leider schon voll. Viel Glück bei der Suche!",
+            thanks = "Danke für die Gruppe, {name}! Hat Spaß gemacht.",
         },
     },
     en = {
@@ -263,11 +270,27 @@ Lang.BUILTIN = {
         listAnd = " and ", listMore = "%d more", roleSep = "/",
         acts = ACTS_EN, short = SHORT,
         templates = {
-            "Hi {name}, I would like to join for {aktivitaet} as {rolle} ({klasse}, level {stufe}).",
-            "Hi {name}, we are still looking for a {suchrolle} for {aktivitaet}. Want to join?",
+            group = "Hi {name}, I would like to join for {aktivitaet} as {rolle} ({klasse}, level {stufe}).",
+            player = "Hi {name}, we are still looking for a {suchrolle} for {aktivitaet}. Want to join?",
+            quick = "Hi {name}, {rolle} ({klasse}, {stufe}) for {kuerzel}, any spot left?",
+            raid = "Hi {name}, I would like to join your raid for {aktivitaet}. {klasse}, level {stufe}, playing {rolle}.",
+            raidInvite = "Hi {name}, our raid for {aktivitaet} still needs a {suchrolle}. Are you interested?",
+            quest = "Hi {name}, want to quest together in {aktivitaet}? I am a {klasse}, level {stufe}.",
+            bg = "Hi {name}, we are queuing for {kuerzel} soon. Want to join?",
+            full = "Thanks {name}, sorry, we are full already. Good luck with your search!",
+            thanks = "Thanks for the group, {name}! That was fun.",
         },
     },
 }
+-- ab 0.10.0: mitgelieferte Vorlagen in dieser Reihenfolge, Name aus Locales.lua (Sprache des Spiels).
+-- Die ersten beiden sind die Standardvorlagen fuer Gruppen und Mitspieler.
+Lang.TEMPLATES = {
+    { "group", "TPL_GROUP_NAME" }, { "player", "TPL_PLAYER_NAME" }, { "quick", "TPL_QUICK_NAME" },
+    { "raid", "TPL_RAID_NAME" }, { "raidInvite", "TPL_RAIDINVITE_NAME" }, { "quest", "TPL_QUEST_NAME" },
+    { "bg", "TPL_BG_NAME" }, { "full", "TPL_FULL_NAME" }, { "thanks", "TPL_THANKS_NAME" },
+}
+Lang.TEMPLATE_SET = 2   -- Stand der mitgelieferten Vorlagen (1 = bis 0.9 nur group und player)
+
 -- Englisch: weibliche Form gleich der maennlichen
 Lang.BUILTIN.en.classF = Lang.BUILTIN.en.classM
 
