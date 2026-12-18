@@ -6870,8 +6870,26 @@ end)()
   stock = 12
   check(B.Way(a, 7801) == 0 and a.way == nil and B.Need(a, 7801) == 0, "0.136: alles angekommen, unterwegs faellt weg")
   -- zu alt: unterwegs faellt nach 30 Tagen weg
-  a.way = { q = 5, base = 12, t = time() - 31 * 86400 }
-  check(B.Way(a, 7801) == 0 and a.way == nil, "0.136: nach 30 Tagen zaehlt nur der Vorrat")
+  a.way = { q = 5, base = 12, t = time() - 4 * 86400 }
+  check(B.Way(a, 7801) == 0 and a.way == nil, "0.196: nach 3 Tagen zaehlt nur der Vorrat (bis 0.195 30 Tage)")
+  -- ab 0.196 (Fehler 18.12.2026): angekommen und gleich verbraucht (Herstellen) bleibt nicht unterwegs
+  a.way = { q = 11, base = 1, t = time() }
+  stock = 12
+  check(B.Way(a, 7801) == 0 and a.way == nil, "0.196: Ankunft gesehen, unterwegs faellt weg")
+  a.way = { q = 11, base = 1, t = time() }
+  stock = 6
+  check(B.Way(a, 7801) == 6 and a.way.base == 6, "0.196: Teil angekommen, base wandert mit")
+  stock = 1
+  check(B.Way(a, 7801) == 6 and a.way.base == 1, "0.196: verbraucht, unterwegs bleibt beim Rest (bis 0.195 wieder 11)")
+  stock = 7
+  check(B.Way(a, 7801) == 0 and a.way == nil, "0.196: Rest angekommen")
+  -- Briefkasten: nicht in der Post und nicht im Vorrat heisst nicht mehr unterwegs (erst 60 Sek. nach dem Kauf)
+  a.way = { q = 11, base = 7, t = time() }
+  check(not B.MailCap(a, 7801, {}, time()) and a.way.q == 11, "0.196: frisch gekauft, Briefkasten zaehlt noch nicht")
+  check(B.MailCap(a, 7801, { [7801] = 3 }, time() + 120) and a.way.q == 3, "0.196: nur was in der Post liegt, bleibt unterwegs")
+  check(not B.MailCap(a, 7801, { [7801] = 5 }, time() + 120) and a.way.q == 3, "0.196: nie mehr als gekauft")
+  a.way = nil
+  stock = 12
   -- erledigt: grau, bleibt stehen, neuer Wert am Regler macht sie wieder aktiv
   local rows = B.ListRows(mod.acc.lists[1])
   check(#rows == 1 and rows[1].done and rows[1].advice == "done", "0.136: erledigte Zeile bleibt stehen")
@@ -8397,6 +8415,18 @@ end)()
   check(O.OnPurchase(2589, 50) == 36 and O.Missing(2589) == 0, "0.183: Kauf verbucht, hoechstens was fehlt")
   STOCK[2589] = 46
   check(O.Missing(2589) == 0 and O.Ways()[2589] == nil, "0.183: angekommen, unterwegs faellt weg")
+  -- ab 0.196: Abgleich bei jeder Aenderung der Taschen, auch mit geschlossenem Fenster, und gegen den Briefkasten
+  O.Ways()[2592] = { way = { q = 2, base = 0, t = time() - 300 } }
+  STOCK[2592] = 2
+  check(B.SettleWays() and O.Ways()[2592] == nil, "0.196: Ankunft in den Taschen baut unterwegs ab")
+  STOCK[2592] = 0
+  O.Ways()[2592] = { way = { q = 2, base = 0, t = time() - 300 } }
+  check(not B.SettleWays() and O.Ways()[2592], "0.196: ohne Ankunft bleibt es")
+  check(B.SettleWays({}) and O.Ways()[2592] == nil, "0.196: Briefkasten ohne die Ware: nicht mehr unterwegs")
+  -- Ware schon da, bevor der Kauf verbucht wird
+  STOCK[2592] = 1
+  check(O.OnPurchase(2592, 1, 0) == 1 and O.Ways()[2592] == nil and O.Missing(2592) == 1, "0.196: schon angekommen, nicht unterwegs")
+  STOCK[2592] = 0
   rows = O.Rows()
   check(rows[1].done and rows[2].done and not rows[3].done, "0.183: erster Auftrag bereit, zweiter nicht")
   -- Ansicht im Reiter Listen (ab 0.193, Nach Rezept 3: Rezepte links in eigener Liste unter den Listen)
