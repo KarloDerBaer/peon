@@ -5,4 +5,23 @@
     <!-- Hexenmeister: einen ueberzaehligen Seelensplitter vernichten (unsichtbarer Knopf in Warlock_Shards.lua) -->
     <Binding name="CLICK PeonClassBuddyShard:LeftButton" category="ADDONS">
     </Binding>
+    <!-- Alle Klassen: Presets (Presets.lua, ab 0.7.0) -->
+    <Binding name="PEON_CLASSBUDDY_PRESET_NEXT" category="ADDONS">
+        PeonClassBuddy_PresetNext()
+    </Binding>
+    <Binding name="PEON_CLASSBUDDY_PRESET1" category="ADDONS">
+        PeonClassBuddy_Preset(1)
+    </Binding>
+    <Binding name="PEON_CLASSBUDDY_PRESET2" category="ADDONS">
+        PeonClassBuddy_Preset(2)
+    </Binding>
+    <Binding name="PEON_CLASSBUDDY_PRESET3" category="ADDONS">
+        PeonClassBuddy_Preset(3)
+    </Binding>
+    <Binding name="PEON_CLASSBUDDY_PRESET4" category="ADDONS">
+        PeonClassBuddy_Preset(4)
+    </Binding>
+    <Binding name="PEON_CLASSBUDDY_PRESET5" category="ADDONS">
+        PeonClassBuddy_Preset(5)
+    </Binding>
 </Bindings>

@@ -1,7 +1,7 @@
 -- Peon_ClassBuddy - Options.lua
 -- Optionsseite unter Einstellungen > AddOns > Peon > Klassenbuddy. Ab 0.5.0 nach dem Leitfaden fuer Einstellungen:
 -- Reiter Allgemein, Anzeige (nur Schurke: Combo-Punkte) und Erweitert. Es erscheinen nur die Teile der eigenen
--- Klasse. Ist die Klasse beim Laden noch unbekannt, alle untereinander.
+-- Klasse. Ist die Klasse beim Laden noch unbekannt, alle untereinander. Ab 0.7.0 fuer alle Klassen die Presets.
 
 local ADDON_NAME, ns = ...
 local L = ns.L
@@ -105,6 +105,21 @@ local function WarlockGeneral(page, left, right)
     end)
 end
 
+-- Allgemein (alle Klassen, ab 0.7.0): Presets
+local function PresetsGeneral(page, col)
+    page:Add(col, page:Header(L.PR_HDR), 6)
+    page:Add(col, page:Check("presetOn", L.PR_ON, L.PR_ON_HINT), 4)
+    local fol = page:Add(col, page:Check("presetFollow", L.PR_FOLLOW, L.PR_FOLLOW_HINT), 4)
+    local msg = page:Add(col, page:Check("presetMsg", L.PR_MSG, L.PR_MSG_HINT), 8)
+    local open = page:Add(col, page:Button(L.PR_BTN_OPEN, function()
+        if ns.PresetsUI then ns.PresetsUI.Open() end
+    end, L.PR_BTN_OPEN_HINT), 16)
+    OnRefresh(page, function(db)
+        local on = db.presetOn and 1 or 0.4
+        for _, c in ipairs({ fol, msg, open }) do c:SetAlpha(on) end
+    end)
+end
+
 -- Erweitert: Grenzen und Zeiten
 local function Advanced(page, rogue, warlock)
     local col = page:Column(16, -100, "advanced")
@@ -148,14 +163,16 @@ function ns.CreateOptions()
         cols[1], cols[2] = left, right
         if rogue then RogueGeneral(page, left, right) end
         if warlock then WarlockGeneral(page, left, right) end
+        PresetsGeneral(page, left)
         if rogue then
             local a, b = RogueDisplay(page)
             cols[#cols + 1], cols[#cols + 2] = a, b
         end
         cols[#cols + 1] = Advanced(page, rogue, warlock)
     else
+        -- andere Klassen: nur die Presets (ab 0.7.0)
         local col = page:Column(16, -70)
-        page:Add(col, page:Text(function() return L.NO_CLASS end))
+        PresetsGeneral(page, col)
         cols[1] = col
     end
     page:AddResetButton(L.SLASH_HINT, unpack(cols))

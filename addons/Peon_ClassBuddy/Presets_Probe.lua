@@ -11,7 +11,7 @@
 --   /peon classbuddy presetpruefen wechsel ohne  Talentgruppe wechseln, eine halbe Sekunde spaeter ohne Tastendruck
 --   /peon classbuddy presetpruefen rang          niedrigen Rang auf ein leeres Feld legen, lesen, wieder entfernen
 -- Ergebnisse stehen im Chat und in PeonClassBuddyDB.presetProbe (zum Auswerten nach /reload oder Logout).
--- Die Datei verschwindet, sobald die Presets gebaut sind.
+-- Die Datei verschwindet, sobald die Felder ab 181 geklaert sind (ab 0.7.0 listet der Ueberblick ihren Inhalt).
 
 local ADDON_NAME, ns = ...
 local mod = ns.mod
@@ -177,6 +177,16 @@ function P.Overview()
     local blocks, order, maxSlot, total = P.UsedBlocks(snap)
     o.blocks, o.blockOrder, o.maxSlot, o.used = blocks, order, maxSlot, total
     o.buttons = P.Buttons()
+    -- ab 0.7.0: Inhalt der Felder ab 181 (ungeklaert, Konzept 10.1), mit Namen von Makros und Zaubern
+    o.extra = {}
+    for slot = 181, 240 do
+        local s = P.Slot(slot)
+        if s then
+            local okT, text = Try(rawget(_G, "GetActionText"), slot)
+            o.extra[#o.extra + 1] = slot .. " " .. tostring(s.t) .. ":" .. tostring(s.id) .. ":" .. tostring(s.sub)
+                .. " " .. tostring(okT and V(text) or "")
+        end
+    end
 
     -- Zauber auf den Leisten, die nicht der hoechste Rang sind
     local ab = rawget(_G, "C_ActionBar") or {}
@@ -215,6 +225,7 @@ function P.Overview()
     for _, b in ipairs(o.buttons) do
         Say("  " .. b.name .. ": " .. b.first .. "-" .. b.last .. T(", sichtbar ", ", visible ") .. b.shown)
     end
+    for _, line in ipairs(o.extra) do Say(T("  Feld ", "  Slot ") .. line) end
     Say(T("Zauber auf Leisten: ", "Spells on bars: ") .. spells .. T(", davon nicht höchster Rang: ", ", not highest rank: ") .. low)
     for _, s in ipairs(o.sets) do
         Say(T("Set ", "Set ") .. tostring(s.name) .. " (" .. tostring(s.id) .. ")"

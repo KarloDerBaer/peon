@@ -2,6 +2,23 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Konzept: `docs/konzepte/classbuddy/Peon_ClassBuddy_Konzept.md`.
 
+## 0.7.0
+
+Kurz: Neu für alle Klassen: Presets. Ein Klick stellt Talentgruppe, Ausrüstungsset und Aktionsleisten ein, z. B. für „Kampf 1“, „Kampf 2“ oder „Meucheln“.
+Kurz: Das aktive Preset merkt sich jede Änderung an deinen Leisten. Leisten, die du für alle Presets gleich haben willst, nimmst du einfach aus den Presets heraus.
+
+- 0.7.0 (18.12.2026, Konzept `docs/konzepte/classbuddy/Peon_ClassBuddy_Presets.md`, abgestimmt mit KarloDerBaer):
+  - **Neu:** Fenster „Klassenbuddy: Presets“ (`/peon classbuddy preset`) mit Reitern unten. Reiter Presets: Liste mit Neu, Kopieren, Löschen, Hoch und Runter, je Preset Name, Talentgruppe und Ausrüstungsset, Knopf Aktivieren. Rechtsklick auf ein Preset in der Liste aktiviert es. Reiter Leisten: welche Leisten zu den Presets gehören.
+  - **Neu:** Aktivieren wechselt bei Bedarf die Talentgruppe (Zauber von 5 Sek.), legt das Set an und schreibt die Leisten. Leere Felder im Preset werden geleert, nicht verfügbare Zauber und fehlende Makros bleiben im Preset und werden beim nächsten Mal neu versucht. Im Kampf wartet der Wechsel bis zum Kampfende.
+  - **Neu:** Laufendes Speichern: Jede Änderung an den Leisten landet im aktiven Preset, vor jedem Wechsel wird es noch einmal gesichert. Ein im Ausrüstungsmanager gewähltes Set wird Set des aktiven Presets. Während eines Wechsels ruht das Speichern, auch beim Wechsel über Blizzards Talentfenster.
+  - **Neu:** Gemeinsame Leisten: Je Charakter wählbar, welche Leisten zu den Presets gehören (Hauptleiste mit Seite 2, Leisten 2 bis 8, Haltungen 1 bis 4). Fährt die Maus über eine Leiste, leuchten ihre Knöpfe auf. Der Tooltip zeigt, ob sie gerade sichtbar ist und was darauf liegt. Ausgeblendete Leisten sind grau beschriftet.
+  - **Neu:** Wechsel über Blizzards Talentfenster lädt das zuletzt genutzte Preset dieser Talentgruppe (abschaltbar).
+  - **Neu:** Panel-Eintrag „Presets“: Linksklick öffnet die Auswahl mit allen Presets und „Presets verwalten“, im Rechtsklick-Menü steht „Presets verwalten“, Tasten „Preset 1“ bis „Preset 5“ und „Nächstes Preset“, Befehle `preset <Name>`, `preset <Nummer>`, `preset naechstes`, `preset liste`.
+  - **Neu:** Optionen „Presets nutzen“, „Wechsel über Blizzards Talentfenster folgen“, „Meldung im Chat“ und Knopf „Presets öffnen“, auch für Klassen ohne eigene Helfer.
+  - **Geändert:** Der Überblick des Prüfbefehls listet den Inhalt der Felder ab 181.
+  - Daten je Charakter neu in `PeonClassBuddyCharDB`.
+  - Tests: `test_classbuddy_presets.lua` (neu), `test_classbuddy.lua` angepasst.
+
 ## 0.6.0
 
 Kurz: Neuer Prüfbefehl für die geplanten Presets. Er testet, wie das Spiel den Wechsel der Talentgruppe und die Aktionsleisten handhabt.

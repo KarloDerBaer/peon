@@ -309,7 +309,7 @@ local f
 for _, fr in ipairs(allFrames) do if fr.events.ACTIVE_TALENT_GROUP_CHANGED then f = fr end end
 group = 2; actions[1] = { "spell", 1752 }
 fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
-timers[2]()   -- 1,5 Sek. Nachlauf (timers[1] ist die Zeitgrenze)
+for i = 2, #timers do timers[i]() end   -- 1,5 Sek. Nachlauf (timers[1] ist die Zeitgrenze, ab 0.7.0 ruhen auch die Presets kurz)
 local sw = PeonClassBuddyDB.presetProbe.switch.direkt
 check(sw and sw.result == "ok" and sw.after == 2 and sw.diff == 1 and sw.diffSlots[1] == 1, "Wechsel: ok, ein Feld anders (getrennte Leisten)")
 check(lastMsg():find("presetProbe"), "Wechsel: Ergebnis gespeichert")

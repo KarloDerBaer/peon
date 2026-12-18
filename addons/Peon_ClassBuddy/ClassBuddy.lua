@@ -3,6 +3,7 @@
 --   Schurke:      Combo-Punkte ueber dem Nameplate (Rogue_ComboPoints.lua, frueher Peon_ComboPoints),
 --                 Gifte mit einer Taste und Erinnerung (Rogue_Poisons.lua, ab 0.4.0)
 --   Hexenmeister: ueberzaehlige Seelensplitter vernichten (Warlock_Shards.lua)
+--   Alle Klassen: Presets mit Talentgruppe, Ausruestung und Aktionsleisten (Presets.lua, Presets_UI.lua, ab 0.7.0)
 -- Jeder Teil startet nur fuer seine Klasse. Einstellungen in PeonClassBuddyDB, flach mit den Namen der Teile,
 -- damit die Bausteine der Optionsseite sie direkt nutzen koennen (Combo-Punkte mit den Namen aus Peon_ComboPoints).
 
@@ -27,6 +28,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
     key      = "classbuddy",        -- /peon classbuddy ...
     title    = L.TITLE,
     db       = "PeonClassBuddyDB",
+    charDB   = "PeonClassBuddyCharDB",  -- ab 0.7.0: Presets je Charakter
     defaults = {
         -- Schurke
         size        = 15,                          -- Durchmesser eines Punktes
@@ -54,6 +56,10 @@ local mod = Peon:NewModule(ADDON_NAME, {
         shardMax    = 20,                          -- Hoechstzahl (Regel max und ohne Seelentasche)
         shardAction = true,                        -- mit jedem Zauber von der Aktionsleiste einen vernichten
         shardMsg    = true,                        -- Meldung im Chat
+        -- Alle Klassen: Presets (ab 0.7.0)
+        presetOn     = true,                       -- Hauptschalter
+        presetFollow = true,                       -- Spec-Wechsel ueber Blizzard laedt das letzte Preset der Gruppe
+        presetMsg    = true,                       -- Meldung im Chat nach dem Wechsel
     },
     ranges   = {
         size     = { 8, 32, 1 },
@@ -90,6 +96,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             if ns.Shards then ns.Shards.Report() end
         elseif cmd == "gifte" or cmd == "gift" or cmd == "poisons" or cmd == "poison" then
             if ns.Poisons then ns.Poisons.Report() end
+        elseif cmd == "preset" or cmd == "presets" then
+            if ns.Presets then ns.Presets.Slash(rest) end
         elseif cmd == "presetpruefen" or cmd == "presetprobe" then
             if ns.PresetProbe then ns.PresetProbe.Slash(rest) end
         else
@@ -154,6 +162,6 @@ end)
 -- Bereiche fuer Rueckmeldungen in Peon_Feedback
 if Peon.SetFeedbackAreas then
     Peon.SetFeedbackAreas(ADDON_NAME, (GetLocale() == "deDE")
-        and { "Combo-Punkte", "Gifte", "Seelensplitter", "Optionen" }
-        or  { "Combo points", "Poisons", "Soul shards", "Options" })
+        and { "Combo-Punkte", "Gifte", "Seelensplitter", "Presets", "Optionen" }
+        or  { "Combo points", "Poisons", "Soul shards", "Presets", "Options" })
 end

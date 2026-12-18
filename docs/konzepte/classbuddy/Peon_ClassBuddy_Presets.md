@@ -1,6 +1,6 @@
 # Peon_ClassBuddy: Presets (Spec, Ausrüstung, Aktionsleisten)
 
-Stand: 18.12.2026, abgestimmt mit KarloDerBaer (alle Fragen in Abschnitt 12 beantwortet). Prüfbefehl ab ClassBuddy 0.6.0 (Abschnitt 10), die Presets selbst sind noch nicht umgesetzt.
+Stand: 18.12.2026, abgestimmt mit KarloDerBaer (alle Fragen in Abschnitt 12 beantwortet). Prüfbefehl ab ClassBuddy 0.6.0, Ergebnis aus dem Spiel in 10.1. Presets umgesetzt in ClassBuddy 0.7.0 (Abschnitt 11, Schritte 3 bis 5).
 
 Anlass: Wunsch von KarloDerBaer, den Duelspec zu verbessern. Ein Klick soll Talentgruppe, Ausrüstung und alle Aktionsleisten passend zu einer Spielweise einstellen.
 
@@ -45,18 +45,20 @@ Ein Fenster mit den Bausteinen aus `Peon.UI` (Regeln in `docs\konzepte\Peon_UI_D
 - Großer Knopf **Aktivieren**.
 - **Neu** übernimmt Talentgruppe, angelegtes Set und Leisten, wie sie gerade sind. Ein eigener Knopf zum Übernehmen der Leisten entfällt, weil das aktive Preset laufend mitspeichert.
 
-**Unten im Fenster: Gemeinsame Leisten** (Wunsch KarloDerBaer, 18.12.2026)
+**Eigener Reiter „Leisten“: Gemeinsame Leisten** (Wunsch KarloDerBaer, 18.12.2026, eigener Reiter nach der ersten Prüfung, weil die Auswahl für alle Presets gilt)
 - Je Leiste ein Haken „gehört zu den Presets“ (Vorgabe: alle). Leisten ohne Haken sind **gemeinsame Leisten**: Kein Preset speichert oder ändert sie. Dort liegt, was man in jeder Spec braucht (Reittier, Ruhestein, Tränke).
 - Die Auswahl gilt für alle Presets des Charakters, nicht je Preset. So bleibt es übersichtlich und eine gemeinsame Leiste ist sicher in jedem Preset gleich.
 - Die Leisten heißen wie in Blizzards Einstellungen (Hauptleiste, Leiste 2 bis 8, Haltungsleiste). Die Hauptleiste hat mehrere Seiten, jede Seite ist einzeln wählbar.
+- Fährt die Maus über eine Leiste, leuchten ihre Knöpfe auf dem Bildschirm auf (gesucht werden Blizzards Knöpfe und die von Bartender und Dominos, je nach dem Feld, das ein Knopf gerade zeigt). Der Tooltip zeigt, ob die Leiste gerade sichtbar ist, und was darauf liegt. Ausgeblendete Leisten sind grau beschriftet.
 
 **Leere Felder** (abgestimmt 18.12.2026): Auf den Leisten der Presets ist ein im Preset leeres Feld auch nach dem Wechsel leer. Die Leisten sehen nach dem Wechsel also genau so aus wie zuletzt in diesem Preset. Dafür gibt es keinen Schalter mehr.
 
 ### 3.2 Schnell wechseln
 
-- **Panel:** Eintrag „Presets“ im Panel des Klassenbuddys. Text ist der Name des aktiven Presets. Linksklick öffnet ein Menü mit allen Presets, ein Klick aktiviert. Rechtsklick öffnet das Fenster.
+- **Panel:** Eintrag „Presets“ im Panel des Klassenbuddys. Text ist der Name des aktiven Presets. Linksklick öffnet eine Auswahl mit allen Presets (ein Klick aktiviert) und darunter „Presets verwalten“. Im Rechtsklick-Menü des Panels steht „Presets verwalten“ (Wunsch KarloDerBaer nach der ersten Prüfung, 18.12.2026).
+- **Fenster:** Rechtsklick auf ein Preset in der Liste aktiviert es direkt.
 - **Tastenbelegung:** „Nächstes Preset“ und „Preset 1“ bis „Preset 5“ (nach der Reihenfolge der Liste).
-- **Befehl:** `/peon classbuddy preset <Name>`, ohne Namen öffnet er das Fenster. Damit gehen auch eigene Makros.
+- **Befehl:** `/peon classbuddy preset <Name>`, ohne Namen öffnet er das Fenster. Dazu `preset <Nummer>`, `preset naechstes` und `preset liste`. Damit gehen auch eigene Makros.
 
 ### 3.3 Spec-Wechsel über Blizzards Talentfenster
 
@@ -100,6 +102,8 @@ Je Feld eine kleine Tabelle mit Art und Kennung. Gespeichert werden die Kennunge
 
 Forever kennt Ränge. Wird ein Preset gespeichert und lernt der Charakter danach einen höheren Rang, soll das Preset nicht den alten Rang zurücklegen. Vorschlag: Beim Schreiben wird der höchste bekannte Rang desselben Zaubers gelegt, außer der gespeicherte Rang war schon damals bewusst nicht der höchste (gemerkt beim Übernehmen über `IsHighestSpellRank`). So bleiben absichtlich niedrige Ränge erhalten.
 
+Nach der Prüfung (10.1) entfällt das vorerst: Auf den Leisten lag kein niedriger Rang, das Spiel ersetzt Ränge offenbar selbst. Gespeichert und gelegt wird einfach die Zauber-ID. Zeigt sich im Alltag doch ein alter Rang, kommt die Regel zurück.
+
 ### 5.4 Leisten anderer Addons
 
 Bartender, Dominos und ähnliche zeigen dieselben Felder an. Die Presets arbeiten mit den Feldern, nicht mit den Knöpfen, und gehen deshalb auch mit diesen Leisten. Eigene Leisten mit eigenen Knöpfen ohne Spielfelder (selten) erreicht der Klassenbuddy nicht.
@@ -118,7 +122,7 @@ Das aktive Preset speichert von selbst mit. Was man ändert, ist beim nächsten 
 Einzelne Teile der Ausrüstung von Hand zu tauschen ändert am Preset nichts. Der Klassenbuddy ändert nie von selbst ein Set im Ausrüstungsmanager. Wer die neue Ausrüstung im Preset haben will, speichert sie in Blizzards Ausrüstungsmanager im Set (dort ist das ein Klick).
 
 Wichtig, damit das Speichern nichts kaputt macht:
-- **Nicht während eines Wechsels:** Solange ein Preset geladen wird (Abschnitt 4), speichert nichts mit. Sonst würde das halb geladene Preset das alte überschreiben.
+- **Nicht während eines Wechsels:** Solange ein Preset geladen wird (Abschnitt 4), speichert nichts mit. Sonst würde das halb geladene Preset das alte überschreiben. Das gilt ab dem Beginn des Wechselzaubers (63644 oder 63645), auch beim Wechsel über Blizzards Fenster, bis kurz nach `ACTIVE_TALENT_GROUP_CHANGED` (das Spiel ändert dabei rund 310 Mal Felder, 10.1).
 - **Fehlende Zauber bleiben erhalten:** Konnte ein Feld beim Laden nicht belegt werden (Zauber unbekannt, Makro fehlt), bleibt es im Preset gespeichert, obwohl es auf der Leiste leer ist. Erst wenn man selbst etwas auf dieses Feld legt, gilt das Neue.
 - **Spiel ändert die Leiste selbst:** Ersetzt das Spiel nach dem Lernen einen Rang auf der Leiste, wird das wie eine eigene Änderung gespeichert. Das ist gewollt.
 - **Nach dem Einloggen** wartet das Speichern, bis die Leisten geladen sind (erstes `ACTIONBAR_SLOT_CHANGED` nach dem Login nicht zählen, sondern einmal alles vergleichen und dann erst mitschreiben).
@@ -136,7 +140,7 @@ Spec-Wechsel, Ausrüstung und Leisten sind im Kampf gesperrt. Siehe Ablauf Schri
 
 ### 6.3 Spec-Wechsel von einem Addon aus
 
-`SetActiveSpecGroup` ist laut Doku für Addons erlaubt. Ob das Spiel dafür einen Tastendruck oder Klick verlangt, zeigt die Prüfung (Abschnitt 10). Verlangt es einen, läuft das Aktivieren über einen sicheren Knopf (wie bei den Giften), also über Panel, Tastenbelegung oder Makro, nicht über den Chatbefehl.
+`SetActiveSpecGroup` geht laut Prüfung (10.1) ohne Tastendruck, auch aus einem Zeitgeber. Ein sicherer Knopf ist nicht nötig. Das Aktivieren läuft über Fenster, Panel, Tastenbelegung, Chatbefehl und nach dem Kampf von selbst.
 
 ### 6.4 Blizzards eigene Zuordnung von Set und Spec
 
@@ -208,6 +212,15 @@ Ein kleiner Prüfbefehl `/peon classbuddy presetpruefen` (wie damals bei den See
 2. Haben die zwei Talentgruppen heute schon getrennte Leisten?
 3. Welche Felder nutzt Forever wirklich (Anzahl, Haltungsleiste des Schurken)?
 4. Legt `PlaceAction` mit einer alten Zauber-ID den alten Rang oder den höchsten (5.3)?
+
+### 10.1 Ergebnis der Prüfung (18.12.2026, Build 1.60.1 71542, Schurke mit Duelspec)
+
+1. **Spec-Wechsel geht auch ohne Tastendruck.** `SetActiveSpecGroup` lief direkt aus dem Befehl und ebenso eine halbe Sekunde später aus einem Zeitgeber, ohne Sperre. Das Spiel startet einen Zauber von 5 Sekunden (63645 für Primär, 63644 für Sekundär), danach kommt `ACTIVE_TALENT_GROUP_CHANGED`, im selben Augenblick `UNIT_SPELLCAST_SUCCEEDED`. Folge: Kein sicherer Knopf nötig, Presets gehen auch über den Chatbefehl, eigene Makros und nach dem Kampf von selbst (6.3).
+2. **Leisten nach dem Wechsel fast gleich.** In beide Richtungen waren nur zwei Felder anders (59 und 76). Ob das Spiel getrennte Leisten führt, die bei KarloDerBaer fast gleich belegt sind, oder gemeinsame Leisten, aus denen es Talentzauber tauscht, lässt sich daraus nicht sicher sagen. Für die Presets ist es egal, weil sie die Leisten selbst schreiben.
+3. **Das Spiel feuert beim Wechsel rund 310 Mal `ACTIONBAR_SLOT_CHANGED`.** Das laufende Speichern (5.5) muss deshalb schon ab dem Beginn des Wechselzaubers (63644 oder 63645) ruhen, nicht erst ab `ACTIVE_TALENT_GROUP_CHANGED`, und auch beim Wechsel über Blizzards Fenster. Danach zählen nur Felder, deren Inhalt sich wirklich geändert hat.
+4. **Felder:** Hauptleiste 1 bis 12, Leisten 25 bis 72 sichtbar, Haltungsleiste in Verstohlenheit 73 bis 84 belegt, Leisten 5 bis 7 (145 bis 180) ausgeblendet. Unerwartet belegt sind auch Felder ab 181 (fünf Stück bis 200, geprüft wurde nur bis 200). Woher sie kommen, ist offen. Bis das geklärt ist, fassen die Presets nur Felder bis 180 an.
+5. **Ränge:** Kein Zauber auf den Leisten lag in einem niedrigen Rang, und der Rangtest hat kein Ergebnis gespeichert. Vermutlich führt das Zauberbuch keine niedrigen Ränge. Das Spiel ersetzt Ränge auf den Leisten offenbar selbst. Die Sonderregel in 5.3 entfällt vorerst, gespeichert und gelegt wird einfach die Zauber-ID.
+6. **Ausrüstung:** Keins der vier Sets ist bei Blizzard einer Spec zugeordnet, beim Wechsel hat sich keine Ausrüstung geändert.
 
 ## 11. Reihenfolge
 
