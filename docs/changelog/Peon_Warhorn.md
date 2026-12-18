@@ -2,6 +2,16 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.11.0
+
+Kurz: Mitgeliefert sind jetzt drei Flüstervorlagen: Gruppe anfragen, Mitspieler einladen und Gruppe ist voll, jede auf Deutsch und Englisch.
+Kurz: Für die Rollen stehen von Haus aus „Heal“ und „DD“. Deine eigenen Vorlagen und Wörter bleiben unverändert.
+
+- 0.11.0 (18.12.2026, Wunsch KarloDerBaer):
+  - **Geändert, Standardvorlagen (`Languages.lua`):** Mitgeliefert sind nur noch „Gruppe anfragen“, „Mitspieler einladen“ und „Gruppe ist voll“ nach den Einstellungen von KarloDerBaer. Gruppe anfragen nutzt jetzt `{kuerzel}` statt `{aktivitaet}`, Mitspieler einladen grüßt ohne Namen. Die englischen Texte sind Übersetzungen davon. Kurz anfragen, Schlachtzug anfragen, Für Schlachtzug einladen, Zusammen questen, Schlachtfeld und Danke sind entfallen, samt Namen in `Locales.lua`. Wer sie schon hat, behält sie.
+  - **Geändert, Rollenwörter:** Vorgabe für Heiler ist „Heal“ und für Schaden „DD“, in Deutsch und Englisch. Eigene Wörter gehen vor.
+  - Bei vorhandenen Daten aus 0.9 oder älter kommt einmalig nur „Gruppe ist voll“ dazu (`tplSet` bleibt 2).
+
 ## 0.10.0
 
 Kurz: Neu: Sieben weitere fertige Flüstervorlagen auf Deutsch und Englisch, etwa für Schlachtzüge, Questen, Schlachtfelder und ein kurzes Danke.

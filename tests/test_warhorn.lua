@@ -533,7 +533,7 @@ Win.OnRowClick(e21, "LeftButton")
 now = now + 0.2
 Win.OnRowClick(e21, "LeftButton")
 check(Wh.frame and Wh.frame.shown and Wh.target == "Tyrande", "Doppelklick oeffnet das Fluesterfenster")
-check(Wh.edit:GetText() == "Hallo Tyrande, wir suchen noch einen Heiler für Kloster. Lust mitzukommen?", "Vorlage fuer Mitspieler, eine Rolle angegeben: {suchrolle} von selbst")
+check(Wh.edit:GetText() == "Hallo, wir suchen noch einen Heal für Kloster. Lust mitzukommen?", "Vorlage fuer Mitspieler, eine Rolle angegeben: {suchrolle} von selbst")
 check(#chat == 0, "nichts von selbst gesendet")
 Wh.sendBtn.scripts.OnClick(Wh.sendBtn)
 check(#chat == 1 and chat[1].kind == "WHISPER" and chat[1].to == "Tyrande" and chat[1].text:find("Kloster"), "Senden fluestert an")
@@ -541,7 +541,7 @@ check(not Wh.frame.shown, "Fenster nach dem Senden zu")
 Win.OnRowClick(e11, "LeftButton")
 now = now + 0.2
 Win.OnRowClick(e11, "LeftButton")
-check(Wh.target == "Thrall" and Wh.edit:GetText() == "Hallo Thrall, ich würde gern als Heiler mit in Kloster kommen (Priester, Stufe 34).", "Vorlage fuer Gruppen mit Rolle, Klasse und Stufe")
+check(Wh.target == "Thrall" and Wh.edit:GetText() == "Hi Thrall, Sucht ihr noch ein Heal für BFD? (Priester, 34)", "Vorlage fuer Gruppen mit Rolle, Klasse und Stufe")
 Wh.UseTemplate(0)
 check(Wh.edit:GetText() == "" and not Wh.sendBtn.enabled, "ohne Vorlage leer, Senden gesperrt")
 Wh.edit:SetText("Eigener Text {unbekannt}")
@@ -836,27 +836,27 @@ local cr, cg, cb, ca = Win.Color("new")
 check(cr == 1 and cg == 0 and ca == 0.5 and select(1, Win.RowBg({ isNew = true })) == 1, "Farbe fuer neue Eintraege")
 St.ResetColors()
 check(select(2, Win.Color("new")) == 0.8, "Standardfarben")
-check(#mod.db.whisper.templates == 9 and St.tpl == 1 and St.nameInput.txt == "Gruppe anfragen", "neun mitgelieferte Vorlagen, die erste gewaehlt")
+check(#mod.db.whisper.templates == 3 and St.tpl == 1 and St.nameInput.txt == "Gruppe anfragen", "drei mitgelieferte Vorlagen, die erste gewaehlt")
 do
   local t = mod.db.whisper.templates
   local okAll = true
   for _, x in ipairs(t) do if not (x.texts.de and x.texts.en) then okAll = false end end
-  check(okAll and t[3].name == "Kurz anfragen" and t[4].name == "Schlachtzug anfragen" and t[9].name == "Danke" and mod.db.whisper.tplSet == 2, "mitgelieferte Vorlagen in Deutsch und Englisch")
-  check(Wh.Fill(t[3].texts.de, { name = "Thrall", activityIDs = { 801 } }, "de"):find("für BFD, noch Platz?", 1, true), "Kurz anfragen mit Kuerzel")
+  check(okAll and t[2].name == "Mitspieler einladen" and t[3].name == "Gruppe ist voll" and mod.db.whisper.tplSet == 2, "mitgelieferte Vorlagen in Deutsch und Englisch")
+  check(Wh.Fill(t[1].texts.de, { name = "Thrall", activityIDs = { 801 } }, "de"):find("für BFD?", 1, true), "Gruppe anfragen mit Kuerzel")
 end
 St.NewTemplate()
-check(#mod.db.whisper.templates == 10 and St.tpl == 10 and St.nameInput.txt == "Vorlage 10", "neue Vorlage")
+check(#mod.db.whisper.templates == 4 and St.tpl == 4 and St.nameInput.txt == "Vorlage 4", "neue Vorlage")
 St.nameInput:SetText("Kurz")
 St.nameInput.scripts.OnTextChanged(St.nameInput, true)
 St.textInput:SetText("Hi {name}, {rolle} hier!")
 St.textInput.scripts.OnTextChanged(St.textInput, true)
-check(mod.db.whisper.templates[10].name == "Kurz" and mod.db.whisper.templates[10].texts.de == "Hi {name}, {rolle} hier!", "Vorlage bearbeitet")
-mod.db.whisper.groupTpl = 10
+check(mod.db.whisper.templates[4].name == "Kurz" and mod.db.whisper.templates[4].texts.de == "Hi {name}, {rolle} hier!", "Vorlage bearbeitet")
+mod.db.whisper.groupTpl = 4
 Win.Whisper(e11)
-check(Wh.edit:GetText() == "Hi Thrall, Heiler hier!", "eigene Vorlage als Standard fuer Gruppen")
+check(Wh.edit:GetText() == "Hi Thrall, Heal hier!", "eigene Vorlage als Standard fuer Gruppen")
 Wh.frame.shown = false
 St.DeleteTemplate()
-check(#mod.db.whisper.templates == 9 and mod.db.whisper.groupTpl == 0 and St.tpl == 9, "Vorlage geloescht, Standard zurueckgesetzt")
+check(#mod.db.whisper.templates == 3 and mod.db.whisper.groupTpl == 0 and St.tpl == 3, "Vorlage geloescht, Standard zurueckgesetzt")
 mod.db.whisper.groupTpl = 1
 OnBlizzPage("search")
 check(Win.page == "search" and not O.settings, "zurueck zur Suche")
@@ -1040,7 +1040,7 @@ check(S.ActivityList({ 801, 802, 901 }) == "Kloster, Uldaman und Geschmolzener K
 check(S.ActivityList({ 801, 802, 901, 801, 802 }) == "Kloster, Uldaman, Geschmolzener Kern und 2 weitere", "viele Aktivitaeten gekuerzt")
 check(Win.WhisperCtx({ activityIDs = { 801, 802 }, activityText = "2 Aktivitäten" }).activity == "Kloster und Uldaman", "Platzhalter {aktivitaet} mit allen Namen")
 mod.db.whisper.roleWords = {}
-check(Wh.RoleWord("dps") == "DD" and Wh.RoleWord("healer") == "Heiler", "Vorgabe fuer Schaden ist DD")
+check(Wh.RoleWord("dps") == "DD" and Wh.RoleWord("healer") == "Heal", "Vorgabe fuer Schaden ist DD")
 check(Wh.AutoSearchRole({ healer = true }) == "healer" and Wh.AutoSearchRole({ tank = true, dps = true }) == nil and Wh.AutoSearchRole(nil) == nil, "Rolle von selbst nur bei genau einer")
 local tplRole = #Wh.Templates() + 1
 Wh.Templates()[tplRole] = { name = "Rolle", text = "Wir suchen einen {suchrolle} für {aktivitaet}" }
@@ -1060,7 +1060,7 @@ Wh.edit:SetText("Brauchen {suchrolle}!")
 Wh.UpdateCount()
 check(not Wh.sendBtn.enabled, "eigener Text mit offener Rolle gesperrt")
 Wh.SetSearchRole("healer")
-check(Wh.edit:GetText() == "Brauchen Heiler!", "eigener Text: Rolle ersetzt")
+check(Wh.edit:GetText() == "Brauchen Heal!", "eigener Text: Rolle ersetzt")
 Wh.frame.shown = false
 -- Gruppen: keine Auswahl der Rolle
 Wh.Open("Thrall", { activity = "Kloster" }, "group")
@@ -1245,15 +1245,15 @@ do
   local w = mod.db.whisper
   check(w.templates[1].texts.de == B.de.templates.group and w.templates[1].texts.en == B.en.templates.group and w.templates[1].text == nil, "Uebernahme: mitgelieferte Vorlage auf Deutsch und Englisch")
   check(w.templates[2].texts.de == "Eigen {name}" and w.templates[2].texts.en == nil, "Uebernahme: eigene Vorlage nur in Sprache des Spiels")
-  check(#w.templates == 9 and w.templates[1].name == "A" and w.templates[3].name == "Kurz anfragen" and w.templates[3].texts.en == B.en.templates.quick and w.tplSet == 2, "ab 0.10.0: neue Vorlagen einmalig hinten ergaenzt, eigene unveraendert")
-  table.remove(w.templates, 4)
+  check(#w.templates == 3 and w.templates[1].name == "A" and w.templates[3].name == "Gruppe ist voll" and w.templates[3].texts.en == B.en.templates.full and w.tplSet == 2, "ab 0.10.0: neue Vorlagen einmalig hinten ergaenzt, eigene unveraendert")
+  table.remove(w.templates, 3)
   Wh.InitDefaults()
-  check(#w.templates == 8 and w.groupTpl == 1 and w.playerTpl == 2, "geloeschte mitgelieferte Vorlage kommt nicht wieder")
+  check(#w.templates == 2 and w.groupTpl == 1 and w.playerTpl == 2, "geloeschte mitgelieferte Vorlage kommt nicht wieder")
   local keep = w.templates
-  mod.db.whisper.templates = { { name = "Meins", texts = { de = B.de.templates.thanks } } }
+  mod.db.whisper.templates = { { name = "Meins", texts = { de = B.de.templates.full } } }
   w.tplSet = 1
   Wh.InitDefaults()
-  check(#w.templates == 7 and w.templates[1].name == "Meins" and w.templates[7].name ~= "Danke", "schon vorhandener Text wird nicht doppelt angelegt")
+  check(#w.templates == 1 and w.templates[1].name == "Meins", "schon vorhandener Text wird nicht doppelt angelegt")
   w.templates = keep
   check(w.roleWords == nil and w.words.de.roles.dps == "Schadensausteiler" and w.words.de.roles.tank == nil, "Uebernahme: Rollenwoerter")
   check(w.vars[1].texts.de == "Hallo" and w.vars[1].text == nil, "Uebernahme: eigene Platzhalter")
@@ -1267,7 +1267,7 @@ do
 
   -- Werte je Sprache
   local ctx = { name = "Bob-Realm", activityIDs = { 801, 802 } }
-  check(Wh.Fill("{klasse}|{rolle}|{aktivitaet}|{kuerzel}", ctx, "en") == "Priest|Healer|Blackfathom Deeps and The Stockade|BFD and Stocks", "Englisch: Klasse, Rolle, Aktivitaeten, Kuerzel")
+  check(Wh.Fill("{klasse}|{rolle}|{aktivitaet}|{kuerzel}", ctx, "en") == "Priest|Heal|Blackfathom Deeps and The Stockade|BFD and Stocks", "Englisch: Klasse, Rolle, Aktivitaeten, Kuerzel")
   check(Wh.Fill("{class}|{activity}|{short}", ctx, "de") == "Priester|Kloster und Uldaman|BFD und Stocks", "Deutsch: Namen aus dem Spiel, Kuerzel mitgeliefert")
   check(Wh.Fill("{kuerzel}", { activityIDs = { 1978 } }, "en") == "Shaper's Terrace" and Wh.Fill("{aktivitaet}", { activity = "Uldaman" }, "en") == "Uldaman", "ohne Kuerzel der Name, ohne IDs der Text")
   check(Wh.Fill("{aktivitaet}", { activityIDs = { 801, 802, 803, 796, 797 } }, "en") == "Blackfathom Deeps, The Stockade, Gnomeregan and 2 more", "Englisch: and 2 more")
@@ -1293,7 +1293,7 @@ do
   Ph.SetLang("en")
   check(Wh.RoleWord("dps", "en") == "Damage" and Wh.RoleWord("dps", "de") == "DD" and Ph.roleInputs.dps:GetText() == "Damage", "Rollenwort nur fuer Englisch")
   Ph.SetRoleWord("dps", "")
-  check(Wh.RoleWord("dps", "en") == "DPS", "Englisch: Vorgabe DPS")
+  check(Wh.RoleWord("dps", "en") == "DD", "Englisch: Vorgabe DD")
   Ph.Select(1)
   Ph.SetVarText(1, "Hello {name}")
   check(Wh.Fill("{gruss}", { name = "Bob" }, "en") == "Hello Bob" and Wh.Fill("{gruss}", { name = "Bob" }, "de") == "Hallo Bob", "eigener Platzhalter je Sprache")
@@ -1301,17 +1301,17 @@ do
 
   -- Fluesterfenster: Sprache wechseln
   Wh.Open("Thrall", { activityIDs = { 801 } }, "group", 1)
-  check(Wh.lang == "de" and Wh.edit:GetText():find("^Hallo Thrall") and Wh.edit:GetText():find("Kloster"), "Fenster in der Standardsprache")
+  check(Wh.lang == "de" and Wh.edit:GetText():find("^Hi Thrall, Sucht") and Wh.edit:GetText():find("BFD"), "Fenster in der Standardsprache")
   Wh.SetLang("en")
-  check(Wh.edit:GetText() == "Hi Thrall, I would like to join for Blackfathom Deeps as Healer (Priest, level 34).", "Fenster: Vorlage auf Englisch neu eingesetzt")
+  check(Wh.edit:GetText() == "Hi Thrall, are you still looking for a Heal for BFD? (Priest, 34)", "Fenster: Vorlage auf Englisch neu eingesetzt")
   Wh.frame.shown = false
   Wh.Open("Thrall", {}, "group", 1, "en")
-  check(Wh.lang == "en" and Wh.edit:GetText():find("^Hi Thrall"), "Fenster mit Sprache geoeffnet")
+  check(Wh.lang == "en" and Wh.edit:GetText():find("^Hi Thrall, are you"), "Fenster mit Sprache geoeffnet")
   Wh.frame.shown = false
 
   -- schnell anfluestern je Sprache
   local c0 = #chat
-  check(Wh.QuickSend("Bob", { activityIDs = { 801 } }, "group", 1, "en") and chat[#chat].text:find("^Hi Bob") and chat[#chat].text:find("Blackfathom Deeps"), "schnell auf Englisch")
+  check(Wh.QuickSend("Bob", { activityIDs = { 801 } }, "group", 1, "en") and chat[#chat].text:find("^Hi Bob") and chat[#chat].text:find("for BFD?", 1, true), "schnell auf Englisch")
   local own = #Wh.Templates() + 1
   Wh.Templates()[own] = { name = "Nur Deutsch", texts = { de = "Moin {name}" } }
   local items = {}
@@ -1335,13 +1335,13 @@ do
   Win.OnRowClick(e11, "LeftButton")
   now = now + 0.2
   Win.OnRowClick(e11, "LeftButton")
-  check(#chat == c0 + 1 and chat[#chat].text:find("^Hi Thrall"), "Alt+Shift+Doppelklick sendet auf Englisch")
+  check(#chat == c0 + 1 and chat[#chat].text:find("^Hi Thrall, are you"), "Alt+Shift+Doppelklick sendet auf Englisch")
   IsAltKeyDown = nil
   now = now + 1
   Win.OnRowClick(e11, "LeftButton")
   now = now + 0.2
   Win.OnRowClick(e11, "LeftButton")
-  check(#chat == c0 + 2 and chat[#chat].text:find("^Hallo Thrall"), "Shift+Doppelklick in der Standardsprache")
+  check(#chat == c0 + 2 and chat[#chat].text:find("^Hi Thrall, Sucht"), "Shift+Doppelklick in der Standardsprache")
   IsShiftKeyDown = nil
 
   -- Einstellungen: Text je Sprache
@@ -1408,7 +1408,7 @@ do
   -- neue Sprache
   check(Ph.AddLang("x", "X") == nil and Ph.AddLang("en", "") == nil, "ungueltiges oder schon aktives Kuerzel abgelehnt")
   check(Ph.AddLang("FR!", "Français") == "fr" and Lang.List()[3] == "fr" and Ph.lang == "fr" and Ph.langBtns[3].txt == "Français", "neue Sprache angelegt und gewaehlt")
-  check(Lang.RoleWord("fr", "healer") == "Healer" and Lang.ActivityName("fr", 801) == "Blackfathom Deeps" and Lang.IsOwn("fr"), "neue Sprache: Englisch als Rueckfall")
+  check(Lang.RoleWord("fr", "healer") == "Heal" and Lang.ActivityName("fr", 801) == "Blackfathom Deeps" and Lang.IsOwn("fr"), "neue Sprache: Englisch als Rueckfall")
   Ph.ShowArea("overview")
   check(Ph.renameInput.shown and Ph.renameInput:GetText() == "Français", "eigene Sprache umbenennbar")
   Ph.renameInput:SetText("Francais")
