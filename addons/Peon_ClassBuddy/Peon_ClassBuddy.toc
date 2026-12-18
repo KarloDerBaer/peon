@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cff8ccf4dPeon|r ClassBuddy
-## Notes: Class buddy: small helpers per class. Rogue: combo points above the enemy nameplate, poisons with one key. Warlock: destroys surplus soul shards. All classes: presets for talent group, gear and action bars.
-## Notes-deDE: Klassenbuddy: kleine Helfer je Klasse. Schurke: Combo-Punkte über dem Nameplate des Gegners, Gifte mit einer Taste. Hexenmeister: vernichtet überzählige Seelensplitter. Alle Klassen: Presets für Talentgruppe, Ausrüstung und Aktionsleisten.
+## Notes: Class buddy: small helpers per class. Rogue: combo points above the enemy nameplate, poisons and sharpening stones with one key, Pick Pocket and Sap on the mouse wheel. Warlock: destroys surplus soul shards. All classes: presets for talent group, gear and action bars.
+## Notes-deDE: Klassenbuddy: kleine Helfer je Klasse. Schurke: Combo-Punkte über dem Nameplate des Gegners, Gifte und Wetzsteine mit einer Taste, Taschendiebstahl und Kopfnuss mit dem Mausrad. Hexenmeister: vernichtet überzählige Seelensplitter. Alle Klassen: Presets für Talentgruppe, Ausrüstung und Aktionsleisten.
 ## Author: KarloDerBaer
-## Version: 0.7.1
+## Version: 0.8.0
 ## Dependencies: Peon
 ## Group: Peon
 ## IconTexture: Interface\Icons\INV_Misc_Gem_Amethyst_02
@@ -14,6 +14,7 @@ Locales.lua
 ClassBuddy.lua
 Rogue_ComboPoints.lua
 Rogue_Poisons.lua
+Rogue_Wheel.lua
 Warlock_Shards.lua
 Presets_Probe.lua
 Presets.lua

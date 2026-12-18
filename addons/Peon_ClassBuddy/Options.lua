@@ -80,10 +80,22 @@ local function RogueGeneral(page, left, right)
     page:Add(right, page:Button(L.PO_BTN_MACRO, function() ns.Poisons.MakeMacro() end,
         L.PO_KEY_TEXT .. "\n\n" .. L.PO_BTN_MACRO_HINT), 16)
 
+    -- ab 0.8.0: Steine auf derselben Taste, Mausrad in Verstohlenheit
+    local stones = { { "none", L.ST_SEL_none }, { "match", L.ST_SEL_match }, { "crit", L.ST_SEL_crit } }
+    page:Add(right, page:Header(L.ST_HDR), 6)
+    local sMain = page:Add(right, page:Dropdown("stoneMain", L.ST_MAIN_SEL, stones, L.ST_HINT))
+    local sOff = page:Add(right, page:Dropdown("stoneOff", L.ST_OFF_SEL, stones, L.ST_HINT), 16)
+    local acts = { { "sap", L.WH_SEL_sap }, { "pick", L.WH_SEL_pick }, { "none", L.WH_SEL_none } }
+    page:Add(right, page:Header(L.WH_HDR), 6)
+    page:Add(right, page:Check("wheelOn", L.WH_ON, L.WH_ON_HINT), 4)
+    local wUp = page:Add(right, page:Dropdown("wheelUp", L.WH_UP, acts))
+    local wDown = page:Add(right, page:Dropdown("wheelDown", L.WH_DOWN, acts), 16)
+
     OnRefresh(page, function(db)
         local on = db.poisonOn and 1 or 0.4
-        for _, c in ipairs({ main, off, replace, warn }) do c:SetAlpha(on) end
+        for _, c in ipairs({ main, off, replace, warn, sMain, sOff }) do c:SetAlpha(on) end
         sound:SetAlpha((db.poisonOn and db.poisonWarn) and 1 or 0.4)
+        for _, c in ipairs({ wUp, wDown }) do c:SetAlpha(db.wheelOn and 1 or 0.4) end
     end)
 end
 

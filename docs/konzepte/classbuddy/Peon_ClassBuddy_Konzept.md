@@ -184,3 +184,17 @@ Liegt noch ein Gift auf der Waffe, fragt das Spiel nach (`REPLACE_ENCHANT`). Kom
 ### 10.6 Nur die eigene Klasse
 
 Panel-Einträge und Optionsreiter entstehen nur für die Klasse des Charakters (`ns.ForClass`, beim Laden oder spätestens beim Einloggen). Vorher zeigte Peon Panel im Menü auf einer freien Stelle alle Einträge, auch die Seelensplitter beim Schurken. Ist die Klasse beim Laden unbekannt, zeigen die Optionen alle Reiter.
+
+## 11. Schurke: Mausrad in Verstohlenheit (ab 0.8.0)
+
+- Rad hoch Kopfnuss, Rad runter Taschendiebstahl, je Richtung wählbar, auch „Nichts“. Ab Werk aus (`wheelOn`).
+- Zwei sichere Knöpfe mit Makrotext `/cast [@mouseover,harm,nodead] <Name>`. Ohne Gegner unter der Maus passiert nichts, das Ziel bleibt unverändert.
+- Der sichere Rahmen `PeonClassBuddyWheel` belegt das Rad über den Zustand `[stealth]` und gibt es danach frei, auch im Kampf.
+- Strg + Mausrad zoomt in Verstohlenheit, wenn dort nichts Eigenes belegt ist.
+- Änderungen an den Optionen im Kampf gelten nach dem Kampf.
+
+## 12. Schurke: Steine auf der Gift-Taste (ab 0.8.0)
+
+- Je Hand „Kein Stein“ (Standard), „Passender Stein“ oder „Elementarwetzstein“. Passend: Wetzstein für Schwert, Axt und Dolch, Gewichtsstein für Streitkolben, höchste benutzbare Stufe. Faustwaffen haben keinen passenden Stein, weil das nicht geprüft ist.
+- Reihenfolge der Taste: Gift Haupthand, Gift Nebenhand, Stein Haupthand, Stein Nebenhand. Die Grenze `poisonRenew` gilt auch für Steine.
+- Erkannt über `C_Item.GetWeaponEnchantInfo` (Stein Typ 2, Gift Typ 3). Fehlt die Funktion, gehen Gifte wie bisher und Steine gar nicht.

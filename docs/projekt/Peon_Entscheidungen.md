@@ -3,6 +3,13 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 18.12.2026: Mausrad und Steine für Schurken (ClassBuddy 0.8.0)
+
+- **Mausrad statt Mausklick** (KarloDerBaer): Rad runter Taschendiebstahl, Rad hoch Kopfnuss, Zoom in dieser Zeit mit Strg + Mausrad. Ein eigener Farmmodus entfällt.
+- **Belegt nur in Verstohlenheit** (Claude): Beide Fähigkeiten brauchen sie ohnehin, sonst bleibt der normale Zoom. Ab Werk aus, weil die Belegung sonst jeden Schurken überrascht.
+- **Zwei Richtungen statt einer schlauen Aktion** (Claude): In Instanzen sind Name und GUID von NPCs geheim, das Addon kann sich bestohlene Gegner nicht merken.
+- **Steine auf der Gift-Taste** (KarloDerBaer, Variante A): erst die Gifte, dann die Steine. Ab Werk „Kein Stein“, damit nichts ungewollt verbraucht wird (Claude).
+
 ## 18.12.2026: Presets im Klassenbuddy (Konzept `Peon_ClassBuddy_Presets.md`)
 
 - **Presets für den Duelspec** (Wunsch KarloDerBaer): Ein Preset wie „Kampf 1“ oder „Meucheln“ stellt Talentgruppe, Ausrüstungsset und Aktionsleisten mit einem Klick ein. Mehrere Presets dürfen dieselbe Talentgruppe nutzen. Talente verteilt der Klassenbuddy nicht (Forever hat zwei Talentgruppen). Name „Presets“, fünf Tastenbelegungen für einzelne Presets.

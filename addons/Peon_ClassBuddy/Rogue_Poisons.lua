@@ -18,6 +18,10 @@
 -- (ausser in einer Instanz). Fest dazu: nach dem Einloggen, beim Betreten einer Instanz, nach dem Wiederbeleben und
 -- beim Bereitschaftscheck. Wird ein gewaehltes Gift knapp, kommt ebenfalls einmal eine Warnung.
 
+-- Steine (ab 0.8.0): In Forever passen Gift und Wetzstein zusammen auf eine Waffe. Dieselbe Taste traegt nach den
+-- Giften die gewaehlten Steine auf. C_Item.GetWeaponEnchantInfo(Waffe) liefert beides getrennt: enchantType 2
+-- (Temporary) ist der Stein, 3 (Imbue) das Gift, timeLeft in Millisekunden (gesehen im Spiel am 18.12.2026).
+
 local ADDON_NAME, ns = ...
 local L = ns.L
 local mod = ns.mod
@@ -40,14 +44,23 @@ local ITEMS = {
     crippling = { 3775, 3776 },                           -- Verkrueppelndes Gift I und II
     mind      = { 5237, 6951, 9186 },                     -- Gedankenbenebelndes Gift I bis III
     wound     = { 10918, 10920, 10921, 10922 },           -- Wundgift I bis IV
+    -- Steine (ab 0.8.0)
+    sharp     = { 2862, 2863, 2871, 7964, 12404 },        -- Wetzstein: rau, grob, schwer, robust, verdichtet
+    blunt     = { 3239, 3240, 3241, 7965, 12643 },        -- Gewichtsstein, dieselben Stufen
+    crit      = { 18262 },                                -- Elementarwetzstein
 }
+-- Passender Stein je Waffenart (Unterklasse). Faustwaffen (13) fehlen: Welcher Stein dort passt, ist nicht geprueft.
+local STONE_FOR = { [0] = "sharp", [7] = "sharp", [15] = "sharp", [4] = "blunt" }
+-- Reihenfolge der Taste: erst die Gifte, dann die Steine
+local JOBS = { { MAIN, "poison" }, { OFF, "poison" }, { MAIN, "stone" }, { OFF, "stone" } }
+local ENCHANT_TYPE = { stone = 2, poison = 3 }   -- Enum.ItemEnchantType: Temporary, Imbue
 P.KINDS, P.ITEMS, P.MAIN, P.OFF = KINDS, ITEMS, MAIN, OFF
 
 local active = false
 local btn
 local prepared               -- Zustand, auf den der Knopf gerade eingestellt ist (oder nil)
 local pending                -- letzter Druck: { hand, item, t }
-local warned = {}            -- Hand -> schon gewarnt
+local warned = {}            -- Art und Hand -> schon gewarnt
 local lastStock, dropped, stockWarned = {}, {}, {}
 local replaceBlocked = false
 local popupArgs
@@ -111,23 +124,40 @@ function P.Count(kind, counts)
     return n
 end
 
--- Waffe in der Hand (itemID) oder nil. Nur Waffen, keine Angel und kein Schild.
+-- Waffe in der Hand (itemID, Unterklasse) oder nil. Nur Waffen, keine Angel und kein Schild.
 function P.Weapon(hand)
     local id = Num(GetInventoryItemID("player", hand))
     if not id then return nil end
     local info = C_Item and C_Item.GetItemInfoInstant
+    local subID
     if info then
-        local ok, _, _, _, _, _, classID, subID = pcall(info, id)
-        classID, subID = ok and Num(classID), ok and Num(subID)
+        local ok, _, _, _, _, _, classID, sub = pcall(info, id)
+        classID, subID = ok and Num(classID), ok and Num(sub)
         if classID and classID ~= 2 then return nil end   -- 2 = Waffe
         if subID == 20 then return nil end                -- Angel
     end
-    return id
+    return id, subID
 end
 
--- Gift auf der Hand: hat (true/false), Restsekunden, Ladungen. nil, wenn das Spiel es nicht verraet.
-function P.Enchant(hand)
-    if not GetWeaponEnchantInfo then return nil end
+-- Gift oder Stein (what) auf der Hand: hat (true/false), Restsekunden, Ladungen. nil, wenn das Spiel es nicht verraet.
+function P.Enchant(hand, what)
+    what = what or "poison"
+    local fn = C_Item and C_Item.GetWeaponEnchantInfo
+    if fn then
+        local ok, list = pcall(fn, hand == MAIN and 0 or 1)   -- Enum.WeaponSlot
+        if not ok or Peon.IsSecret(list) or type(list) ~= "table" then return nil end
+        for _, e in ipairs(list) do
+            local has, kind = e.hasEnchant, e.enchantType
+            if Peon.IsSecret(has) or Peon.IsSecret(kind) then return nil end
+            if has and kind == ENCHANT_TYPE[what] then
+                if Peon.IsSecret(e.timeLeft) or Peon.IsSecret(e.charges) then return nil end
+                return true, (Num(e.timeLeft) or 0) / 1000, Num(e.charges) or 0
+            end
+        end
+        return false, 0, 0
+    end
+    -- Aeltere Abfrage: nur ein Eintrag je Waffe, Steine lassen sich damit nicht erkennen
+    if what ~= "poison" or not GetWeaponEnchantInfo then return nil end
     local r = { pcall(GetWeaponEnchantInfo) }
     if not r[1] then return nil end
     local o = (hand == MAIN) and 1 or 5
@@ -141,19 +171,26 @@ end
 ---------------------------------------------------------------------------
 -- Was ist zu tun?
 ---------------------------------------------------------------------------
-local function KindOf(hand)
+local function KindOf(hand, what)
     local db = mod.db
+    if what == "stone" then
+        local sel = hand == MAIN and db.stoneMain or db.stoneOff
+        if sel ~= "match" then return sel end
+        local weapon, subID = P.Weapon(hand)
+        return weapon and STONE_FOR[subID] or nil   -- nil = kein Stein fuer diese Waffe
+    end
     return hand == MAIN and db.poisonMain or db.poisonOff
 end
 
--- Zustand einer Hand oder nil, wenn es fuer sie nichts zu tun gibt (kein Gift gewaehlt, keine Waffe, unbekannt)
-function P.State(hand, counts)
+-- Zustand einer Hand oder nil, wenn es fuer sie nichts zu tun gibt (nichts gewaehlt, keine Waffe, unbekannt)
+function P.State(hand, counts, what)
     local db = mod.db
-    local kind = KindOf(hand)
-    if not db or kind == "none" or not ITEMS[kind] then return nil end
+    if not db then return nil end
+    local kind = KindOf(hand, what)
+    if not kind or not ITEMS[kind] then return nil end
     local weapon = P.Weapon(hand)
     if not weapon then return nil end
-    local has, left, charges = P.Enchant(hand)
+    local has, left, charges = P.Enchant(hand, what)
     if has == nil then return nil end
     local s = { hand = hand, kind = kind, weapon = weapon, has = has, left = left, charges = charges }
     s.low = has and (left < db.poisonRenew * 60
@@ -163,13 +200,13 @@ function P.State(hand, counts)
     return s
 end
 
--- Naechste Hand, die jetzt ein Gift bekommt, oder nil
+-- Naechste Hand, die jetzt ein Gift oder einen Stein bekommt, oder nil
 function P.Next()
     local db = mod.db
     if not (active and db and db.poisonOn) then return nil end
     local counts = P.Bags()
-    for _, hand in ipairs({ MAIN, OFF }) do
-        local s = P.State(hand, counts)
+    for _, job in ipairs(JOBS) do
+        local s = P.State(job[1], counts, job[2])
         if s and s.need and s.item then return s end
     end
     return nil
@@ -199,20 +236,25 @@ local function KindName(kind) return L["PO_KIND_" .. kind] or kind end
 local function HandName(hand) return hand == MAIN and L.PO_MAIN or L.PO_OFF end
 local function Minutes(sec) return math.max(1, math.ceil(sec / 60)) end
 
--- Eine Zeile je Hand
+-- Eine Zeile je Hand und Gift, dazu je gewaehltem Stein
 function P.StatusLines()
     local db = mod.db
     local lines = {}
     local counts = P.Bags()
-    for _, hand in ipairs({ MAIN, OFF }) do
-        local kind = KindOf(hand)
+    for _, job in ipairs(JOBS) do
+        local hand, what = job[1], job[2]
+        local kind = KindOf(hand, what)
         local text
-        if kind == "none" then
+        if kind == "none" and what == "stone" then
+            text = nil   -- Steine sind freiwillig: ohne Auswahl keine Zeile
+        elseif kind == "none" then
             text = L.PO_ST_NONE_CHOSEN
         elseif not P.Weapon(hand) then
             text = L.PO_ST_NO_WEAPON
+        elseif not kind then
+            text = L.ST_NO_MATCH
         else
-            local s = P.State(hand, counts)
+            local s = P.State(hand, counts, what)
             if not s then
                 text = L.PO_ST_UNKNOWN
             else
@@ -225,7 +267,9 @@ function P.StatusLines()
                 if s.need and not s.item then text = text .. ", " .. L.PO_ST_NO_ITEM:format(KindName(kind)) end
             end
         end
-        if kind == "none" then
+        if not text then
+            -- nichts zu zeigen
+        elseif kind == "none" or not kind then
             lines[#lines + 1] = L.PO_ST_LINE_NONE:format(HandName(hand), text)
         else
             lines[#lines + 1] = L.PO_ST_LINE:format(HandName(hand), KindName(kind), text)
@@ -350,29 +394,33 @@ function P.Check(force)
 
     -- Gift fehlt oder laeuft ab. Feste Zeitpunkte kurz hintereinander warnen nur einmal.
     if force and GetTime() - lastWarn < REPEAT_GAP then force = false end
-    local needing, due = {}, false
-    for _, hand in ipairs({ MAIN, OFF }) do
-        local s = P.State(hand, counts)
+    local needing, due = { poison = {}, stone = {} }, false
+    for _, job in ipairs(JOBS) do
+        local hand, what = job[1], job[2]
+        local s, key = P.State(hand, counts, what), what .. hand
         if s and s.need and s.item then
-            needing[#needing + 1] = hand
-            if force or not warned[hand] then due = true end
+            table.insert(needing[what], HandName(hand))
+            needing[#needing + 1] = key
+            if force or not warned[key] then due = true end
         elseif s and not s.need then
-            warned[hand] = false
+            warned[key] = false
         end
     end
     if can and due then
-        local names = {}
-        for _, hand in ipairs(needing) do warned[hand] = true; names[#names + 1] = HandName(hand) end
+        for _, key in ipairs(needing) do warned[key] = true end
+        local msg = {}
+        if #needing.poison > 0 then msg[#msg + 1] = L.PO_WARN_HANDS:format(table.concat(needing.poison, L.PO_AND)) end
+        if #needing.stone > 0 then msg[#msg + 1] = L.ST_WARN_HANDS:format(table.concat(needing.stone, L.PO_AND)) end
         lastWarn = GetTime()
-        Warn(L.PO_WARN_HANDS:format(table.concat(names, L.PO_AND)))
+        Warn(table.concat(msg, ". "))
     end
 
-    -- Vorrat: einmal warnen, wenn ein gewaehltes Gift knapp wird
+    -- Vorrat: einmal warnen, wenn ein gewaehltes Gift oder ein gewaehlter Stein knapp wird
     if db.poisonLow <= 0 then return end
     local seen = {}
-    for _, hand in ipairs({ MAIN, OFF }) do
-        local kind = KindOf(hand)
-        if ITEMS[kind] and not seen[kind] and P.Weapon(hand) then
+    for _, job in ipairs(JOBS) do
+        local hand, kind = job[1], KindOf(job[1], job[2])
+        if kind and ITEMS[kind] and not seen[kind] and P.Weapon(hand) then
             seen[kind] = true
             local c = P.Count(kind, counts)
             local prev = lastStock[kind]
@@ -421,7 +469,7 @@ function P.Report()
     if not active then return end
     local counts = P.Bags()
     local parts = {}
-    for _, kind in ipairs(KINDS) do
+    for _, kind in ipairs({ "instant", "deadly", "crippling", "mind", "wound", "sharp", "blunt", "crit" }) do
         local c = P.Count(kind, counts)
         if c > 0 then parts[#parts + 1] = ("%s %d"):format(KindName(kind), c) end
     end
@@ -519,6 +567,16 @@ function P.SetKind(hand, kind)
     if mod.page and mod.page.Refresh then mod.page:Refresh() end
 end
 
+-- Stein je Waffe waehlen (ab 0.8.0)
+function P.SetStone(hand, sel)
+    local db = mod.db
+    if not db or not (sel == "none" or sel == "match" or sel == "crit") then return end
+    local key = hand == MAIN and "stoneMain" or "stoneOff"
+    db[key] = sel
+    mod:Fire("CHANGED", key)
+    if mod.page and mod.page.Refresh then mod.page:Refresh() end
+end
+
 function P.FillMenu(root)
     local counts = P.Bags()
     for _, hand in ipairs({ MAIN, OFF }) do
@@ -529,6 +587,16 @@ function P.FillMenu(root)
             root:CreateRadio(L.PO_MENU_KIND:format(KindName(kind), P.Count(kind, counts)), isSel, setSel, kind)
         end
         root:CreateRadio(L.PO_KIND_none, isSel, setSel, "none")
+    end
+    for _, hand in ipairs({ MAIN, OFF }) do
+        root:CreateTitle(hand == MAIN and L.ST_MAIN_SEL or L.ST_OFF_SEL)
+        local function isSel(v) return (hand == MAIN and mod.db.stoneMain or mod.db.stoneOff) == v end
+        local function setSel(v) P.SetStone(hand, v) end
+        local _, subID = P.Weapon(hand)
+        local fit = subID and STONE_FOR[subID]
+        root:CreateRadio(L.PO_MENU_KIND:format(L.ST_SEL_match, fit and P.Count(fit, counts) or 0), isSel, setSel, "match")
+        root:CreateRadio(L.PO_MENU_KIND:format(L.ST_SEL_crit, P.Count("crit", counts)), isSel, setSel, "crit")
+        root:CreateRadio(L.ST_SEL_none, isSel, setSel, "none")
     end
 end
 
@@ -566,9 +634,9 @@ local function AddLauncher()
             for _, line in ipairs(P.StatusLines()) do tt:AddLine(line, 1, 1, 1) end
             local counts = P.Bags()
             local stock = {}
-            for _, hand in ipairs({ MAIN, OFF }) do
-                local kind = KindOf(hand)
-                if ITEMS[kind] then stock[#stock + 1] = L.PO_MENU_KIND:format(KindName(kind), P.Count(kind, counts)) end
+            for _, job in ipairs(JOBS) do
+                local kind = KindOf(job[1], job[2])
+                if kind and ITEMS[kind] then stock[#stock + 1] = L.PO_MENU_KIND:format(KindName(kind), P.Count(kind, counts)) end
             end
             if #stock > 0 then tt:AddLine(L.PO_TIP_STOCK:format(table.concat(stock, ", ")), 0.8, 0.8, 0.8, true) end
             tt:AddLine(L.PO_TIP_PANEL, 0.6, 0.6, 0.6, true)

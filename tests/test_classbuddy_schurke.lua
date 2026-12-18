@@ -108,6 +108,21 @@ function GetWeaponEnchantInfo()
   return a ~= nil, a and a[1] * 1000 or nil, a and a[2] or nil, a and 1 or nil,
          b ~= nil, b and b[1] * 1000 or nil, b and b[2] or nil, b and 1 or nil
 end
+-- Neue Abfrage (Forever): je Waffe eine Liste, Stein (Typ 2) und Gift (Typ 3) getrennt, leerer Eintrag wie im Spiel
+local stones = {}
+C_Item.GetWeaponEnchantInfo = function(ws)
+  local hand = 16 + ws
+  local function e(t, v) return v and { hasEnchant = true, enchantType = t, enchantID = 1, timeLeft = v[1] * 1000, charges = v[2] }
+    or { hasEnchant = false, enchantType = 0, enchantID = 0, timeLeft = 0, charges = 0 } end
+  return { e(2, stones[hand]), e(3, ench[hand]) }
+end
+-- Sicherer Rahmen und Zustand fuer das Mausrad
+local driver
+function RegisterStateDriver(f, state, cond) driver = { f = f, state = state, cond = cond } end
+function UnregisterStateDriver() driver = nil end
+local ownBinds = {}
+function GetBindingAction(k) return ownBinds[k] or "" end
+C_Spell = { GetSpellName = function(id) return ({ [921] = "Taschendiebstahl", [6770] = "Kopfnuss" })[id] end }
 -- Ersetzen
 local replaceAllowed, replaced, popupHidden, popupShown = true, 0, 0, 0
 local blockFrame
@@ -420,7 +435,7 @@ db.poisonLow = 5
 P.MakeMacro(); P.MakeMacro()
 check(#macros == 1 and macros[1].name == "PeonGift" and macros[1].body == "/click PeonClassBuddyPoison" and pickedMacro == 1, "Makro einmal angelegt")
 SlashCmdList.PEON("classbuddy gifte")
-check(lastMsg():find("Gifte in den Taschen: Sofort wirkendes Gift 1, Tödliches Gift 20"), "/peon classbuddy gifte")
+check(lastMsg():find("Gifte und Steine in den Taschen: Sofort wirkendes Gift 1, Tödliches Gift 20"), "/peon classbuddy gifte")
 check(ns.poisonLauncher and ns.poisonLauncher:IsAvailable(), "Eintrag fuer Peon_Panel")
 check(P.ShortText() == "30 / 30", "Kurztext fuer die Leiste")
 local l = ns.poisonLauncher
@@ -473,13 +488,89 @@ local root = { CreateTitle = function(_, t) titles[#titles+1] = t end,
   CreateRadio = function(_, text, isSel, setSel, v) radios[#radios+1] = { text = text, isSel = isSel, setSel = setSel, v = v } end,
   CreateButton = function() end, CreateDivider = function() end }
 l:FillMenu(root)
-check(#titles == 2 and titles[1] == "Gift für die Haupthand" and #radios == 12, "Menue: beide Waffen, je 5 Gifte und keins")
+check(#titles == 4 and titles[1] == "Gift für die Haupthand" and titles[3] == "Stein für die Haupthand" and #radios == 18, "Menue: beide Waffen, je 5 Gifte und keins, dazu die Steine")
 check(radios[1].text == "Sofort wirkendes Gift (1)" and radios[2].text == "Tödliches Gift (20)" and radios[1].isSel("instant"), "Menue: Vorrat und Auswahl")
 radios[9].setSel(radios[9].v)   -- Nebenhand: Verkrueppelndes Gift
 check(db.poisonOff == "crippling" and db.poisonMain == "instant", "Menue: Nebenhand gewaehlt")
 radios[12].setSel(radios[12].v)
 check(db.poisonOff == "none" and l:GetText("stock") == "1", "Menue: Nebenhand ohne Gift")
 db.poisonOff = "deadly"
+
+-- ===== Steine (ab 0.8.0) =====
+do
+  local SHARP, SHARP_LOW, BLUNT, CRIT = 12404, 2862, 12643, 18262
+  check(db.stoneMain == "none" and P.Next() == nil, "Steine: ab Werk aus")
+  ench[16], ench[17] = nil, nil
+  stones[16], stones[17] = { 1800, 0 }, { 1800, 0 }
+  check(P.Next() and P.Next().hand == 16 and P.Next().kind == "instant", "Stein auf der Waffe zaehlt nicht als Gift")
+  stones = {}
+  bags[1] = { { SHARP_LOW, 5 }, { SHARP, 4 }, { BLUNT, 2 }, { CRIT, 9 } }
+  radios[13].setSel("match"); radios[16].setSel("match")
+  check(db.stoneMain == "match" and db.stoneOff == "match", "Menue: passender Stein gewaehlt")
+  check(radios[13].text == "Passender Stein (0)" and radios[13].isSel("match"), "Menue: Anzahl der Steine beim Oeffnen")
+  local got = {}
+  for i = 1, 4 do
+    press()
+    local a = lastApplied()
+    got[i] = a.slot .. " " .. a.item
+    if i <= 2 then ench[a.slot] = { 1800, 100 } else stones[a.slot] = { 1800, 0 } end
+  end
+  check(got[1] == "16 item:" .. INSTANT6 and got[2] == "17 item:" .. DEADLY4 and got[3] == "16 item:" .. SHARP and got[4] == "17 item:" .. SHARP,
+    "vier Druecke: erst die Gifte, dann die besten Wetzsteine")
+  check(P.Next() == nil, "danach ist nichts mehr zu tun")
+  local lines = P.StatusLines()
+  check(#lines == 4 and lines[3] == "Haupthand (Wetzstein): noch 30 Min.", "Stand nennt auch die Steine")
+  stones[16] = { 300, 0 }
+  check(P.Next().hand == 16 and P.Next().kind == "sharp", "Stein laeuft ab: wird erneuert")
+  classes[1001] = { 2, 4 }
+  check(P.Next().item == BLUNT, "Streitkolben: Gewichtsstein")
+  classes[1001] = { 2, 13 }
+  check(P.Next() == nil and P.StatusLines()[3]:find("kein passender Stein"), "Faustwaffe: kein passender Stein")
+  db.stoneMain = "crit"
+  check(P.Next().item == CRIT, "Faustwaffe: Elementarwetzstein geht")
+  classes[1001] = { 2, 15 }
+  -- Erinnerung nennt Gift und Stein getrennt
+  stones[16], ench[17] = nil, nil
+  warnings = {}; now = now + 20
+  P.Check(true)
+  check(#warnings == 1 and warnings[1]:find("Gift fehlt oder läuft ab: Nebenhand. Stein fehlt oder läuft ab: Haupthand", 1, true), "eine Warnung fuer Gift und Stein")
+  -- ohne neue Abfrage: Gifte wie bisher, Steine nie
+  local new = C_Item.GetWeaponEnchantInfo
+  C_Item.GetWeaponEnchantInfo = nil
+  ench[17] = { 1800, 100 }
+  check(P.Next() == nil, "aeltere Abfrage: Steine bleiben aus")
+  C_Item.GetWeaponEnchantInfo = new
+  db.stoneMain, db.stoneOff, bags[1], stones = "none", "none", nil, {}
+end
+
+-- ===== Mausrad (ab 0.8.0) =====
+do
+  local wf, up, down = _G.PeonClassBuddyWheel, _G.PeonClassBuddyWheelUp, _G.PeonClassBuddyWheelDown
+  check(wf and up.secure and down.secure and driver == nil, "Mausrad: ab Werk nicht belegt")
+  -- Blizzards geschuetzte Umgebung nachbauen: Schnipsel mit self und newstate
+  local binds = {}
+  local h = { ClearBindings = function() binds = {} end, GetAttribute = function(_, k) return wf.attrs[k] end,
+    SetBindingClick = function(_, _, k, n) binds[k] = n end, SetBinding = function(_, _, k, a) binds[k] = a end }
+  local function state(v) assert(loadstring("local self, newstate = ... " .. wf.attrs["_onstate-peonwheel"]))(h, v) end
+  SlashCmdList.PEON("classbuddy mausrad")
+  check(db.wheelOn and lastMsg():find("an%.") and driver and driver.f == wf and driver.cond == "[stealth] on; off", "Befehl schaltet ein, nur in Verstohlenheit")
+  check(up.attrs.macrotext == "/cast [@mouseover,harm,nodead] Kopfnuss" and down.attrs.macrotext == "/cast [@mouseover,harm,nodead] Taschendiebstahl" and up.attrs.type == "macro", "hoch Kopfnuss, runter Taschendiebstahl, auf den Gegner unter der Maus")
+  state("on")
+  check(binds.MOUSEWHEELUP == "PeonClassBuddyWheelUp" and binds.MOUSEWHEELDOWN == "PeonClassBuddyWheelDown" and binds["CTRL-MOUSEWHEELUP"] == "CAMERAZOOMIN" and binds["CTRL-MOUSEWHEELDOWN"] == "CAMERAZOOMOUT", "verstohlen: Rad belegt, Strg zoomt")
+  state("off")
+  check(next(binds) == nil, "nicht verstohlen: Rad frei")
+  ownBinds["CTRL-MOUSEWHEELUP"] = "EIGENES"
+  db.wheelDown = "none"; mod:Fire("CHANGED", "wheelDown")
+  state("on")
+  check(binds["CTRL-MOUSEWHEELUP"] == nil and binds.MOUSEWHEELUP and not binds.MOUSEWHEELDOWN and not binds["CTRL-MOUSEWHEELDOWN"], "eigene Belegung von Strg bleibt, Richtung ohne Aktion bleibt frei")
+  combat = true
+  db.wheelOn = false; mod:Fire("CHANGED", "wheelOn")
+  check(driver ~= nil, "im Kampf: keine Aenderung")
+  combat = false
+  mod:Fire("COMBAT_END")
+  check(driver == nil and up.attrs.type == nil, "nach dem Kampf: ausgeschaltet")
+  db.wheelDown = "pick"
+end
 
 db.poisonOn = false
 press()

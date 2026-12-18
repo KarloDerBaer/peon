@@ -2,6 +2,18 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Konzept: `docs/konzepte/classbuddy/Peon_ClassBuddy_Konzept.md`.
 
+## 0.8.0
+
+Kurz: Schurken stehlen und betäuben jetzt mit dem Mausrad: In Verstohlenheit wirkt Rad runter Taschendiebstahl und Rad hoch Kopfnuss auf den Gegner unter der Maus. In den Optionen einschalten.
+Kurz: Die Gift-Taste trägt auf Wunsch auch Wetzsteine, Gewichtssteine und Elementarwetzsteine auf, je Waffe wählbar.
+
+- 0.8.0 (18.12.2026, Wunsch KarloDerBaer, Konzept Abschnitte 11 und 12):
+  - **Neu:** Mausrad in Verstohlenheit (`Rogue_Wheel.lua`, `wheelOn` ab Werk aus, `wheelUp`, `wheelDown`): je Richtung Kopfnuss, Taschendiebstahl oder nichts. Belegt ist das Rad nur in Verstohlenheit, sonst zoomt es wie gewohnt. Strg + Mausrad zoomt in Verstohlenheit, eine eigene Belegung dort bleibt. Befehl `/peon classbuddy mausrad` schaltet um.
+  - **Neu:** Steine auf der Gift-Taste (`stoneMain`, `stoneOff`, ab Werk „Kein Stein“): Passender Stein (Wetzstein oder Gewichtsstein nach Waffenart, höchste Stufe) oder Elementarwetzstein. Reihenfolge: erst beide Gifte, dann die Steine. Erinnerung, Vorratswarnung, Tooltip und Menü im Panel gelten auch für Steine.
+  - **Geändert:** Gifte werden über `C_Item.GetWeaponEnchantInfo` erkannt, das Gift und Stein getrennt meldet. Ein Stein auf der Waffe zählt damit sicher nicht als Gift.
+  - Faustwaffen bekommen keinen passenden Stein, nur den Elementarwetzstein.
+  - Test: `test_classbuddy_schurke.lua` (Steine, Mausrad, neue Abfrage).
+
 ## 0.7.1
 
 Kurz: Im Peon Panel öffnet ein Linksklick auf „Presets“ die Auswahl direkt unter dem Panel, ein Rechtsklick das Fenster der Presets.

@@ -1,7 +1,8 @@
 -- Peon_ClassBuddy - ClassBuddy.lua
 -- Klassenbuddy: kleine Helfer je Klasse (Konzept docs/konzepte/classbuddy/Peon_ClassBuddy_Konzept.md).
 --   Schurke:      Combo-Punkte ueber dem Nameplate (Rogue_ComboPoints.lua, frueher Peon_ComboPoints),
---                 Gifte mit einer Taste und Erinnerung (Rogue_Poisons.lua, ab 0.4.0)
+--                 Gifte mit einer Taste und Erinnerung (Rogue_Poisons.lua, ab 0.4.0), Wetzsteine (ab 0.8.0),
+--                 Taschendiebstahl und Kopfnuss mit dem Mausrad (Rogue_Wheel.lua, ab 0.8.0)
 --   Hexenmeister: ueberzaehlige Seelensplitter vernichten (Warlock_Shards.lua)
 --   Alle Klassen: Presets mit Talentgruppe, Ausruestung und Aktionsleisten (Presets.lua, Presets_UI.lua, ab 0.7.0)
 -- Jeder Teil startet nur fuer seine Klasse. Einstellungen in PeonClassBuddyDB, flach mit den Namen der Teile,
@@ -49,6 +50,11 @@ local mod = Peon:NewModule(ADDON_NAME, {
         poisonWarn  = true,                        -- erinnern, wenn ein Gift fehlt oder ablaeuft
         poisonSound = true,                        -- mit Ton
         poisonLow   = 5,                           -- warnen, wenn nur noch so viele Gifte da sind (0 = aus)
+        stoneMain   = "none",                      -- Stein fuer die Haupthand (ab 0.8.0): none, match = passend zur Waffe, crit = Elementarwetzstein
+        stoneOff    = "none",                      -- Stein fuer die Nebenhand
+        wheelOn     = false,                       -- Mausrad in Verstohlenheit belegen (ab 0.8.0)
+        wheelUp     = "sap",                       -- Mausrad hoch: sap = Kopfnuss, pick = Taschendiebstahl, none
+        wheelDown   = "pick",                      -- Mausrad runter
         -- Hexenmeister
         shardOn     = true,                        -- ueberzaehlige Seelensplitter vernichten
         shardRule   = "free",                      -- free = Seelentasche minus 1 (ab 0.3.0), bag = Seelentasche voll, max = Hoechstzahl
@@ -75,6 +81,10 @@ local mod = Peon:NewModule(ADDON_NAME, {
         shardRule  = { free = true, bag = true, max = true },
         poisonMain = { instant = true, deadly = true, crippling = true, mind = true, wound = true, none = true },
         poisonOff  = { instant = true, deadly = true, crippling = true, mind = true, wound = true, none = true },
+        stoneMain  = { none = true, match = true, crit = true },
+        stoneOff   = { none = true, match = true, crit = true },
+        wheelUp    = { sap = true, pick = true, none = true },
+        wheelDown  = { sap = true, pick = true, none = true },
     },
     validate = {
         fillColor   = IsColor(3),
@@ -96,6 +106,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             if ns.Shards then ns.Shards.Report() end
         elseif cmd == "gifte" or cmd == "gift" or cmd == "poisons" or cmd == "poison" then
             if ns.Poisons then ns.Poisons.Report() end
+        elseif cmd == "mausrad" or cmd == "wheel" then
+            if ns.Wheel then ns.Wheel.Toggle() end
         elseif cmd == "preset" or cmd == "presets" then
             if ns.Presets then ns.Presets.Slash(rest) end
         elseif cmd == "presetpruefen" or cmd == "presetprobe" then
@@ -162,6 +174,6 @@ end)
 -- Bereiche fuer Rueckmeldungen in Peon_Feedback
 if Peon.SetFeedbackAreas then
     Peon.SetFeedbackAreas(ADDON_NAME, (GetLocale() == "deDE")
-        and { "Combo-Punkte", "Gifte", "Seelensplitter", "Presets", "Optionen" }
-        or  { "Combo points", "Poisons", "Soul shards", "Presets", "Options" })
+        and { "Combo-Punkte", "Gifte", "Mausrad", "Seelensplitter", "Presets", "Optionen" }
+        or  { "Combo points", "Poisons", "Mouse wheel", "Soul shards", "Presets", "Options" })
 end
