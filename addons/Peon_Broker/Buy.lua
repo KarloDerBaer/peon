@@ -277,7 +277,7 @@ end
 ---------------------------------------------------------------------------
 -- ab 0.136 (U4): Gekauftes zaehlt sofort ("unterwegs" bis Taschen oder Bank)
 ---------------------------------------------------------------------------
--- ab 0.196: 3 statt 30 Tage. Im Spiel kommt Gekauftes sofort in die Taschen (Ledger: Kauf ohne Post), die Frist ist nur
+-- ab 0.197: 3 statt 30 Tage. Im Spiel kommt Gekauftes sofort in die Taschen (Ledger: Kauf ohne Post), die Frist ist nur
 -- ein Rueckfall, falls der Vorrat die Ankunft nie zeigt.
 B.WAY_DAYS = 3
 B.WAY_MAIL_SEC = 60   -- so lange nach dem Kauf zaehlt ein Briefkasten ohne die Ware noch nicht
@@ -289,7 +289,7 @@ function B.Stock(key)
 end
 
 -- Gekauft, aber noch nicht im Vorrat. it.way = { q = Menge, base = Vorrat zuletzt gesehen, t = Zeit }.
--- ab 0.196 (Fehler 18.12.2026): Was der Vorrat zulegt, ist angekommen und wird sofort von q abgezogen, base wandert mit.
+-- ab 0.197 (Fehler 18.12.2026): Was der Vorrat zulegt, ist angekommen und wird sofort von q abgezogen, base wandert mit.
 -- Sinkt der Vorrat (verbraucht, etwa beim Herstellen), sinkt nur base. Bis 0.195 rechnete Broker immer gegen den Vorrat
 -- beim Kauf: kam die Ware an und wurde gleich verbraucht, bevor Broker neu rechnete, blieb sie 30 Tage "unterwegs".
 function B.Way(it, key, stock)
@@ -306,7 +306,7 @@ function B.Way(it, key, stock)
     return w.q
 end
 
--- ab 0.196: Briefkasten offen. Was laut Kauf unterwegs ist, aber nicht in der Post liegt (und nicht neu im Vorrat),
+-- ab 0.197: Briefkasten offen. Was laut Kauf unterwegs ist, aber nicht in der Post liegt (und nicht neu im Vorrat),
 -- ist nicht mehr unterwegs. mail[id] = Stueck im Briefkasten.
 function B.MailCap(it, id, mail, now)
     local w = type(it) == "table" and it.way
@@ -336,7 +336,7 @@ function B.MailCounts()
     return out
 end
 
--- ab 0.196: alle "unterwegs" gegen den Vorrat abgleichen (nach jeder Aenderung der Taschen, auch bei geschlossenem
+-- ab 0.197: alle "unterwegs" gegen den Vorrat abgleichen (nach jeder Aenderung der Taschen, auch bei geschlossenem
 -- Fenster), mit mail zusaetzlich gegen den offenen Briefkasten. Rueckgabe: etwas hat sich geaendert.
 function B.SettleWays(mail)
     local changed, now = false, time()
@@ -390,7 +390,7 @@ end
 
 -- Kauf von id (Gegenstandsnummer) in Menge qty auf die Listen verteilen, die ihn noch brauchen. Die gewaehlte Liste
 -- zuerst, jede bekommt hoechstens, was ihr fehlt. Rueckgabe: verbuchte Menge
--- ab 0.196: Vorrat vor dem Kauf (eigener und mit Twinks). Kommt die Ware an, bevor der Kauf verbucht ist, zaehlt sie so
+-- ab 0.197: Vorrat vor dem Kauf (eigener und mit Twinks). Kommt die Ware an, bevor der Kauf verbucht ist, zaehlt sie so
 -- trotzdem als angekommen.
 function B.StockBefore(id)
     if not Num(id) then return nil end
@@ -419,7 +419,7 @@ function B.OnPurchase(id, qty, pre)
                 local need = B.Need(it, key, stock)
                 if need and need > 0 then
                     local n = math.min(need, left)
-                    -- ab 0.196: schon angekommen (Vorrat seit dem Kauf gestiegen) zaehlt nicht als unterwegs
+                    -- ab 0.197: schon angekommen (Vorrat seit dem Kauf gestiegen) zaehlt nicht als unterwegs
                     local w = math.max(0, n - ((pre and Num(pre.total) and pre.total < stock) and (stock - pre.total) or 0))
                     if w > 0 and type(it.way) == "table" then it.way.q, it.way.t = it.way.q + w, time()
                     elseif w > 0 then it.way = { q = w, base = stock, t = time() } end
@@ -466,7 +466,7 @@ function B.HookPurchases()
     if type(ah.ConfirmCommoditiesPurchase) ~= "function" or type(ah.PlaceBid) ~= "function" then return false end
     local ok = pcall(function()
         hooksecurefunc(ah, "ConfirmCommoditiesPurchase", function(id, qty)
-            B.pendBuy = { id = id, qty = qty, t = time(), pre = B.StockBefore(id) }   -- ab 0.196 mit Vorrat davor
+            B.pendBuy = { id = id, qty = qty, t = time(), pre = B.StockBefore(id) }   -- ab 0.197 mit Vorrat davor
         end)
         hooksecurefunc(ah, "PlaceBid", function(auctionID)
             local bid = B.BidItem(auctionID)
@@ -2482,7 +2482,7 @@ function B.Init()
     mod:RegisterEvent("COMMODITY_PURCHASE_FAILED", function() B.OnPurchaseEvent("failed") end)
     mod:RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID) mod:Call("Einkaufsliste", B.OnPurchaseEvent, "item", auctionID) end)
     mod:RegisterEvent("AUCTION_HOUSE_SHOW", function() B.HookPurchases() end)
-    -- ab 0.196: "unterwegs" abbauen, sobald die Ware in Taschen oder Bank liegt oder der Briefkasten zeigt, dass nichts kommt
+    -- ab 0.197: "unterwegs" abbauen, sobald die Ware in Taschen oder Bank liegt oder der Briefkasten zeigt, dass nichts kommt
     pcall(mod.RegisterEvent, mod, "BAG_UPDATE_DELAYED", function() mod:Call("Einkaufsliste", B.OnStockChanged) end)
     pcall(mod.RegisterEvent, mod, "MAIL_INBOX_UPDATE", function() mod:Call("Einkaufsliste", B.OnStockChanged, B.MailCounts()) end)
     mod:RegisterEvent("AUCTION_HOUSE_CLOSED", function()

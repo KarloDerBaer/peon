@@ -368,8 +368,16 @@ local sb = _G.PeonBrokerScanButton
 S.UpdateButton()
 check(sb.status.text == "Noch kein Scan", "Scan-Knopf: noch kein Scan")
 local calls0 = replicateCalls
+-- ab 0.196: der Knopf fragt vorher nach, Abbrechen startet nichts
+local scanAsk, keepScanConfirm = nil, Peon.UI.Confirm
+Peon.UI.Confirm = function(text, yes, no, fn) scanAsk = { text = text, yes = yes, fn = fn } end
 sb.scripts.OnClick(sb)
-check(replicateCalls == calls0 + 1 and S.state and S.state.phase == "wait" and said("offen lassen"), "Knopf startet Komplettscan")
+check(replicateCalls == calls0 and not S.state and scanAsk and scanAsk.yes == "Scan starten" and scanAsk.text:find("Komplettscan jetzt starten", 1, true),
+  "0.196: Knopf Broker-Scan fragt nach, ohne Ja kein Scan")
+scanAsk.fn()
+Peon.UI.Confirm = keepScanConfirm
+check(replicateCalls == calls0 + 1 and S.state and S.state.phase == "wait" and said("offen lassen") and mod.acc.lastScanFrom == "button",
+  "Knopf startet nach der Rueckfrage den Komplettscan (0.196: Herkunft button gemerkt)")
 check(sb.status.text == "Warte auf Daten ...", "Status: warten")
 SlashCmdList.PEON_BROKER("scan")
 check(said("läuft schon"), "kein zweiter Scan gleichzeitig")
@@ -5729,6 +5737,7 @@ end)()
 ;(function()
   local QC, C, R, Wt, WP, F, Q = ns.QuickChances, ns.Chances, ns.Radar, ns.Watch, ns.WatchPage, ns.Focus, ns.Quick
   local market = ns.Data.Market()
+  local rep0 = replicateCalls   -- ab 0.196: Limitkauf startet nie einen Komplettscan
   local keepGT, keepShown, keepWS, keepReady, keepSend, keepOpen = GetTime, C.Shown, WP.Shown, R.ItemReady, R.Send, ns.Scan.ahOpen
   local keepAH = rawget(_G, "C_AuctionHouse")
   local keepDb = {}
@@ -5878,6 +5887,7 @@ end)()
   check(not C.TabOn("quick") and C.Tab() ~= "quick" and QC.Source() == nil, "0.119: Schnellkauf aus: Unterreiter weg, keine Pruefung")
   mod.db.chancesShowQ = true
   check(C.Tab() == "quick", "0.119: Unterreiter gemerkt")
+  check(replicateCalls == rep0 and not ns.Scan.state, "0.196: Limitkauf mit Vorschlaegen und Pruefung startet keinen Komplettscan")
   if C.qlist then
     local t = {}
     for _, c in ipairs(C.qlist.o.columns) do t[#t + 1] = plain(c.title) end
@@ -6871,23 +6881,23 @@ end)()
   check(B.Way(a, 7801) == 0 and a.way == nil and B.Need(a, 7801) == 0, "0.136: alles angekommen, unterwegs faellt weg")
   -- zu alt: unterwegs faellt nach 30 Tagen weg
   a.way = { q = 5, base = 12, t = time() - 4 * 86400 }
-  check(B.Way(a, 7801) == 0 and a.way == nil, "0.196: nach 3 Tagen zaehlt nur der Vorrat (bis 0.195 30 Tage)")
-  -- ab 0.196 (Fehler 18.12.2026): angekommen und gleich verbraucht (Herstellen) bleibt nicht unterwegs
+  check(B.Way(a, 7801) == 0 and a.way == nil, "0.197: nach 3 Tagen zaehlt nur der Vorrat (bis 0.195 30 Tage)")
+  -- ab 0.197 (Fehler 18.12.2026): angekommen und gleich verbraucht (Herstellen) bleibt nicht unterwegs
   a.way = { q = 11, base = 1, t = time() }
   stock = 12
-  check(B.Way(a, 7801) == 0 and a.way == nil, "0.196: Ankunft gesehen, unterwegs faellt weg")
+  check(B.Way(a, 7801) == 0 and a.way == nil, "0.197: Ankunft gesehen, unterwegs faellt weg")
   a.way = { q = 11, base = 1, t = time() }
   stock = 6
-  check(B.Way(a, 7801) == 6 and a.way.base == 6, "0.196: Teil angekommen, base wandert mit")
+  check(B.Way(a, 7801) == 6 and a.way.base == 6, "0.197: Teil angekommen, base wandert mit")
   stock = 1
-  check(B.Way(a, 7801) == 6 and a.way.base == 1, "0.196: verbraucht, unterwegs bleibt beim Rest (bis 0.195 wieder 11)")
+  check(B.Way(a, 7801) == 6 and a.way.base == 1, "0.197: verbraucht, unterwegs bleibt beim Rest (bis 0.195 wieder 11)")
   stock = 7
-  check(B.Way(a, 7801) == 0 and a.way == nil, "0.196: Rest angekommen")
+  check(B.Way(a, 7801) == 0 and a.way == nil, "0.197: Rest angekommen")
   -- Briefkasten: nicht in der Post und nicht im Vorrat heisst nicht mehr unterwegs (erst 60 Sek. nach dem Kauf)
   a.way = { q = 11, base = 7, t = time() }
-  check(not B.MailCap(a, 7801, {}, time()) and a.way.q == 11, "0.196: frisch gekauft, Briefkasten zaehlt noch nicht")
-  check(B.MailCap(a, 7801, { [7801] = 3 }, time() + 120) and a.way.q == 3, "0.196: nur was in der Post liegt, bleibt unterwegs")
-  check(not B.MailCap(a, 7801, { [7801] = 5 }, time() + 120) and a.way.q == 3, "0.196: nie mehr als gekauft")
+  check(not B.MailCap(a, 7801, {}, time()) and a.way.q == 11, "0.197: frisch gekauft, Briefkasten zaehlt noch nicht")
+  check(B.MailCap(a, 7801, { [7801] = 3 }, time() + 120) and a.way.q == 3, "0.197: nur was in der Post liegt, bleibt unterwegs")
+  check(not B.MailCap(a, 7801, { [7801] = 5 }, time() + 120) and a.way.q == 3, "0.197: nie mehr als gekauft")
   a.way = nil
   stock = 12
   -- erledigt: grau, bleibt stehen, neuer Wert am Regler macht sie wieder aktiv
@@ -8415,17 +8425,17 @@ end)()
   check(O.OnPurchase(2589, 50) == 36 and O.Missing(2589) == 0, "0.183: Kauf verbucht, hoechstens was fehlt")
   STOCK[2589] = 46
   check(O.Missing(2589) == 0 and O.Ways()[2589] == nil, "0.183: angekommen, unterwegs faellt weg")
-  -- ab 0.196: Abgleich bei jeder Aenderung der Taschen, auch mit geschlossenem Fenster, und gegen den Briefkasten
+  -- ab 0.197: Abgleich bei jeder Aenderung der Taschen, auch mit geschlossenem Fenster, und gegen den Briefkasten
   O.Ways()[2592] = { way = { q = 2, base = 0, t = time() - 300 } }
   STOCK[2592] = 2
-  check(B.SettleWays() and O.Ways()[2592] == nil, "0.196: Ankunft in den Taschen baut unterwegs ab")
+  check(B.SettleWays() and O.Ways()[2592] == nil, "0.197: Ankunft in den Taschen baut unterwegs ab")
   STOCK[2592] = 0
   O.Ways()[2592] = { way = { q = 2, base = 0, t = time() - 300 } }
-  check(not B.SettleWays() and O.Ways()[2592], "0.196: ohne Ankunft bleibt es")
-  check(B.SettleWays({}) and O.Ways()[2592] == nil, "0.196: Briefkasten ohne die Ware: nicht mehr unterwegs")
+  check(not B.SettleWays() and O.Ways()[2592], "0.197: ohne Ankunft bleibt es")
+  check(B.SettleWays({}) and O.Ways()[2592] == nil, "0.197: Briefkasten ohne die Ware: nicht mehr unterwegs")
   -- Ware schon da, bevor der Kauf verbucht wird
   STOCK[2592] = 1
-  check(O.OnPurchase(2592, 1, 0) == 1 and O.Ways()[2592] == nil and O.Missing(2592) == 1, "0.196: schon angekommen, nicht unterwegs")
+  check(O.OnPurchase(2592, 1, 0) == 1 and O.Ways()[2592] == nil and O.Missing(2592) == 1, "0.197: schon angekommen, nicht unterwegs")
   STOCK[2592] = 0
   rows = O.Rows()
   check(rows[1].done and rows[2].done and not rows[3].done, "0.183: erster Auftrag bereit, zweiter nicht")
