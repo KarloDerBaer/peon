@@ -44,7 +44,8 @@ end
 ---------------------------------------------------------------------------
 -- Start
 ---------------------------------------------------------------------------
-function S.Start()
+-- from: Herkunft ("button" nach der Rueckfrage, "command" fuer /broker scan), ab 0.196 in PeonBrokerDB.lastScanFrom
+function S.Start(from)
     if S.state then mod:Print(L.SCAN_BUSY); return false end
     if not S.ahOpen then mod:Print(L.SCAN_NEED_AH); return false end
     local ah = AH()
@@ -55,6 +56,7 @@ function S.Start()
     local ok, err = pcall(ah.ReplicateItems)
     if not ok then mod:Print(L.MSG_SCAN_ERROR:format(tostring(err))); return false end
     mod.acc.lastScanAt = time()
+    mod.acc.lastScanFrom = type(from) == "string" and from or "?"   -- ab 0.196: woher der Scan kam
     local state = { phase = "wait", market = ns.MarketKey(), t0 = GetTime(), started = time() }
     S.state = state
     if ns.Radar and ns.Radar.OnFullScan then mod:Call("Radar", ns.Radar.OnFullScan) end   -- ab 0.19: Radar-Scan beenden
@@ -70,6 +72,16 @@ function S.Start()
             end
         end)
     end
+    return true
+end
+
+-- ab 0.196 (KarloDerBaer 18.12.2026): Ein Komplettscan startete beim Arbeiten im Reiter Chancen ohne Absicht. Den Scan
+-- startet nur der Knopf Broker-Scan oben rechts im Auktionshaus (oder /broker scan), ein Fehlklick in der Titelleiste
+-- reichte. Jetzt fragt der Knopf vorher nach. Gesperrt (laeuft, Wartezeit) zeigt er nur die Meldung wie bisher.
+function S.Ask()
+    if S.state or not S.ahOpen or S.Remaining() > 0 then return S.Start("button") end
+    if not (Peon.UI and Peon.UI.Confirm) then return false end
+    Peon.UI.Confirm(L.SCAN_ASK, L.SCAN_ASK_YES, CANCEL or L.SCAN_ASK_NO, function() mod:Call("Scan", S.Start, "button") end)
     return true
 end
 
@@ -359,7 +371,7 @@ function S.CreateButton()
     fs:SetPoint("RIGHT", b, "LEFT", -8, 0)
     fs:SetJustifyH("RIGHT")
     b.status = fs
-    b:SetScript("OnClick", function() mod:Call("Scan", S.Start) end)
+    b:SetScript("OnClick", function() mod:Call("Scan", S.Ask) end)   -- ab 0.196 mit Rueckfrage
     b:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")

@@ -368,8 +368,16 @@ local sb = _G.PeonBrokerScanButton
 S.UpdateButton()
 check(sb.status.text == "Noch kein Scan", "Scan-Knopf: noch kein Scan")
 local calls0 = replicateCalls
+-- ab 0.196: der Knopf fragt vorher nach, Abbrechen startet nichts
+local scanAsk, keepScanConfirm = nil, Peon.UI.Confirm
+Peon.UI.Confirm = function(text, yes, no, fn) scanAsk = { text = text, yes = yes, fn = fn } end
 sb.scripts.OnClick(sb)
-check(replicateCalls == calls0 + 1 and S.state and S.state.phase == "wait" and said("offen lassen"), "Knopf startet Komplettscan")
+check(replicateCalls == calls0 and not S.state and scanAsk and scanAsk.yes == "Scan starten" and scanAsk.text:find("Komplettscan jetzt starten", 1, true),
+  "0.196: Knopf Broker-Scan fragt nach, ohne Ja kein Scan")
+scanAsk.fn()
+Peon.UI.Confirm = keepScanConfirm
+check(replicateCalls == calls0 + 1 and S.state and S.state.phase == "wait" and said("offen lassen") and mod.acc.lastScanFrom == "button",
+  "Knopf startet nach der Rueckfrage den Komplettscan (0.196: Herkunft button gemerkt)")
 check(sb.status.text == "Warte auf Daten ...", "Status: warten")
 SlashCmdList.PEON_BROKER("scan")
 check(said("läuft schon"), "kein zweiter Scan gleichzeitig")
@@ -5729,6 +5737,7 @@ end)()
 ;(function()
   local QC, C, R, Wt, WP, F, Q = ns.QuickChances, ns.Chances, ns.Radar, ns.Watch, ns.WatchPage, ns.Focus, ns.Quick
   local market = ns.Data.Market()
+  local rep0 = replicateCalls   -- ab 0.196: Limitkauf startet nie einen Komplettscan
   local keepGT, keepShown, keepWS, keepReady, keepSend, keepOpen = GetTime, C.Shown, WP.Shown, R.ItemReady, R.Send, ns.Scan.ahOpen
   local keepAH = rawget(_G, "C_AuctionHouse")
   local keepDb = {}
@@ -5878,6 +5887,7 @@ end)()
   check(not C.TabOn("quick") and C.Tab() ~= "quick" and QC.Source() == nil, "0.119: Schnellkauf aus: Unterreiter weg, keine Pruefung")
   mod.db.chancesShowQ = true
   check(C.Tab() == "quick", "0.119: Unterreiter gemerkt")
+  check(replicateCalls == rep0 and not ns.Scan.state, "0.196: Limitkauf mit Vorschlaegen und Pruefung startet keinen Komplettscan")
   if C.qlist then
     local t = {}
     for _, c in ipairs(C.qlist.o.columns) do t[#t + 1] = plain(c.title) end

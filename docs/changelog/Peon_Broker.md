@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.196.0
+
+Kurz: Der Knopf „Broker-Scan“ oben rechts im Auktionshaus fragt jetzt nach, bevor er das ganze Auktionshaus einliest. Ein versehentlicher Klick startet keinen Komplettscan mehr.
+
+- 0.196.0 (18.12.2026, KarloDerBaer: Komplettscan beim Öffnen von Chances, Limitkauf, ohne ihn auszulösen):
+  - **Behoben, Komplettscan ohne Absicht** (`Scan.Ask`): Den Komplettscan startet nur `Scan.Start`, aufgerufen vom Knopf „Broker-Scan“ in der Titelleiste des Auktionshauses oder von `/broker scan`. Chancen, Limitkauf und die neue Auswahl aus 0.192 rufen ihn nicht auf (Test). Gespeichert war ein Scan zur Zeit des Tests, also kam er sehr wahrscheinlich von einem Fehlklick auf den Knopf. Der Knopf fragt jetzt vorher nach („Scan starten“ oder Abbrechen). Läuft schon ein Scan oder gilt noch die Wartezeit, kommt wie bisher nur die Meldung.
+  - **Neu, Herkunft des Scans** in `PeonBrokerDB.lastScanFrom` („button“ oder „command“), damit sich so ein Fall künftig klären lässt.
+  - Tests: `test_broker.lua` (Rückfrage ohne Ja kein Scan, mit Ja Scan und Herkunft, Limitkauf mit Prüfung startet keinen Scan).
+
 ## 0.195.0
 
 Kurz: Nach Rezept, Zutaten, die du selbst herstellen kannst, stehen jetzt immer unten, auch eine Ebene tiefer.
