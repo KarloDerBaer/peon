@@ -270,6 +270,83 @@ check(keys.shards and not keys.poisons, "Panel: nur Seelensplitter")
 mod:ResetDefaults()
 check(PeonClassBuddyDB.size == 15 and PeonClassBuddyDB.cpImported == true and PeonClassBuddyDB.shardRule == "free" and PeonClassBuddyDB.shardRule3, "Standardwerte, Uebernahme bleibt gemerkt")
 
+-- ===== Pruefbefehl fuer die Presets (ab 0.6.0) =====
+local actions = { [1] = { "spell", 686 }, [2] = { "macro", 3 }, [13] = { "item", 5512 }, [73] = { "spell", 1120 } }
+local group, groups = 1, 2
+local setCalls, placed = {}, {}
+local spellCursor
+function GetActionInfo(s) local a = actions[s] if a then return a[1], a[2] end end
+function GetNumSpecGroups() return groups end
+function GetBonusBarOffset() return 0 end
+function GetActionBarPage() return 1 end
+function PlaceAction(s) if spellCursor then actions[s] = { "spell", spellCursor == 695 and 695 or spellCursor }; spellCursor = nil end placed[#placed+1] = s end
+function PickupAction(s) actions[s] = nil end
+C_SpecializationInfo = { GetActiveSpecGroup = function() return group end,
+  GetCombatConfigIDForSpecGroup = function(g) return 100 + g end,
+  SetActiveSpecGroup = function(g) setCalls[#setCalls+1] = g end }
+C_Traits = { GetConfigInfo = function(id) return { name = "Gruppe " .. id } end }
+C_EquipmentSet = { GetEquipmentSetIDs = function() return { 4 } end, GetEquipmentSetInfo = function() return "Kampf" end,
+  GetEquipmentSetAssignedSpec = function() return nil end }
+C_ActionBar = { IsHighestSpellRank = function(id) return id ~= 686 and id ~= 695 end }
+C_Spell = { PickupSpell = function(id) spellCursor = id end, GetSpellName = function() return "Schattenblitz" end }
+Enum.SpellBookSpellBank = { Player = 0 }
+C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end,
+  GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = 3 } end,
+  IsSpellBookItemLowRank = function(i) return i == 2 end, IsSpellBookItemPassive = function() return false end,
+  GetSpellBookItemInfo = function(i) return { spellID = ({ 1120, 695, 705 })[i] } end,
+  PickupSpellBookItem = function(i) spellCursor = ({ 1120, 695, 705 })[i] end }
+local PP = ns.PresetProbe
+SlashCmdList.PEON("classbuddy presetpruefen")
+local pr = PeonClassBuddyDB.presetProbe
+check(pr and pr.overview and pr.overview.groups == 2 and pr.overview.active == 1 and pr.overview.name2 == "Gruppe 102", "Pruefbefehl: Talentgruppen mit Namen")
+check(pr.overview.used == 4 and pr.overview.maxSlot == 73 and pr.overview.blocks["73-84"] == 1, "Pruefbefehl: belegte Felder je Block, Haltungsleiste")
+check(pr.overview.spells == 2 and pr.overview.lowRank == 1 and #pr.overview.sets == 1, "Pruefbefehl: niedrige Raenge und Sets gezaehlt")
+-- Wechsel direkt: Talentgruppe wechselt, Leisten sind danach anders
+timers = {}
+SlashCmdList.PEON("classbuddy presetpruefen wechsel")
+check(setCalls[1] == 2, "Wechsel direkt: SetActiveSpecGroup(2)")
+local f
+for _, fr in ipairs(allFrames) do if fr.events.ACTIVE_TALENT_GROUP_CHANGED then f = fr end end
+group = 2; actions[1] = { "spell", 1752 }
+fire("ACTIVE_TALENT_GROUP_CHANGED", 2, 1)
+timers[2]()   -- 1,5 Sek. Nachlauf (timers[1] ist die Zeitgrenze)
+local sw = PeonClassBuddyDB.presetProbe.switch.direkt
+check(sw and sw.result == "ok" and sw.after == 2 and sw.diff == 1 and sw.diffSlots[1] == 1, "Wechsel: ok, ein Feld anders (getrennte Leisten)")
+check(lastMsg():find("presetProbe"), "Wechsel: Ergebnis gespeichert")
+-- Wechsel ohne Tastendruck: vom Spiel gesperrt
+timers = {}
+SlashCmdList.PEON("classbuddy presetpruefen wechsel ohne")
+check(#setCalls == 1, "Wechsel ohne: erst nach dem Zeitgeber")
+timers[1]()
+check(setCalls[2] == 1, "Wechsel ohne: zurueck auf Gruppe 1")
+fire("ADDON_ACTION_BLOCKED", "Peon_ClassBuddy", "SetActiveSpecGroup()")
+sw = PeonClassBuddyDB.presetProbe.switch.ohne
+check(sw and sw.result == "gesperrt" and sw.blocked == "SetActiveSpecGroup()", "Wechsel ohne: Sperre erkannt")
+-- Zeitgrenze nach einem beendeten Wechsel tut nichts mehr
+timers[2]()
+check(PeonClassBuddyDB.presetProbe.switch.ohne.result == "gesperrt", "Zeitgrenze nach Ende ohne Wirkung")
+-- Abgebrochener Zauber
+timers = {}
+SlashCmdList.PEON("classbuddy presetpruefen wechsel")
+fire("UNIT_SPELLCAST_START", "player", "x", 63645)
+fire("UNIT_SPELLCAST_INTERRUPTED", "player", "x", 63645)
+check(PeonClassBuddyDB.presetProbe.switch.direkt.result == "abgebrochen", "Wechsel: abgebrochener Zauber erkannt")
+-- Nur eine Talentgruppe
+groups = 1
+local before = #setCalls
+SlashCmdList.PEON("classbuddy presetpruefen wechsel")
+check(#setCalls == before and lastMsg():find("nicht freigeschaltet"), "ohne Duelspec: kein Wechsel")
+groups = 2
+-- Raenge: Feld 72 ist frei, alter Rang 695 bleibt beim Ablegen erhalten, Feld wird wieder geleert
+SlashCmdList.PEON("classbuddy presetpruefen rang")
+local rk = PeonClassBuddyDB.presetProbe.rank
+check(rk and rk.spell == 695 and rk.slot == 72 and rk.isHighest == false, "Rang: niedriger Rang aus dem Zauberbuch, freies Feld 72")
+check(rk.byId.placed == 695 and rk.byBook.placed == 695 and actions[72] == nil, "Rang: beide Wege gelesen, Feld wieder leer")
+combat = true
+SlashCmdList.PEON("classbuddy presetpruefen rang")
+check(lastMsg():find("Nicht im Kampf"), "Rang: nicht im Kampf")
+combat = false
+
 local n = 0 for _, l in ipairs(out) do if l:find("/peon fehler") then n = n + 1 end end
 check(n == 0, "keine Fehlermeldungen")
 print("ALLE TESTS OK")

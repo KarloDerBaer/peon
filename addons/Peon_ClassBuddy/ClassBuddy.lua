@@ -90,6 +90,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
             if ns.Shards then ns.Shards.Report() end
         elseif cmd == "gifte" or cmd == "gift" or cmd == "poisons" or cmd == "poison" then
             if ns.Poisons then ns.Poisons.Report() end
+        elseif cmd == "presetpruefen" or cmd == "presetprobe" then
+            if ns.PresetProbe then ns.PresetProbe.Slash(rest) end
         else
             m:OpenOptions()
         end

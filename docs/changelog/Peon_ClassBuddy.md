@@ -2,6 +2,17 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Konzept: `docs/konzepte/classbuddy/Peon_ClassBuddy_Konzept.md`.
 
+## 0.6.0
+
+Kurz: Neuer Prüfbefehl für die geplanten Presets. Er testet, wie das Spiel den Wechsel der Talentgruppe und die Aktionsleisten handhabt.
+
+- 0.6.0 (18.12.2026, Vorbereitung der Presets, Konzept `docs/konzepte/classbuddy/Peon_ClassBuddy_Presets.md` Abschnitt 10):
+  - **Neu:** `/peon classbuddy presetpruefen` zeigt Talentgruppen, Ausrüstungssets mit Blizzards Zuordnung zur Spec, belegte Felder je Block zu 12, welche Knöpfe welche Felder zeigen und Zauber, die nicht im höchsten Rang auf der Leiste liegen.
+  - **Neu:** `/peon classbuddy presetpruefen wechsel` wechselt die Talentgruppe direkt aus dem Befehl, `wechsel ohne` eine halbe Sekunde später ohne Tastendruck. Gemeldet werden Ergebnis, Dauer, eine Sperre durch das Spiel, Ausrüstungswechsel und ob die Leisten danach anders sind.
+  - **Neu:** `/peon classbuddy presetpruefen rang` legt einen niedrigen Rang aus dem Zauberbuch auf ein leeres Feld (über die Zauber-ID und über das Zauberbuch), liest ab, welcher Rang dort liegt, und leert das Feld wieder.
+  - Alle Ergebnisse stehen auch in `PeonClassBuddyDB.presetProbe`. Die Datei `Presets_Probe.lua` verschwindet, sobald die Presets gebaut sind.
+  - Test: `test_classbuddy.lua` (Überblick, Wechsel direkt, ohne Tastendruck mit Sperre, abgebrochener Zauber, ohne Duelspec, Ränge).
+
 ## 0.5.0
 
 Kurz: Die Einstellungen haben jetzt die Reiter Allgemein, Anzeige und Erweitert, nur mit den Teilen deiner Klasse. Erklärungen stehen im Tooltip.

@@ -3,6 +3,14 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 18.12.2026: Presets im Klassenbuddy (Konzept `Peon_ClassBuddy_Presets.md`)
+
+- **Presets für den Duelspec** (Wunsch KarloDerBaer): Ein Preset wie „Kampf 1“ oder „Meucheln“ stellt Talentgruppe, Ausrüstungsset und Aktionsleisten mit einem Klick ein. Mehrere Presets dürfen dieselbe Talentgruppe nutzen. Talente verteilt der Klassenbuddy nicht (Forever hat zwei Talentgruppen). Name „Presets“, fünf Tastenbelegungen für einzelne Presets.
+- **Leisten genau wie gespeichert, laufendes Speichern** (KarloDerBaer): Leere Felder im Preset werden beim Wechsel geleert. Das aktive Preset speichert jede Änderung an den Leisten sofort mit und wird vor jedem Wechsel gesichert, so ist z. B. ein abgelegter Heiltrank beim nächsten Laden wieder da.
+- **Gemeinsame Leisten** (KarloDerBaer, Vorschlag Claude für die Form): Je Charakter wählbar, welche Leisten zu den Presets gehören. Die übrigen fasst kein Preset an, die Auswahl gilt für alle Presets gleich.
+- **Spec-Wechsel über Blizzard** (KarloDerBaer): sichert das bisherige Preset und lädt das zuletzt genutzte Preset der neuen Talentgruppe.
+- **Ausrüstung nur über Sets** (Vorschlag Claude, KarloDerBaer stimmt zu): Ein im Ausrüstungsmanager gewähltes Set wird Set des aktiven Presets. Einzeln getauschte Teile ändern nichts, der Klassenbuddy ändert nie selbst ein Blizzard-Set. Grund: Ein kurzer Tausch (z. B. Angel) soll kein Set verändern.
+
 ## 17.12.2026: Auswahl im Limitkauf nach Gewinn nach Gebühr (Broker 0.192.0)
 
 - **Gewinn nur aus sicher gemessenen Einbrüchen nach Gebühr** (KarloDerBaer stimmt dem Vorschlag zu, Anlass Arkanitbarren): Der Zufluss neuer Angebote zählt nicht mehr (ersetzt die Regel vom 01.12.2026), kurze Prüfungen nicht hochgerechnet. Gewinn je Stück = üblicher Preis nach Anteil des Hauses minus Einbruchspreis (Claude: üblicher Preis als Median der Tiefstpreise je Stunde, ohne gemerkte Einbrüche 5 % unter dem üblichen Preis mit 2 Stück).
