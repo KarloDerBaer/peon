@@ -332,19 +332,22 @@ P.OnSlotChanged(9)
 check(P.Find("Assa Kopie").slots[9] == nil, "Presets aus: kein laufendes Speichern")
 PeonClassBuddyDB.presetOn = true
 
--- ===== Panel: Menue ohne doppelten Titel, Linksklick waehlt =====
+-- ===== Panel: Menue auf Linksklick (Kern-API 34), ohne doppelten Titel =====
+check(keys.presets.menuOnLeft == true and keys.presets:MenuButton() == "LeftButton", "Panel-Eintrag: Menue auf Linksklick")
 local menu = { items = {} }
 function menu:CreateTitle(t) self.items[#self.items+1] = "title:" .. t end
 function menu:CreateButton(t, fn) self.items[#self.items+1] = "button:" .. t; self.fn = fn; return self end
 function menu:CreateRadio(t) self.items[#self.items+1] = "radio:" .. t end
 function menu:CreateDivider() self.items[#self.items+1] = "divider" end
 keys.presets:FillMenu(menu)
-check(#menu.items == 1 and menu.items[1]:find("^button:Presets verwalten"), "Rechtsklick-Menue: nur Presets verwalten, kein zweiter Titel")
+check(menu.items[1] == "radio:Kampf 1" and menu.items[#menu.items]:find("^button:Presets verwalten"), "Menue: alle Presets und Presets verwalten")
+for _, it in ipairs(menu.items) do check(not it:find("^title:"), "Menue ohne eigenen Titel: " .. it) end
+-- aelteres Panel: Linksklick kommt beim Modul an, eigene Auswahl am Mauszeiger
 local chooser = setmetatable({ items = {} }, { __index = menu })
 local opened
 MenuUtil = { CreateContextMenu = function(owner, gen) opened = owner; gen(owner, chooser) end }
 keys.presets:Click("LeftButton", "KNOPF")
-check(opened == "KNOPF" and chooser.items[1] == "radio:Kampf 1" and chooser.items[#chooser.items]:find("^button:Presets verwalten"), "Linksklick: Auswahl mit allen Presets und Presets verwalten")
+check(opened == "KNOPF" and chooser.items[1] == "radio:Kampf 1", "aelteres Panel: Linksklick zeigt die eigene Auswahl")
 MenuUtil = nil
 
 -- ===== Fenster =====
@@ -354,9 +357,13 @@ MultiBar5Button1 = CreateFrame("Button"); MultiBar5Button1.action = 145
 function ActionButton1:IsVisible() return true end
 function ActionButton2:IsVisible() return true end
 function MultiBar5Button1:IsVisible() return false end
-keys.presets:Click("LeftButton", "KNOPF")   -- ohne Blizzards Menue: Fenster
+keys.presets:Click("RightButton", "KNOPF")
 local parts = ns.PresetsUI._Parts()
-check(parts.win and parts.win:IsShown() and parts.pagePresets:IsShown() and not parts.pageBars:IsShown(), "Linksklick ohne Menue oeffnet das Fenster, Reiter Presets")
+check(parts.win and parts.win:IsShown() and parts.pagePresets:IsShown() and not parts.pageBars:IsShown(), "Rechtsklick oeffnet das Fenster, Reiter Presets")
+keys.presets:Click("RightButton", "KNOPF")
+check(not parts.win:IsShown(), "Rechtsklick schliesst das Fenster wieder")
+keys.presets:Click("LeftButton", "KNOPF")   -- ohne Blizzards Menue: Fenster als Rueckfall
+check(parts.win:IsShown(), "Linksklick ohne Menue oeffnet das Fenster")
 parts.win:Hide()
 SlashCmdList.PEON("classbuddy preset")
 check(parts.win:IsShown(), "Befehl oeffnet das Fenster")

@@ -557,6 +557,24 @@ check(xt.w == 150 and xt.label.w == 150, "Zelle waechst nur bis zur Obergrenze")
 goldText = "12,3k g"
 ns.ApplyAll()
 
+-- ===== Menue auf Linksklick (menuOnLeft, Kern-API 34, ab 0.6.0) =====
+do
+  local Lm = tm.launcher
+  Lm.menuOnLeft = true
+  menuOpened = nil
+  local before = #clicks
+  bt.scripts.OnClick(bt, "LeftButton")
+  check(menuOpened and menuOpened.owner == bt and #clicks == before, "menuOnLeft: Linksklick oeffnet das Menue am Knopf, nicht das Modul")
+  menuOpened = nil
+  bt.scripts.OnClick(bt, "RightButton")
+  check(menuOpened == nil and clicks[#clicks][1] == "RightButton", "menuOnLeft: Rechtsklick geht an das Modul")
+  bt.scripts.OnEnter(bt)
+  check(table.concat(GameTooltip.lines, "|"):find("Linksklick: Menü"), "menuOnLeft: Hinweis im Tooltip")
+  Lm.menuOnLeft = nil
+  bt.scripts.OnEnter(bt)
+  check(table.concat(GameTooltip.lines, "|"):find("Rechtsklick: Menü"), "ohne menuOnLeft wieder Rechtsklick")
+end
+
 -- ===== Leiste und Panel getrennt einstellbar (0.3.0) =====
 local L1 = tm.launcher
 ns.SetText(L1, "none", "box")
@@ -828,5 +846,13 @@ do
   check(bad:SecureTarget() == nil, "API 31: Fehler in secureClick ohne Abbruch")
   local noClick = tm:AddLauncher({ key = "ohneklick", secureClick = function() return {} end })
   check(noClick:SecureTarget() == nil, "API 31: nur Knoepfe mit Click")
+end
+-- ab Kern-API 34: menuOnLeft, Menue auf Linksklick
+do
+  check(Peon.API >= 34 and tm.launcher:MenuButton() == "RightButton", "API 34: ohne menuOnLeft Menue auf Rechtsklick")
+  local ml = tm:AddLauncher({ key = "links", menuOnLeft = true })
+  check(ml.menuOnLeft == true and ml:MenuButton() == "LeftButton", "API 34: menuOnLeft legt das Menue auf Linksklick")
+  local both = tm:AddLauncher({ key = "beides", menuOnLeft = true, secureClick = function() return nil end })
+  check(both:MenuButton() == "RightButton", "API 34: nicht zusammen mit secureClick")
 end
 print("ALLE TESTS OK")

@@ -19,6 +19,9 @@
 --       available = function(mod) return true end,    -- ab API 15: false = gerade nicht anzeigen (z. B. XP auf Hoechststufe)
 --       secureClick = function(mod) return SomeBlizzardButton end,  -- ab API 31: Blizzards Knopf, den eine Anzeige
 --                                     -- ueber einen sicheren Knopf klickt (Linksklick), statt onClick aufzurufen
+--       menuOnLeft = true,            -- ab API 34: Anzeigen oeffnen das Menue auf Linksklick und rufen onClick mit
+--                                     -- "RightButton" auf (z. B. Presets im Klassenbuddy: Auswahl links, Fenster rechts).
+--                                     -- Nicht zusammen mit secureClick.
 --   })
 --   local e = mod:AddLauncher({ key = "uhr", ... })   -- ab API 15: weiterer Starter eines Moduls, key ist Pflicht
 --   s:Refresh()                     -- Symbol und Text neu zeichnen
@@ -74,6 +77,7 @@ local function Create(self, o)
         update = o.update, menu = o.menu, texts = o.texts or {}, defaultText = o.defaultText,
         openOptions = o.openOptions, onWheel = o.onWheel, available = o.available,
         secureClick = type(o.secureClick) == "function" and o.secureClick or nil,
+        menuOnLeft = (o.menuOnLeft == true and type(o.secureClick) ~= "function") or nil,   -- ab API 34
     }, Launcher)
     launchers[#launchers + 1] = l
     Restore(l)
@@ -143,6 +147,11 @@ function Launcher:SetMinimapShown(on)
     if self.showKey == nil or db == nil then return end
     db[self.showKey] = on and true or false
     self.mod:Fire("CHANGED", self.showKey)
+end
+
+-- Taste, die das Menue oeffnet (ab API 34): "LeftButton" bei menuOnLeft, sonst "RightButton"
+function Launcher:MenuButton()
+    return self.menuOnLeft and "LeftButton" or "RightButton"
 end
 
 function Launcher:Click(button, owner)

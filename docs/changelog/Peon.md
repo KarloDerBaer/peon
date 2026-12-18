@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.34.0
+
+Kurz: Für Entwickler von Modulen: Ein Eintrag im Peon Panel kann sein Menü auf den Linksklick legen, zum Beispiel die Presets im Klassenbuddy.
+
+- 0.34.0 (18.12.2026, Wunsch KarloDerBaer für die Presets im Klassenbuddy): **Neu, Kern-API 34:**
+  - **Starter mit `menuOnLeft = true`:** Anzeigen wie Peon_Panel öffnen das Menü des Eintrags auf Linksklick und rufen `onClick` mit `"RightButton"` auf. `l:MenuButton()` liefert die Taste des Menüs (`"LeftButton"` oder `"RightButton"`). Nicht zusammen mit `secureClick`, dann bleibt das Menü auf Rechtsklick.
+  - Bestehendes bleibt unverändert.
+  - Tests: `test_panel.lua` (Feld, Taste, nicht mit `secureClick`).
+
 ## 0.33.0
 
 Kurz: Für Entwickler von Modulen: Listen können in einer Spalte echte Haken zeigen, zum Beispiel „Selbst herstellen“ in Peon Broker.

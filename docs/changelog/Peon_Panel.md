@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.6.0
+
+Kurz: Einträge, die das wünschen, öffnen ihr Menü jetzt mit Linksklick direkt unter dem Panel, zum Beispiel die Presets im Klassenbuddy.
+
+- 0.6.0 (18.12.2026, Wunsch KarloDerBaer):
+  - **Neu:** Starter mit `menuOnLeft` (Kern-API 34) öffnen das Menü auf Linksklick, verankert wie bisher am Rand der Anzeige. Der Rechtsklick geht dann an das Modul. Der Hinweis im Tooltip lautet entsprechend „Linksklick: Menü“.
+  - Test: `test_panel.lua` (Linksklick öffnet das Menü, Rechtsklick geht an das Modul, Hinweis im Tooltip).
+
 ## 0.5.2
 
 Kurz: Auch Einträge anderer Module, etwa Warhorn, öffnen Blizzard-Fenster jetzt über einen sicheren Knopf, wenn das Modul das anbietet.

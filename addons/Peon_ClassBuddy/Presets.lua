@@ -752,14 +752,17 @@ local function AddLauncher()
         key = "presets", title = L.PR_TITLE, icon = "Interface\\Icons\\INV_Misc_Book_11",
         texts = { { key = "active", label = L.PR_TEXT_ACTIVE, get = P.LauncherText } },
         defaultText = "active",
-        -- Linksklick: Auswahl der Presets. Rechtsklick gehoert dem Menue des Panels (Titel setzt das Panel selbst).
+        -- Linksklick: Menue des Panels unter dem Panel mit der Auswahl (menuOnLeft, Kern-API 34, Panel ab 0.6.0).
+        -- Rechtsklick: Fenster. Mit aelterem Kern oder Panel kommt der Linksklick hier an: dann eigene Auswahl.
+        menuOnLeft = true,
         onClick = function(_, button, owner)
-            if button == "RightButton" then return end
-            P.OpenChooser(owner)
+            if button == "RightButton" then
+                if ns.PresetsUI then ns.PresetsUI.Toggle() end
+            else
+                P.OpenChooser(owner)
+            end
         end,
-        menu = function(_, root)
-            root:CreateButton(L.PR_MENU_MANAGE, function() if ns.PresetsUI then ns.PresetsUI.Open() end end)
-        end,
+        menu = function(_, root) P.FillChooser(root) end,
         onTooltip = function(_, tt)
             local p = P.Active()
             if p then

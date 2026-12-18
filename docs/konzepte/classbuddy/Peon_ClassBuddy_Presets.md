@@ -55,7 +55,7 @@ Ein Fenster mit den Bausteinen aus `Peon.UI` (Regeln in `docs\konzepte\Peon_UI_D
 
 ### 3.2 Schnell wechseln
 
-- **Panel:** Eintrag „Presets“ im Panel des Klassenbuddys. Text ist der Name des aktiven Presets. Linksklick öffnet eine Auswahl mit allen Presets (ein Klick aktiviert) und darunter „Presets verwalten“. Im Rechtsklick-Menü des Panels steht „Presets verwalten“ (Wunsch KarloDerBaer nach der ersten Prüfung, 18.12.2026).
+- **Panel:** Eintrag „Presets“ im Panel des Klassenbuddys. Text ist der Name des aktiven Presets. Linksklick öffnet das Menü des Panels direkt unter dem Panel mit allen Presets (ein Klick aktiviert), „Presets verwalten“ und wie gewohnt Leiste und Optionen. Rechtsklick öffnet das Fenster. Dafür kann ein Starter ab Kern-API 34 sein Menü mit `menuOnLeft` auf den Linksklick legen (Wunsch KarloDerBaer nach der ersten Prüfung, 18.12.2026, ab ClassBuddy 0.7.1, Panel 0.6.0).
 - **Fenster:** Rechtsklick auf ein Preset in der Liste aktiviert es direkt.
 - **Tastenbelegung:** „Nächstes Preset“ und „Preset 1“ bis „Preset 5“ (nach der Reihenfolge der Liste).
 - **Befehl:** `/peon classbuddy preset <Name>`, ohne Namen öffnet er das Fenster. Dazu `preset <Nummer>`, `preset naechstes` und `preset liste`. Damit gehen auch eigene Makros.

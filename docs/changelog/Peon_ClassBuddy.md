@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Konzept: `docs/konzepte/classbuddy/Peon_ClassBuddy_Konzept.md`.
 
+## 0.7.1
+
+Kurz: Im Peon Panel öffnet ein Linksklick auf „Presets“ die Auswahl direkt unter dem Panel, ein Rechtsklick das Fenster der Presets.
+
+- 0.7.1 (18.12.2026, Rückmeldung KarloDerBaer zu 0.7.0):
+  - **Geändert:** Panel-Eintrag „Presets“ mit `menuOnLeft` (Kern-API 34, Panel ab 0.6.0): Linksklick öffnet das Menü des Panels unter dem Panel mit allen Presets, „Presets verwalten …“ und wie gewohnt Leiste und Optionen. Rechtsklick öffnet und schließt das Fenster.
+  - **Behoben:** Die Auswahl öffnete sich am Mauszeiger, der Tooltip lag darüber, und die Einträge Leiste und Optionen fehlten. Mit älterem Kern oder Panel bleibt die eigene Auswahl am Mauszeiger als Rückfall.
+  - Test: `test_classbuddy_presets.lua` (Menü, Rechtsklick, Rückfall).
+
 ## 0.7.0
 
 Kurz: Neu für alle Klassen: Presets. Ein Klick stellt Talentgruppe, Ausrüstungsset und Aktionsleisten ein, z. B. für „Kampf 1“, „Kampf 2“ oder „Meucheln“.

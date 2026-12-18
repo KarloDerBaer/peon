@@ -164,6 +164,10 @@ local function ShowTooltip(s, b)
     GameTooltip:AddLine(("|c%sPeon|r %s"):format(Peon.COLOR, l.title))
     l:FillTooltip(GameTooltip)
     local hint = s.key == "bar" and L.TIP_HINT_BAR or mod.db.boxLocked and L.TIP_HINT_LOCKED or L.TIP_HINT
+    -- ab 0.6.0: Eintraege mit menuOnLeft (Kern-API 34) haben das Menue auf Linksklick
+    if l.menuOnLeft then
+        hint = s.key == "bar" and L.TIP_HINT_BAR_LEFT or mod.db.boxLocked and L.TIP_HINT_LOCKED_LEFT or L.TIP_HINT_LEFT
+    end
     GameTooltip:AddLine(hint, 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
 end
@@ -315,7 +319,9 @@ local function NewButton(s, l)
     end
     b:SetScript("OnClick", function(self, button)
         GameTooltip:Hide()
-        if button == "RightButton" then
+        -- Menue auf Rechtsklick, bei menuOnLeft (Kern-API 34, ab 0.6.0) auf Linksklick, die andere Taste geht an das Modul
+        local menuButton = (type(l.MenuButton) == "function" and l:MenuButton()) or "RightButton"
+        if button == menuButton then
             ns.OpenMenu(s, self)
         else
             l:Click(button, self)
