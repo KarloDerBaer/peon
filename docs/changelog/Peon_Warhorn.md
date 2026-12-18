@@ -2,6 +2,15 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`.
 
+## 0.11.1
+
+Kurz: Deine Vorlagen „Gruppe anfragen“ und „Mitspieler einladen“ bekommen einmalig den englischen Text dazu, wenn du sie nicht selbst geändert hast.
+Kurz: Kleine Textkorrekturen: „sucht ihr“ klein, im Englischen „we are looking“ ohne „still“.
+
+- 0.11.1 (18.12.2026, Wunsch KarloDerBaer):
+  - **Behoben, Englisch fehlte in vorhandenen Vorlagen:** Neue mitgelieferte Texte kamen nur bei neuen Daten an. `Wh.RefreshBuiltinTexts` gibt gespeicherten Vorlagen mit dem jetzigen oder einem früheren mitgelieferten Text (`Lang.OLD_TEXTS`) einmalig die jetzigen Texte in allen mitgelieferten Sprachen (`tplSet` = 3). Ersetzt wird nur eine fehlende Sprache oder ein mitgelieferter Text, selbst geschriebene Texte bleiben.
+  - **Geändert, Texte:** Gruppe anfragen auf Deutsch mit „sucht ihr“ klein, Mitspieler einladen auf Englisch „Hello, we are looking for …“.
+
 ## 0.11.0
 
 Kurz: Mitgeliefert sind jetzt drei Flüstervorlagen: Gruppe anfragen, Mitspieler einladen und Gruppe ist voll, jede auf Deutsch und Englisch.

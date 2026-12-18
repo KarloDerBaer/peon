@@ -251,7 +251,7 @@ Lang.BUILTIN = {
         listAnd = " und ", listMore = "%d weitere", roleSep = "/",
         acts = ACTS_DE, short = SHORT,
         templates = {
-            group = "Hi {name}, Sucht ihr noch ein {rolle} für {kuerzel}? ({klasse}, {stufe})",
+            group = "Hi {name}, sucht ihr noch ein {rolle} für {kuerzel}? ({klasse}, {stufe})",
             player = "Hallo, wir suchen noch einen {suchrolle} für {aktivitaet}. Lust mitzukommen?",
             full = "Danke {name}, wir sind leider schon voll. Viel Glück bei der Suche!",
         },
@@ -265,7 +265,7 @@ Lang.BUILTIN = {
         acts = ACTS_EN, short = SHORT,
         templates = {
             group = "Hi {name}, are you still looking for a {rolle} for {kuerzel}? ({klasse}, {stufe})",
-            player = "Hello, we are still looking for a {suchrolle} for {aktivitaet}. Want to join?",
+            player = "Hello, we are looking for a {suchrolle} for {aktivitaet}. Want to join?",
             full = "Thanks {name}, sorry, we are full already. Good luck with your search!",
         },
     },
@@ -276,7 +276,14 @@ Lang.BUILTIN = {
 Lang.TEMPLATES = {
     { "group", "TPL_GROUP_NAME" }, { "player", "TPL_PLAYER_NAME" }, { "full", "TPL_FULL_NAME" },
 }
-Lang.TEMPLATE_SET = 2   -- Stand der mitgelieferten Vorlagen (1 = bis 0.9 nur group und player)
+Lang.TEMPLATE_SET = 3   -- Stand der mitgelieferten Vorlagen (1 = bis 0.9 nur group und player, 3 = ab 0.11.1)
+-- ab 0.11.1: fruehere Texte mitgelieferter Vorlagen. Steht einer davon (oder der jetzige Text) in einer
+-- gespeicherten Vorlage, bekommt sie einmalig die jetzigen Texte in allen mitgelieferten Sprachen.
+Lang.OLD_TEXTS = {
+    group = { "Hi {name}, Sucht ihr noch ein {rolle} für {kuerzel}? ({klasse}, {stufe})",
+              "Hi {name}, are you still looking for a {rolle} for {kuerzel}? ({klasse}, {stufe})" },
+    player = { "Hello, we are still looking for a {suchrolle} for {aktivitaet}. Want to join?" },
+}
 
 -- Englisch: weibliche Form gleich der maennlichen
 Lang.BUILTIN.en.classF = Lang.BUILTIN.en.classM

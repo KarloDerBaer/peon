@@ -69,6 +69,28 @@ local function AddNewBuiltins(list, from)
     end
 end
 
+-- ab 0.11.1: gespeicherte Vorlagen mit dem Text einer mitgelieferten Vorlage (jetzt oder frueher)
+-- bekommen die jetzigen Texte. Ersetzt wird nur eine fehlende Sprache oder ein mitgelieferter Text,
+-- selbst geschriebene Texte bleiben.
+function Wh.RefreshBuiltinTexts(list)
+    local B = Lang().BUILTIN
+    for _, d in ipairs(Lang().TEMPLATES) do
+        local key, known = d[1], {}
+        for _, b in pairs(B) do if b.templates[key] then known[b.templates[key]] = true end end
+        for _, tx in ipairs(Lang().OLD_TEXTS and Lang().OLD_TEXTS[key] or {}) do known[tx] = true end
+        for _, t in ipairs(list) do
+            local hit = false
+            for _, tx in pairs(t.texts) do if known[tx] then hit = true end end
+            if hit then
+                for lang, b in pairs(B) do
+                    local cur = t.texts[lang]
+                    if b.templates[key] and (cur == nil or known[cur]) then t.texts[lang] = b.templates[key] end
+                end
+            end
+        end
+    end
+end
+
 -- Texte einer Tabelle { [Sprache] = Text } bereinigen
 local function CleanTexts(t)
     local out = {}
@@ -121,6 +143,7 @@ function Wh.InitDefaults()
     local set = tonumber(w.tplSet) or 1
     if set < Lang().TEMPLATE_SET then
         AddNewBuiltins(clean, set)
+        Wh.RefreshBuiltinTexts(clean)
         w.tplSet = Lang().TEMPLATE_SET
     end
     w.templates = clean

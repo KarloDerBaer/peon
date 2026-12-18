@@ -541,7 +541,7 @@ check(not Wh.frame.shown, "Fenster nach dem Senden zu")
 Win.OnRowClick(e11, "LeftButton")
 now = now + 0.2
 Win.OnRowClick(e11, "LeftButton")
-check(Wh.target == "Thrall" and Wh.edit:GetText() == "Hi Thrall, Sucht ihr noch ein Heal für BFD? (Priester, 34)", "Vorlage fuer Gruppen mit Rolle, Klasse und Stufe")
+check(Wh.target == "Thrall" and Wh.edit:GetText() == "Hi Thrall, sucht ihr noch ein Heal für BFD? (Priester, 34)", "Vorlage fuer Gruppen mit Rolle, Klasse und Stufe")
 Wh.UseTemplate(0)
 check(Wh.edit:GetText() == "" and not Wh.sendBtn.enabled, "ohne Vorlage leer, Senden gesperrt")
 Wh.edit:SetText("Eigener Text {unbekannt}")
@@ -841,7 +841,7 @@ do
   local t = mod.db.whisper.templates
   local okAll = true
   for _, x in ipairs(t) do if not (x.texts.de and x.texts.en) then okAll = false end end
-  check(okAll and t[2].name == "Mitspieler einladen" and t[3].name == "Gruppe ist voll" and mod.db.whisper.tplSet == 2, "mitgelieferte Vorlagen in Deutsch und Englisch")
+  check(okAll and t[2].name == "Mitspieler einladen" and t[3].name == "Gruppe ist voll" and mod.db.whisper.tplSet == 3, "mitgelieferte Vorlagen in Deutsch und Englisch")
   check(Wh.Fill(t[1].texts.de, { name = "Thrall", activityIDs = { 801 } }, "de"):find("für BFD?", 1, true), "Gruppe anfragen mit Kuerzel")
 end
 St.NewTemplate()
@@ -1245,7 +1245,7 @@ do
   local w = mod.db.whisper
   check(w.templates[1].texts.de == B.de.templates.group and w.templates[1].texts.en == B.en.templates.group and w.templates[1].text == nil, "Uebernahme: mitgelieferte Vorlage auf Deutsch und Englisch")
   check(w.templates[2].texts.de == "Eigen {name}" and w.templates[2].texts.en == nil, "Uebernahme: eigene Vorlage nur in Sprache des Spiels")
-  check(#w.templates == 3 and w.templates[1].name == "A" and w.templates[3].name == "Gruppe ist voll" and w.templates[3].texts.en == B.en.templates.full and w.tplSet == 2, "ab 0.10.0: neue Vorlagen einmalig hinten ergaenzt, eigene unveraendert")
+  check(#w.templates == 3 and w.templates[1].name == "A" and w.templates[3].name == "Gruppe ist voll" and w.templates[3].texts.en == B.en.templates.full and w.tplSet == 3, "ab 0.10.0: neue Vorlagen einmalig hinten ergaenzt, eigene unveraendert")
   table.remove(w.templates, 3)
   Wh.InitDefaults()
   check(#w.templates == 2 and w.groupTpl == 1 and w.playerTpl == 2, "geloeschte mitgelieferte Vorlage kommt nicht wieder")
@@ -1254,6 +1254,17 @@ do
   w.tplSet = 1
   Wh.InitDefaults()
   check(#w.templates == 1 and w.templates[1].name == "Meins", "schon vorhandener Text wird nicht doppelt angelegt")
+  -- ab 0.11.1: Daten aus 0.11.0, Vorlagen nur auf Deutsch, eine mit frueherem Text, eine selbst geaendert
+  mod.db.whisper.templates = {
+    { name = "G", texts = { de = "Hi {name}, Sucht ihr noch ein {rolle} für {kuerzel}? ({klasse}, {stufe})" } },
+    { name = "P", texts = { de = B.de.templates.player, en = "Hello, we are still looking for a {suchrolle} for {aktivitaet}. Want to join?" } },
+    { name = "V", texts = { de = B.de.templates.full, en = "Full, sorry {name}" } },
+    { name = "E", texts = { de = "Eigen {name}" } } }
+  w.tplSet = 2
+  Wh.InitDefaults()
+  local t = w.templates
+  check(#t == 4 and w.tplSet == 3 and t[1].texts.de == B.de.templates.group and t[1].texts.en == B.en.templates.group, "0.11.1: frueherer Text erneuert, Englisch dazu")
+  check(t[2].texts.en == B.en.templates.player and t[3].texts.en == "Full, sorry {name}" and t[4].texts.en == nil and t[4].texts.de == "Eigen {name}", "0.11.1: eigene Texte bleiben")
   w.templates = keep
   check(w.roleWords == nil and w.words.de.roles.dps == "Schadensausteiler" and w.words.de.roles.tank == nil, "Uebernahme: Rollenwoerter")
   check(w.vars[1].texts.de == "Hallo" and w.vars[1].text == nil, "Uebernahme: eigene Platzhalter")
@@ -1301,7 +1312,7 @@ do
 
   -- Fluesterfenster: Sprache wechseln
   Wh.Open("Thrall", { activityIDs = { 801 } }, "group", 1)
-  check(Wh.lang == "de" and Wh.edit:GetText():find("^Hi Thrall, Sucht") and Wh.edit:GetText():find("BFD"), "Fenster in der Standardsprache")
+  check(Wh.lang == "de" and Wh.edit:GetText():find("^Hi Thrall, sucht") and Wh.edit:GetText():find("BFD"), "Fenster in der Standardsprache")
   Wh.SetLang("en")
   check(Wh.edit:GetText() == "Hi Thrall, are you still looking for a Heal for BFD? (Priest, 34)", "Fenster: Vorlage auf Englisch neu eingesetzt")
   Wh.frame.shown = false
@@ -1341,7 +1352,7 @@ do
   Win.OnRowClick(e11, "LeftButton")
   now = now + 0.2
   Win.OnRowClick(e11, "LeftButton")
-  check(#chat == c0 + 2 and chat[#chat].text:find("^Hi Thrall, Sucht"), "Shift+Doppelklick in der Standardsprache")
+  check(#chat == c0 + 2 and chat[#chat].text:find("^Hi Thrall, sucht"), "Shift+Doppelklick in der Standardsprache")
   IsShiftKeyDown = nil
 
   -- Einstellungen: Text je Sprache
