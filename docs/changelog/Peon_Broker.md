@@ -2,6 +2,27 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.197.0
+
+Kurz: „Unterwegs“ verschwindet jetzt, sobald die gekaufte Ware in Taschen oder Bank ankommt, auch wenn du sie gleich weiterverarbeitest.
+Kurz: Öffnest du den Briefkasten und die Ware liegt dort nicht, gilt sie nicht mehr als unterwegs. Spätestens nach 3 Tagen fällt „unterwegs“ weg.
+
+- 0.197.0 (18.12.2026, Fehlermeldung KarloDerBaer):
+  - **Behoben, unterwegs blieb stehen:** Broker rechnete die Ankunft immer gegen den Vorrat beim Kauf (`base`) und nur, wenn er die Liste neu berechnete. Im Spiel kommt Gekauftes sofort in die Taschen. Wurde es gleich verbraucht (Herstellen), bevor Broker neu rechnete, sah er die Ankunft nie, und die Menge blieb bis zu 30 Tage unterwegs. Jetzt zieht `B.Way` jeden Zuwachs des Vorrats sofort ab und merkt sich den neuen Stand, Verbrauch senkt nur den Stand.
+  - **Neu, Abgleich ohne offenes Fenster:** `B.SettleWays` gleicht Einkaufslisten und Aufträge bei jeder Änderung der Taschen ab (`BAG_UPDATE_DELAYED`) und beim offenen Briefkasten (`MAIL_INBOX_UPDATE`). Was dort nicht liegt und nicht angekommen ist, ist nicht mehr unterwegs (erst 60 Sekunden nach dem Kauf).
+  - **Neu, Vorrat vor dem Kauf:** Kommt die Ware an, bevor der Kauf verbucht ist, zählt sie gleich als angekommen (`B.StockBefore`, `O.OnPurchase` mit drittem Wert).
+  - **Geändert, Frist:** 3 statt 30 Tage (`B.WAY_DAYS`).
+  - Tests: `test_broker.lua` (Ankunft und Verbrauch, Teilankunft, Briefkasten, Abgleich, Ware vor dem Verbuchen, Frist).
+
+## 0.196.0
+
+Kurz: Der Knopf „Broker-Scan“ oben rechts im Auktionshaus fragt jetzt nach, bevor er das ganze Auktionshaus einliest. Ein versehentlicher Klick startet keinen Komplettscan mehr.
+
+- 0.196.0 (18.12.2026, KarloDerBaer: Komplettscan beim Öffnen von Chances, Limitkauf, ohne ihn auszulösen):
+  - **Behoben, Komplettscan ohne Absicht** (`Scan.Ask`): Den Komplettscan startet nur `Scan.Start`, aufgerufen vom Knopf „Broker-Scan“ in der Titelleiste des Auktionshauses oder von `/broker scan`. Chancen, Limitkauf und die neue Auswahl aus 0.192 rufen ihn nicht auf (Test). Gespeichert war ein Scan zur Zeit des Tests, also kam er sehr wahrscheinlich von einem Fehlklick auf den Knopf. Der Knopf fragt jetzt vorher nach („Scan starten“ oder Abbrechen). Läuft schon ein Scan oder gilt noch die Wartezeit, kommt wie bisher nur die Meldung.
+  - **Neu, Herkunft des Scans** in `PeonBrokerDB.lastScanFrom` („button“ oder „command“), damit sich so ein Fall künftig klären lässt.
+  - Tests: `test_broker.lua` (Rückfrage ohne Ja kein Scan, mit Ja Scan und Herkunft, Limitkauf mit Prüfung startet keinen Scan).
+
 ## 0.195.0
 
 Kurz: Nach Rezept, Zutaten, die du selbst herstellen kannst, stehen jetzt immer unten, auch eine Ebene tiefer.

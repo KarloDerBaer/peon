@@ -515,7 +515,8 @@ end
 
 -- Kauf verbuchen (aus Buy.OnPurchase): hoechstens was den Auftraegen fehlt, ab 0.189 dazu der Rest bei Twinks
 -- (ein Kauf dafuer ersetzt den Vorrat der Twinks). Rueckgabe: verbuchte Menge
-function O.OnPurchase(id, qty)
+-- ab 0.197: pre = eigener Vorrat vor dem Kauf (falls die Ware schon da ist, bevor der Kauf verbucht wird)
+function O.OnPurchase(id, qty, pre)
     if not (Num(id) and Num(qty) and qty > 0) then return 0 end
     local p = O.Plan()
     if p.total[id] == nil and p.craftNeed[id] == nil then return 0 end
@@ -524,8 +525,11 @@ function O.OnPurchase(id, qty)
     local n = math.min(miss, qty)
     local ways = O.Ways()
     local w = ways[id]
-    if w and type(w.way) == "table" then w.way.q, w.way.t = w.way.q + n, time()
-    else ways[id] = { way = { q = n, base = O.Stock(id), t = time() } } end
+    -- ab 0.197: schon angekommen (Vorrat seit dem Kauf gestiegen) zaehlt nicht als unterwegs
+    local stock = O.Stock(id)
+    local q = math.max(0, n - ((Num(pre) and pre < stock) and (stock - pre) or 0))
+    if q > 0 and w and type(w.way) == "table" then w.way.q, w.way.t = w.way.q + q, time()
+    elseif q > 0 then ways[id] = { way = { q = q, base = stock, t = time() } } end
     return n
 end
 

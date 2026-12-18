@@ -248,7 +248,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         elseif cmd == "absatz" or cmd == "sales" then
             ns.Sales.Report(rest)
         elseif cmd == "scan" then
-            ns.Scan.Start()
+            ns.Scan.Start("command")
         elseif cmd == "optionen" or cmd == "options" or cmd == "config" then
             m:OpenOptions()
         else
