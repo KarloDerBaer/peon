@@ -1,6 +1,6 @@
 # Peon: Stand je Modul
 
-Stand: 18.12.2026. Peon 0.30.0 (API 30) / Broker 0.177.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.8 / ClassBuddy 0.6.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.20.0 / Warhorn 0.10.0 / Tribute 0.4.0.
+Stand: 18.12.2026. Peon 0.30.0 (API 30) / Broker 0.197.0 / Ledger 0.19.0 / Bridge 0.15.0 / Peon Manager 0.60.0 / Fishing 1.9.0 / Tooltip 0.8.8 / ClassBuddy 0.6.0 / Mover 0.1.1 / Bags 0.21.0 / Feedback 0.5.1 / Panel 0.5.0 / Profession 0.20.0 / Warhorn 0.10.0 / Tribute 0.4.0.
 
 Je Modul stehen hier nur Version, Dateien, Daten, Befehle, Schnittstellen und was wirklich noch offen ist. Kurz halten, höchstens etwa 15 Zeilen je Modul.
 
