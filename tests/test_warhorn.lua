@@ -836,20 +836,27 @@ local cr, cg, cb, ca = Win.Color("new")
 check(cr == 1 and cg == 0 and ca == 0.5 and select(1, Win.RowBg({ isNew = true })) == 1, "Farbe fuer neue Eintraege")
 St.ResetColors()
 check(select(2, Win.Color("new")) == 0.8, "Standardfarben")
-check(#mod.db.whisper.templates == 2 and St.tpl == 1 and St.nameInput.txt == "Gruppe anfragen", "zwei Vorlagen, die erste gewaehlt")
+check(#mod.db.whisper.templates == 9 and St.tpl == 1 and St.nameInput.txt == "Gruppe anfragen", "neun mitgelieferte Vorlagen, die erste gewaehlt")
+do
+  local t = mod.db.whisper.templates
+  local okAll = true
+  for _, x in ipairs(t) do if not (x.texts.de and x.texts.en) then okAll = false end end
+  check(okAll and t[3].name == "Kurz anfragen" and t[4].name == "Schlachtzug anfragen" and t[9].name == "Danke" and mod.db.whisper.tplSet == 2, "mitgelieferte Vorlagen in Deutsch und Englisch")
+  check(Wh.Fill(t[3].texts.de, { name = "Thrall", activityIDs = { 801 } }, "de"):find("für BFD, noch Platz?", 1, true), "Kurz anfragen mit Kuerzel")
+end
 St.NewTemplate()
-check(#mod.db.whisper.templates == 3 and St.tpl == 3 and St.nameInput.txt == "Vorlage 3", "neue Vorlage")
+check(#mod.db.whisper.templates == 10 and St.tpl == 10 and St.nameInput.txt == "Vorlage 10", "neue Vorlage")
 St.nameInput:SetText("Kurz")
 St.nameInput.scripts.OnTextChanged(St.nameInput, true)
 St.textInput:SetText("Hi {name}, {rolle} hier!")
 St.textInput.scripts.OnTextChanged(St.textInput, true)
-check(mod.db.whisper.templates[3].name == "Kurz" and mod.db.whisper.templates[3].texts.de == "Hi {name}, {rolle} hier!", "Vorlage bearbeitet")
-mod.db.whisper.groupTpl = 3
+check(mod.db.whisper.templates[10].name == "Kurz" and mod.db.whisper.templates[10].texts.de == "Hi {name}, {rolle} hier!", "Vorlage bearbeitet")
+mod.db.whisper.groupTpl = 10
 Win.Whisper(e11)
 check(Wh.edit:GetText() == "Hi Thrall, Heiler hier!", "eigene Vorlage als Standard fuer Gruppen")
 Wh.frame.shown = false
 St.DeleteTemplate()
-check(#mod.db.whisper.templates == 2 and mod.db.whisper.groupTpl == 0 and St.tpl == 2, "Vorlage geloescht, Standard zurueckgesetzt")
+check(#mod.db.whisper.templates == 9 and mod.db.whisper.groupTpl == 0 and St.tpl == 9, "Vorlage geloescht, Standard zurueckgesetzt")
 mod.db.whisper.groupTpl = 1
 OnBlizzPage("search")
 check(Win.page == "search" and not O.settings, "zurueck zur Suche")
@@ -1232,12 +1239,22 @@ do
   local keepWhisper = mod.db.whisper
   -- Uebernahme aus 0.7: text wird zu texts der Sprache des Spiels, mitgelieferte Vorlagen bekommen Englisch dazu
   mod.db.whisper = { init = true, groupTpl = 1, playerTpl = 2,
-    templates = { { name = "A", text = B.de.templates[1] }, { name = "B", text = "Eigen {name}" } },
+    templates = { { name = "A", text = B.de.templates.group }, { name = "B", text = "Eigen {name}" } },
     roleWords = { dps = "Schadensausteiler", tank = " " }, vars = { { name = "g", text = "Hallo" } } }
   Wh.InitDefaults()
   local w = mod.db.whisper
-  check(w.templates[1].texts.de == B.de.templates[1] and w.templates[1].texts.en == B.en.templates[1] and w.templates[1].text == nil, "Uebernahme: mitgelieferte Vorlage auf Deutsch und Englisch")
+  check(w.templates[1].texts.de == B.de.templates.group and w.templates[1].texts.en == B.en.templates.group and w.templates[1].text == nil, "Uebernahme: mitgelieferte Vorlage auf Deutsch und Englisch")
   check(w.templates[2].texts.de == "Eigen {name}" and w.templates[2].texts.en == nil, "Uebernahme: eigene Vorlage nur in Sprache des Spiels")
+  check(#w.templates == 9 and w.templates[1].name == "A" and w.templates[3].name == "Kurz anfragen" and w.templates[3].texts.en == B.en.templates.quick and w.tplSet == 2, "ab 0.10.0: neue Vorlagen einmalig hinten ergaenzt, eigene unveraendert")
+  table.remove(w.templates, 4)
+  Wh.InitDefaults()
+  check(#w.templates == 8 and w.groupTpl == 1 and w.playerTpl == 2, "geloeschte mitgelieferte Vorlage kommt nicht wieder")
+  local keep = w.templates
+  mod.db.whisper.templates = { { name = "Meins", texts = { de = B.de.templates.thanks } } }
+  w.tplSet = 1
+  Wh.InitDefaults()
+  check(#w.templates == 7 and w.templates[1].name == "Meins" and w.templates[7].name ~= "Danke", "schon vorhandener Text wird nicht doppelt angelegt")
+  w.templates = keep
   check(w.roleWords == nil and w.words.de.roles.dps == "Schadensausteiler" and w.words.de.roles.tank == nil, "Uebernahme: Rollenwoerter")
   check(w.vars[1].texts.de == "Hallo" and w.vars[1].text == nil, "Uebernahme: eigene Platzhalter")
   check(w.langs[1] == "de" and w.langs[2] == "en" and #w.langs == 2 and Lang.Default() == "de" and Lang.Second() == "en", "Sprachen: Deutsch, Englisch")
@@ -1330,13 +1347,13 @@ do
   -- Einstellungen: Text je Sprache
   St.SelectTemplate(1)
   St.SetLang("en")
-  check(St.textInput:GetText() == B.en.templates[1], "Vorlagen: englischer Text")
+  check(St.textInput:GetText() == B.en.templates.group, "Vorlagen: englischer Text")
   St.textInput:SetText("Hey {name}")
   St.textInput.scripts.OnTextChanged(St.textInput, true)
-  check(Wh.Templates()[1].texts.en == "Hey {name}" and Wh.Templates()[1].texts.de == B.de.templates[1], "Vorlagen: nur der englische Text geaendert")
+  check(Wh.Templates()[1].texts.en == "Hey {name}" and Wh.Templates()[1].texts.de == B.de.templates.group, "Vorlagen: nur der englische Text geaendert")
   St.SetLang("de")
-  check(St.textInput:GetText() == B.de.templates[1], "Vorlagen: zurueck auf Deutsch")
-  Wh.Templates()[1].texts.en = B.en.templates[1]
+  check(St.textInput:GetText() == B.de.templates.group, "Vorlagen: zurueck auf Deutsch")
+  Wh.Templates()[1].texts.en = B.en.templates.group
 end
 
 -- ===== ab 0.9.0: Fenster "Platzhalter und Sprachen" (S3) =====

@@ -31,20 +31,42 @@ local function Lang() return ns.Lang end
 ---------------------------------------------------------------------------
 -- Vorlagen
 ---------------------------------------------------------------------------
-function Wh.DefaultTemplates()
+-- eine mitgelieferte Vorlage (key aus Lang.TEMPLATES) mit Texten in allen mitgelieferten Sprachen
+function Wh.BuiltinTemplate(key)
     local B, game = Lang().BUILTIN, Lang().Game()
-    local out = {
-        { name = L.TPL_GROUP_NAME, texts = {} },
-        { name = L.TPL_PLAYER_NAME, texts = {} },
-    }
-    for lang, b in pairs(B) do
-        for i, t in ipairs(out) do t.texts[lang] = b.templates[i] end
-    end
+    local name
+    for _, d in ipairs(Lang().TEMPLATES) do if d[1] == key then name = L[d[2]] end end
+    local t = { name = name or key, texts = {} }
+    for lang, b in pairs(B) do t.texts[lang] = b.templates[key] end
     -- Spiel in einer Sprache ohne mitgelieferte Texte: Texte aus Locales.lua
     if not B[game] then
-        out[1].texts[game], out[2].texts[game] = L.TPL_GROUP_TEXT, L.TPL_PLAYER_TEXT
+        if key == "group" then t.texts[game] = L.TPL_GROUP_TEXT end
+        if key == "player" then t.texts[game] = L.TPL_PLAYER_TEXT end
     end
+    return t
+end
+
+function Wh.DefaultTemplates()
+    local out = {}
+    for _, d in ipairs(Lang().TEMPLATES) do out[#out + 1] = Wh.BuiltinTemplate(d[1]) end
     return out
+end
+
+-- ab 0.10.0: neue mitgelieferte Vorlagen einmalig hinten anfuegen. Eigene Vorlagen bleiben unberuehrt.
+-- Uebersprungen wird eine Vorlage, deren Text schon in einer vorhandenen Vorlage steht.
+-- Vorlagen aus Satz 1 (Gruppe, Mitspieler) gab es schon, die kommen nicht wieder.
+local SET_OF = { group = 1, player = 1 }
+local function AddNewBuiltins(list, from)
+    local have = {}
+    for _, t in ipairs(list) do for _, tx in pairs(t.texts) do have[tx] = true end end
+    for _, d in ipairs(Lang().TEMPLATES) do
+        if (SET_OF[d[1]] or 2) > from then
+            local t = Wh.BuiltinTemplate(d[1])
+            local dup = false
+            for _, tx in pairs(t.texts) do if have[tx] then dup = true end end
+            if not dup then list[#list + 1] = t end
+        end
+    end
 end
 
 -- Texte einer Tabelle { [Sprache] = Text } bereinigen
@@ -61,11 +83,11 @@ end
 -- Alter Text einer mitgelieferten Vorlage: die anderen Sprachen dazu (Uebernahme aus 0.7)
 local function AddBuiltinTexts(texts, text, game)
     local B = Lang().BUILTIN
-    local own = B[game] and B[game].templates or { L.TPL_GROUP_TEXT, L.TPL_PLAYER_TEXT }
-    for i, tx in ipairs(own) do
+    local own = B[game] and B[game].templates or { group = L.TPL_GROUP_TEXT, player = L.TPL_PLAYER_TEXT }
+    for key, tx in pairs(own) do
         if tx == text then
             for lang, b in pairs(B) do
-                if texts[lang] == nil then texts[lang] = b.templates[i] end
+                if texts[lang] == nil then texts[lang] = b.templates[key] end
             end
         end
     end
@@ -94,6 +116,12 @@ function Wh.InitDefaults()
         if #clean == 0 then clean = Wh.DefaultTemplates() end
         w.groupTpl, w.playerTpl = 1, math.min(2, #clean)
         w.init = true
+        w.tplSet = Lang().TEMPLATE_SET
+    end
+    local set = tonumber(w.tplSet) or 1
+    if set < Lang().TEMPLATE_SET then
+        AddNewBuiltins(clean, set)
+        w.tplSet = Lang().TEMPLATE_SET
     end
     w.templates = clean
     -- bis 0.7: Rollenwoerter fuer die Sprache des Spiels
