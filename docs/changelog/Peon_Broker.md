@@ -2,6 +2,13 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.197.1
+
+Kurz: Der Hinweis „Noch keine Rezepte“ im Reiter Listen bleibt jetzt in seiner Spalte.
+
+- 0.197.1 (18.12.2026, Hinweis KarloDerBaer):
+  - **Behoben:** Der Leertext einer Tabelle ist im Kern 420 breit. In den schmalen linken Spalten Listen und Rezepte ragte er über das Fenster hinaus. `B.NarrowEmpty` begrenzt ihn dort auf die Spaltenbreite und bricht um.
+
 ## 0.197.0
 
 Kurz: „Unterwegs“ verschwindet jetzt, sobald die gekaufte Ware in Taschen oder Bank ankommt, auch wenn du sie gleich weiterverarbeitest.

@@ -2121,6 +2121,16 @@ local function Adapt(t)
     return t
 end
 
+-- ab 0.197.1: Der Leertext einer Tabelle ist im Kern 420 breit. Die linken Spalten sind schmaler,
+-- also dort auf die Spaltenbreite begrenzen und umbrechen, sonst ragt der Text aus dem Fenster.
+function B.NarrowEmpty(t)
+    if t and t.empty and t.empty.SetWidth then
+        t.empty:SetWidth(B.LEFT_W - 20)
+        if t.empty.SetWordWrap then t.empty:SetWordWrap(true) end
+    end
+    return t
+end
+
 -- ab 0.136: Text einer erledigten Zeile grau (grey = auch ohne erledigt grau, etwa ein alter Preis)
 function B.Dim(text, r, grey)
     if (r and r.done) or grey then return GREY .. text .. "|r" end
@@ -2155,7 +2165,7 @@ function B.Build(c)
     local lp = UI.Panel(c, "list", true)
     lp:SetPoint("TOPLEFT", 0, -34)
     lp:SetSize(B.LEFT_W, B.LISTS_H)
-    B.listList = Adapt(UI.Table(lp, {
+    B.listList = B.NarrowEmpty(Adapt(UI.Table(lp, {
         columns = { { key = "name", title = L.BUY_LISTS },
                     { key = "count", title = "", width = 44, align = "RIGHT" } },
         empty = L.BUY_NO_LISTS,
@@ -2165,7 +2175,7 @@ function B.Build(c)
             mod.char.listOrders = nil; mod.char.listSel = r.index
             B.selected = nil; B.RescanSoon(); B.Refresh()
         end,
-    }))
+    })))
     -- ab 0.140: Rechtsklick in die leere Flaeche der Listen: Neu
     if lp.EnableMouse then lp:EnableMouse(true) end
     local function EmptyClick(_, button)
@@ -2182,7 +2192,7 @@ function B.Build(c)
     rp:SetPoint("BOTTOMLEFT", 0, 0)
     rp:SetWidth(B.LEFT_W)
     B.recipePanel = rp
-    B.recipeList = Adapt(UI.Table(rp, {
+    B.recipeList = B.NarrowEmpty(Adapt(UI.Table(rp, {
         columns = { { key = "name", title = L.ORD_RECIPES, font = UI.FONT.text, nosort = true,
                       color = function(r)
                           if r.fin then return 0.5, 0.5, 0.5 end
@@ -2196,7 +2206,7 @@ function B.Build(c)
             mod:Call("Einkaufsliste", B.SelectOrder, r.order)
         end,
         onEnter = function(row, r) if r then B.RecipeTooltip(row, r) end end,
-    }))
+    })))
 
     -- Rechts oben (nur bei einem Rezept): Bereich Rezept
     local rb = UI.Panel(c, "left")

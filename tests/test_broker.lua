@@ -9036,4 +9036,12 @@ end)()
   B.way, B.nextScan = {}, 0
 end)()
 
+-- 0.197.1: Leertext der linken Tabellen auf Spaltenbreite begrenzt
+do
+  local B = ns.Buy
+  local w; local fake = { empty = { SetWidth = function(_, v) w = v end, SetWordWrap = function() end } }
+  check(B.NarrowEmpty(fake) == fake and w == B.LEFT_W - 20, "0.197.1: Leertext links schmal")
+  check(B.NarrowEmpty(nil) == nil, "0.197.1: ohne Tabelle kein Fehler")
+end
+
 print("ALLE TESTS OK")
