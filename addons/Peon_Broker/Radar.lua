@@ -693,7 +693,13 @@ end
 -- im Zweig forever, Blizzard_AuctionHouseSellFrame.lua). Liegt ein Gegenstand darin und ist das Mengenfeld leer,
 -- liefert Blizzards GetQuantity nil und der Vergleich "quantity < 1" bricht mit einem Fehler ab. Solange das so ist,
 -- schickt Broker keine Abfrage. Gelesen wird nur, nichts in Blizzards Fenster geschrieben.
-function ns.SellFrameBlocks()
+-- ab 0.198 (Obsidian KarloDerBaer 23.12.2026): Der Fehler kam trotzdem, in Zeile 477 vergleicht Blizzard das Gold mit
+-- der Einstellgebuehr. Liefert GetDepositAmount nil, bricht das genauso ab. Jetzt zaehlt auch die Gebuehr.
+-- Hoechstens ns.SELL_BLOCK_MAX Sekunden am Stueck: Der Gegenstand kann in Blizzards Fenster liegen bleiben, waehrend
+-- man auf einer Seite von Broker ist, und Einkaufen darf dann nicht dauerhaft ohne Preise sein.
+ns.SELL_BLOCK_MAX = 10
+local sellBlockSince
+local function SellFrameBad()
     local A = ns.Advice
     local sf = A and A.ActiveSellFrame and A.ActiveSellFrame()
     if type(sf) ~= "table" or type(sf.GetItem) ~= "function" or type(sf.GetQuantity) ~= "function" then return false end
@@ -704,7 +710,16 @@ function ns.SellFrameBlocks()
         if not okV or valid ~= true then return false end
     end
     local okQ, q = pcall(sf.GetQuantity, sf)
-    return not okQ or type(q) ~= "number" or Peon.IsSecret(q)
+    if not okQ or type(q) ~= "number" or Peon.IsSecret(q) then return true end
+    if type(sf.GetDepositAmount) ~= "function" then return false end
+    local okD, dep = pcall(sf.GetDepositAmount, sf)
+    return not okD or type(dep) ~= "number" or Peon.IsSecret(dep)
+end
+
+function ns.SellFrameBlocks()
+    if not SellFrameBad() then sellBlockSince = nil; return false end
+    sellBlockSince = sellBlockSince or Now()
+    return Now() - sellBlockSince < ns.SELL_BLOCK_MAX
 end
 
 -- Fehlermeldung des Auktionshauses merken (/broker pruefen fehler): was lief gerade?
@@ -1332,7 +1347,7 @@ function R.OnPriceUpdated(unitPrice, totalPrice)
     -- das Spiel minutenlang dieselbe alte Liste (11 Stueck zu 400), sein Preis war aber 409. Bis 0.178 brach jeder
     -- Klick mit "das guenstige Angebot ist weg" ab. Jetzt gilt im Direktkauf der Preis des Spiels: liegt der
     -- Gesamtpreis hoechstens um die Preistoleranz ueber dem erwarteten, kauft der Klick sofort, sonst kommt die
-    -- Warnung mit dem neuen Preis und ein zweiter Klick kauft. Die Goldreserve gilt weiter.
+    -- Warnung mit dem neuen Preis und ein zweiter Klick kauft. Mehr als das eigene Gold geht nie raus (goldCap).
     if tooHigh and not overGold and job.direct then
         R.Trace("direct higher unit=%s limit=%s", B2S(unitPrice), B2S(job.limit))
         tooHigh = false

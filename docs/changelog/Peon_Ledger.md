@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.23.1
+
+Kurz: Ein Lua-Fehler in Blizzards Verkaufsfenster kurz nach dem Einstellen sollte deutlich seltener auftreten.
+
+- 0.23.1 (23.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Behoben, Abfrage nach dem Einstellen:** Ledger fragt 2,5 Sekunden nach dem Einstellen die eigenen Auktionen ab. Fehlt in Blizzards Verkaufsfenster in diesem Moment Menge oder Einstellgebühr, bricht Blizzards Prüfung ab. Ledger wartet dann und fragt nach höchstens 4 Versuchen trotzdem (`I.SellFrameBlocks`, `I.REQUERY_TRIES`).
+  - Tests: Sperre ohne Gebühr, Ende nach den Versuchen (`tests/test_ledger.lua`).
+
 ## 0.23.0
 
 Kurz: Peon Broker kann jetzt den Gewinn deiner heutigen Verkäufe aus Ledger lesen.

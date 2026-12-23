@@ -4738,9 +4738,9 @@ end)()
   check(Q.pick[7971] == 150 and F.Plan().best.qty == 21, "0.143: Klick auf eine Stufe nimmt die darunter mit")
   F.tiers.o.onClick({ price = 150 }, "LeftButton")
   check(Q.pick[7971] == nil, "0.143: noch ein Klick: wieder nur die guenstigste Stufe")
-  Q.qty[7971] = 5
+  Q.dqty[7971] = 5   -- ab 0.198 eigene Menge des Direktkaufs
   check(F.Plan().best.qty == 5 and F.Plan().limit == 150, "0.143: feste Menge ab dem guenstigsten, ueber mehrere Stufen")
-  Q.qty[7971] = nil
+  Q.dqty[7971] = nil
   Q.SetLimitOn(true)   -- die aelteren Pruefungen gelten fuer das Limit
   Q.baitSrc[7971], Q.baitPct[7971] = "limit", 50   -- ab 0.174: alte Bedeutung des Lockpreises (Limit minus 50 %)
   F.SetLimit(75)
@@ -6946,7 +6946,7 @@ end)()
   Q.SetQty(6)
   check(Q.QtyStored(7801) == 6 and Q.fromList[7801] == nil, "0.136: eigene Menge geht vor")
   ns.Focus.Store, ns.Focus.Update, ns.Focus.key = keepStore, keepUpd, keepKey
-  Q.qty[7801] = nil
+  Q.qty[7801], Q.dqty[7801] = nil, nil
   -- Doppelklick: Sprung ins Einkaufen mit Liste
   local went
   local keepFocus = ns.Go.Focus
@@ -7700,7 +7700,7 @@ end)()
   Q.OnBought({ key = 7851, quick = true }, 10, 1000)
   Q.SetQty(40)
   check(Q.DirectProgress(7851) == nil and Q.QtyWant(7851) == 40, "0.168: neue Menge beginnt von vorn")
-  Q.qty[7851], Q.dgot[7851] = nil, nil
+  Q.dqty[7851], Q.dgot[7851] = nil, nil
 
   -- Verkaufspreis: Median nach Menge, Einzelstuecke nur ohne groessere Verkaeufe
   check(Q.WeightedMedian({ { unit = 276, n = 1 }, { unit = 660, n = 20 }, { unit = 700, n = 5 } }) == 660,
@@ -7781,7 +7781,7 @@ end)()
   -- aus einer Liste immer im Direktkauf, auch beobachtet
   Q.FromList(key, 1)
   check(Q.Tab(key) == "direct" and Q.BuyKind(key) == "normal", "0.169: aus einer Liste im Direktkauf")
-  Q.qty[key] = 5
+  Q.dqty[key] = 5
   check(Q.Tab(key) == "direct", "0.169: eigene Menge laesst den Direktkauf stehen")
   Q.tab[key] = "limit"; Q.openTab[key] = nil
   check(Q.Tab(key) == "limit", "0.169: selbst gewaehlter Tab gilt")
@@ -7794,12 +7794,12 @@ end)()
   F.Set(key)
   Q.FromList(key, 1)
   ns.Buy.live[key] = { rows = { { price = 100, qty = 3, own = 0 }, { price = 120, qty = 10, own = 0 }, commodity = true }, t = clock, commodity = true }
-  Q.qty[key] = 5
+  Q.dqty[key] = 5
   check(plain(F.UnitText(true)) == "1s (Günstigstes) bis 1s 20c", "0.169: Stueckpreis vorn das Guenstigste: " .. plain(F.UnitText(true)))
-  Q.qty[key] = 2
+  Q.dqty[key] = 2
   check(plain(F.UnitText(true)) == "1s (Günstigstes)", "0.169: eine Stufe reicht: nur das Guenstigste")
   check(L.CHART_L_LIMIT == "Limit" and L.WATCH_TIP_UNDER:find("Limit", 1, true), "0.169: Linie Limit statt Kaufen bis")
-  Q.qty[key], Q.fromList[key], Q.openTab[key] = nil, nil, nil
+  Q.dqty[key], Q.fromList[key], Q.openTab[key] = nil, nil, nil
   Wt.Remove(key)
   mod.acc.commodity[key] = nil
   ns.Scan.ahOpen, GetMoney = keepOpen, keepMoney
@@ -8063,15 +8063,17 @@ end)()
   Q.SetTab("buyout")
   check(Q.IsAufkauf(K) and Q.Tab(K) == "limit" and F.ManualLimit(K) == 110 and Q.Trig(K) == "off", "0.177.0: Aufkauf setzt Limit fest auf Kaufen bis, ohne Ausloeser")
   F.Update()
-  local t = plain(F.quick.bandValue.text)
-  check(t:find("Ziel", 1, true) and t:find("Gewinn", 1, true) and F.aufkaufTab and F.aufkaufTab.shown ~= false, "0.177.0: Zeile Aufkauf mit Ziel und Gewinn: " .. t)
+  -- ab 0.198: Zielpreis im eigenen Feld, die Rechnung in eigenen Zeilen
+  local t = plain(F.quick.boRows[2].value.text)
+  check(Q.BoTarget(K) == 159 and t:find("^%+") and F.aufkaufTab and F.aufkaufTab.shown ~= false, "0.198.0: Aufkauf mit Zielpreis und Gewinn: " .. t)
   check(F.Plan().best.qty == 90, "0.177.0: kauft alles bis zum Limit")
   Q.SetTab("limit")
   check(not Q.IsAufkauf(K), "0.177.0: Limitkauf verlaesst den Aufkauf")
   B.Find = function() return nil, "gain" end
   Q.SetTab("buyout")
   F.Update()
-  check(plain(F.quick.bandValue.text) == "gerade kein Aufkauf, der sich lohnt", "0.177.0: ohne lohnenden Aufkauf: " .. plain(F.quick.bandValue.text))
+  local mt = plain(F.quick.maxValue.text)
+  check(mt:find("gerade kein Aufkauf, der sich lohnt", 1, true) and mt:find("Linksklick", 1, true) and not (F.Plan() and F.Plan().best and F.Plan().best.qty > 0), "0.177.0: ohne lohnenden Aufkauf: " .. mt)
   Q.SetTab("direct")
   B.Find, ns.Scan.ahOpen = keepFind, keepOpen
   mod.acc.commodity[K] = nil
@@ -8188,7 +8190,7 @@ end)()
   check(got == nil, "0.178.0: verborgene Statuszeile bleibt unberuehrt")
   W.status, GetMoney = keepStatus, keepMoney
   local L = ns.L
-  check(L.QUICK_BUYOUT_TIP:find("Linksklick", 1, true) or L.QUICK_BUYOUT_TIP:find("Left-click", 1, true), "0.178.0: Hinweis nennt den Klick im Aufkauf")
+  check(L.QUICK_BUYOUT_TIP:find("Rechtsklick", 1, true) or L.QUICK_BUYOUT_TIP:find("Left-click", 1, true), "0.178.0: Hinweis nennt den Klick im Aufkauf")
   check(type(Q.IsAufkauf) == "function" and type(F.SetLimit) == "function", "0.178.0: Aufkauf und Limit vorhanden")
 end)()
 
@@ -8296,16 +8298,16 @@ end)()
   Rd.OnPriceUpdated(402, 1608)
   check(confirmed == 2 and Rd.job and Rd.job.stage == "wait" and not Rd.job.warn, "0.179.0: kleine Abweichung kauft sofort")
   Rd.FinishJob(true)
-  -- die Goldreserve gilt weiter
+  -- ab 0.198 gilt die Goldreserve nur im Limitkauf, hoechstens das eigene Gold geht aber auch hier raus
   local keepReserve = mod.db.radarReserve
   GetMoney = function() return 1001900 end
   mod.db.radarReserve = 100
   Q.SetQty(4)
   live(clock + 10)
   F.Buy()
-  check(Rd.job and Rd.job.goldCap == 1900, "0.179.0: Goldreserve im Kauf")
-  Rd.OnPriceUpdated(500, 2000)
-  check(Rd.job == nil and confirmed == 2, "0.179.0: Direktkauf greift die Goldreserve nicht an")
+  check(Rd.job and Rd.job.goldCap == 1001900, "0.198.0: Direktkauf ohne Goldreserve, Grenze ist das eigene Gold")
+  Rd.OnPriceUpdated(300000, 1200000)
+  check(Rd.job == nil and confirmed == 2, "0.179.0: zu teuer fuer das eigene Gold: Kauf bricht ab")
   mod.db.radarReserve, GetMoney = keepReserve, function() return 10000000 end
   Rd.failNote = nil
   -- Einzelauktion, die es nicht mehr gibt
@@ -9043,5 +9045,120 @@ do
   check(B.NarrowEmpty(fake) == fake and w == B.LEFT_W - 20, "0.197.1: Leertext links schmal")
   check(B.NarrowEmpty(nil) == nil, "0.197.1: ohne Tabelle kein Fehler")
 end
+
+-- ===== 0.198.0 (Obsidian KarloDerBaer 23.12.2026): eigene Werte je Tab, Aufkauf mit Zielpreis =====
+;(function()
+  local F, Q, B, Wt, L = ns.Focus, ns.Quick, ns.Buyout, ns.Watch, ns.L
+  local keepOpen, keepFind, keepMoney, keepCut = ns.Scan.ahOpen, B.Find, GetMoney, ns.Data.Cut
+  local keepOn, keepRes = mod.db.radarReserveOn, mod.db.radarReserve
+  local gold = 100000000
+  GetMoney = function() return gold end
+  ns.Data.Cut = function() return 0.05 end
+  B.Find = function() return nil, "gain" end
+  ns.Scan.ahOpen = true
+  local K = 7898
+  mod.acc.commodity[K] = true
+  market.items[K] = { m = 1000, md = 1100, q = 566, n = 4, t = clock, nm = "Tabstein", ql = 1 }
+  ns.Buy.live[K] = { rows = { { price = 1000, qty = 300, own = 0 }, { price = 1043, qty = 226, own = 0 }, { price = 1200, qty = 40, own = 0 }, commodity = true }, t = clock, commodity = true }
+  Q.SetMode("quick")
+  Wt.Add(K, { name = "Tabstein" })
+  F.Set(K)
+  Q.SetTab("limit")
+  Q.SetLimSrc("fix")
+  F.SetLimit(1000)
+  Q.SetQty(200)
+  Q.SetTab("direct")
+  Q.SetQty(7)
+  Q.SetTab("buyout")
+  check(F.ManualLimit(K) == nil and Q.QtyWant(K) == nil and not (F.Plan() and F.Plan().best and F.Plan().best.qty > 0), "0.198.0: Aufkauf ohne Vorschlag beginnt leer, nichts vom Limitkauf")
+  F.Update()
+  check(F.quick.boInput.shown and F.quick.boRows[1].value.shown and F.limitInput.shown and not F.quick.limSrc.shown and not F.quick.trigSrc.shown
+    and not F.quick.minSlider.shown and not F.quick.unitValue.shown, "0.198.0: Aufkauf zeigt Kaufen bis, Zielpreis und Rechnung, ohne Quelle, Ausloeser und Min. Menge")
+  F.tiers.o.onClick({ price = 1043 }, "LeftButton")
+  check(F.ManualLimit(K) == 1043 and Q.BoTarget(K, F.LiveRows()) == 1200, "0.198.0: Linksklick setzt Kaufen bis, Zielpreis ist die naechste Stufe")
+  F.tiers.o.onClick({ price = 1030 }, "RightButton")
+  local c = Q.BoCalc(K, F.LiveRows())
+  check(F.ManualLimit(K) == 1043 and c.target == 1030 and c.targetSrc == "own" and F.Plan().ref == 1030, "0.198.0: Rechtsklick setzt den Zielpreis, Kaufen bis bleibt")
+  local cost = 300 * 1000 + 226 * 1043
+  check(c.qty == 526 and c.cost == cost and c.gross == math.floor(526 * 1030 * 0.95) and c.gain == c.gross - cost and c.gain < 0,
+    "0.198.0: Rechnung mit Verlust: " .. tostring(c.gain))
+  check(math.floor(526 * c.even * 0.95) >= cost and 526 * (c.even - 1) * 0.95 < cost, "0.198.0: Ohne Verlust ab dem kleinsten Preis, der reicht: " .. tostring(c.even))
+  check(plain(F.quick.boRows[2].value.text):find("^%-"), "0.198.0: Verlust mit Minus: " .. plain(F.quick.boRows[2].value.text))
+  Q.SetQty(900)
+  F.Update()
+  check(F.Plan().best.qty == 526 and plain(F.quick.maxValue.text):find("526 von max. 900 vorhanden", 1, true) and plain(F.quick.maxValue.text):find("(526 x", 1, true),
+    "0.198.0: Gesamtpreis zeigt, was da ist: " .. plain(F.quick.maxValue.text))
+  local w = Wt.Store()[K]
+  check(w.qlim == 1000 and w.qqty == 200 and w.qdqty == 7 and w.qbolim == 1043 and w.qboup == 1030 and w.qboqty == 900, "0.198.0: jeder Tab mit eigenen Werten gespeichert")
+  local lim = Q.BandFor(K)
+  check(lim == 1000 and Q.IsAufkauf(K), "0.198.0: Glocke und Beobachten bleiben beim Limit des Limitkaufs")
+  -- Goldreserve nur im Limitkauf
+  gold = 400000
+  mod.db.radarReserveOn, mod.db.radarReserve = true, 20
+  check(Q.Budget(K) == 400000 and F.Plan().best.qty > 300, "0.198.0: Aufkauf ohne Goldreserve")
+  Q.portion[K] = { n = 5, price = 1000, qty = 300, t = 0 }
+  check(not Q.Portion(K, F.LiveRows()), "0.198.0: kein Teilkauf im Aufkauf")
+  Q.portion[K] = nil
+  Q.SetTab("direct")
+  check(Q.QtyWant(K) == 7 and Q.Budget(K) == 400000, "0.198.0: Direktkauf mit eigener Menge, ohne Goldreserve")
+  F.Update()
+  check(not F.quick.boInput.shown and not F.quick.foldMore.shown and F.quick.unitValue.shown, "0.198.0: Direktkauf ohne Mehr Einstellungen")
+  Q.SetTab("limit")
+  F.Update()
+  check(F.ManualLimit(K) == 1000 and Q.QtyWant(K) == 200 and Q.Budget(K) == 200000 and F.quick.foldMore.shown and not F.quick.boInput.shown,
+    "0.198.0: Limitkauf hat seine Werte behalten, mit Goldreserve")
+  gold = 100000000
+  -- Knopf Vorschlag
+  Q.SetTab("buyout")
+  B.Find = function() return { limit = 1000, target = 1199, qty = 300, cost = 300000, gain = 41715 } end
+  Q.BoReset()
+  check(F.ManualLimit(K) == 1000 and Q.BoTarget(K) == 1199 and w.qbolim == nil and w.qboup == nil, "0.198.0: Knopf Vorschlag ersetzt die eigenen Preise")
+  B.Find = function() return { limit = 1043, target = 1199, qty = 526, cost = cost, gain = 1 } end
+  F.Update()
+  check(F.ManualLimit(K) == 1000, "0.198.0: Vorschlag bleibt stehen, solange der Tab offen ist")
+  -- gespeicherte Werte nach dem Neuladen, gleitendes Limit bleibt beim Speichern im Direktkauf
+  w.qbolim, w.qboup, w.qglide = 1043, 1190, true
+  Q.bo[K], Q.glide[K] = nil, nil
+  check(F.ManualLimit(K) == 1043 and Q.BoTarget(K) == 1190, "0.198.0: gespeicherte Werte des Aufkaufs gelten wieder")
+  Q.SetTab("direct")
+  Q.SetQty(9)
+  check(w.qglide == true and w.qdqty == 9 and w.qqty == 200, "0.198.0: Direktkauf loescht die Wahl Gleitend nicht")
+  Wt.Remove(K)
+  -- alte gemeinsame Menge
+  local acc = { watch = { a = { qtab = "direct", qqty = 5 }, b = { qtab = "limit", qqty = 6 } } }
+  Wt.SplitQty(acc)
+  Wt.SplitQty(acc)
+  check(acc.watch.a.qdqty == 5 and acc.watch.a.qqty == nil and acc.watch.b.qqty == 6 and acc.watch.b.qdqty == nil, "0.198.0: alte Menge gehoert zum gemerkten Tab")
+  mod.db.radarReserveOn, mod.db.radarReserve = keepOn, keepRes
+  Q.tab[K], Q.aufkauf[K], Q.dqty[K], Q.qty[K] = nil, nil, nil, nil
+  mod.acc.commodity[K] = nil
+  ns.Scan.ahOpen, B.Find, GetMoney, ns.Data.Cut = keepOpen, keepFind, keepMoney, keepCut
+end)()
+
+-- 0.198.0: auch ohne Einstellgebuehr warten, aber nicht endlos
+;(function()
+  local keepAHF, keepGT, keepOwn, keepOpen = AuctionHouseFrame, GetTime, C_AuctionHouse.QueryOwnedAuctions, ns.Scan.ahOpen
+  local now, dep, asked = 5000, nil, 0
+  GetTime = function() return now end
+  ns.Scan.ahOpen = true
+  C_AuctionHouse.QueryOwnedAuctions = function() asked = asked + 1 end
+  AuctionHouseFrame = { CommoditiesSellFrame = { IsShown = function() return true end, GetItem = function() return { IsValid = function() return true end } end,
+    GetQuantity = function() return 5 end, GetDepositAmount = function() return dep end } }
+  check(ns.SellFrameBlocks() == true, "0.198.0: Einstellgebuehr fehlt: Abfragen warten")
+  ns.Auctions.Query()
+  check(asked == 0, "0.198.0: auch die eigenen Auktionen warten")
+  dep = 12
+  check(ns.SellFrameBlocks() == false, "0.198.0: mit Einstellgebuehr geht es weiter")
+  ns.Auctions.Query()
+  check(asked == 1, "0.198.0: danach wird gefragt")
+  dep = nil
+  check(ns.SellFrameBlocks() == true, "0.198.0: wieder gesperrt")
+  now = now + ns.SELL_BLOCK_MAX
+  check(ns.SellFrameBlocks() == false, "0.198.0: hoechstens 10 Sekunden am Stueck")
+  AuctionHouseFrame = nil
+  ns.SellFrameBlocks()
+  ns.Auctions.queryWait = nil
+  AuctionHouseFrame, GetTime, C_AuctionHouse.QueryOwnedAuctions, ns.Scan.ahOpen = keepAHF, keepGT, keepOwn, keepOpen
+end)()
 
 print("ALLE TESTS OK")

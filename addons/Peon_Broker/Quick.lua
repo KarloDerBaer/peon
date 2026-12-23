@@ -151,11 +151,17 @@ function Q.Tab(key)
     return "direct"
 end
 
-function Q.GlideOn(key)
-    if key == nil or Q.Tab(key) ~= "limit" then return false end
+-- ab 0.198: Wahl des Limitkaufs, egal welcher Tab offen ist (zum Speichern)
+function Q.GlideRaw(key)
+    if key == nil then return false end
     local v = Q.glide[key]
     if v ~= nil then return v end
     return SavedField(key, "qglide") == true
+end
+
+function Q.GlideOn(key)
+    if key == nil or Q.Tab(key) ~= "limit" or Q.IsAufkauf(key) then return false end
+    return Q.GlideRaw(key)
 end
 
 -- Fester Standard im Limitkauf (ab 0.168 ohne Haken: im Limitkauf immer, wenn nicht gleitend)
@@ -199,7 +205,7 @@ function Q.Fresh(key)
 end
 
 function Q.EnsureDefaults(key)
-    if not Q.Fresh(key) then return false end
+    if Q.IsAufkauf(key) or not Q.Fresh(key) then return false end
     local d = Q.DEFAULTS
     Q.glide[key], Q.ref[key], Q.margin[key] = true, d.ref, d.margin
     Q.trig[key], Q.trigPct[key] = d.trig, d.trigPct
@@ -224,7 +230,7 @@ end
 function Q.EnsureFixStart(key, rows)
     local F = ns.Focus
     if key == nil or Q.fixFilled[key] or not F or F.key ~= key then return false end
-    if Q.Tab(key) ~= "limit" or Q.GlideOn(key) or F.ManualLimit(key) then return false end
+    if Q.Slot(key) ~= "limit" or Q.GlideOn(key) or F.ManualLimit(key) then return false end
     local v = Q.FixStartValue(key, rows or F.LiveRows())
     if not Num(v) then return false end
     Q.fixFilled[key] = true
@@ -256,6 +262,7 @@ function Q.SetLimitOn(on)
     local key = ns.Focus.key
     if key == nil then return end
     Q.limitOn[key] = on and true or false
+    Q.aufkauf[key] = nil   -- ab 0.198: die Haken gehoeren zum Limitkauf
     if on then
         Q.tab[key] = "limit"
         Q.glide[key] = false   -- ab 0.170: Haken Limit heisst Fest, ohne Band (die Haken kannten keins)
@@ -267,6 +274,7 @@ end
 function Q.SetGlideOn(on)
     local key = ns.Focus.key
     if key == nil then return end
+    Q.aufkauf[key] = nil
     if on then
         Q.tab[key] = "limit"
         Q.glide[key] = true
@@ -294,7 +302,148 @@ Q.aufkauf = {}
 -- ab 0.179.2 (Obsidian KarloDerBaer 03.12.2026): Werte der angeklickten Zeile in Chancen, Unterreiter Aufkauf. Treffer
 -- des Radars sind keine Chance des Managers, ihr Kaufen bis kam bisher nicht im Einkaufen an.
 Q.aufkaufRow = {}
-function Q.IsAufkauf(key) return key ~= nil and Q.aufkauf[key] == true and Q.Tab(key) == "limit" end
+function Q.IsAufkauf(key) return not Q.asLimit and key ~= nil and Q.aufkauf[key] == true and Q.Tab(key) == "limit" end
+
+---------------------------------------------------------------------------
+-- ab 0.198 (Obsidian KarloDerBaer 23.12.2026): jeder Tab hat eigene Werte. Bis 0.197 teilten sich alle drei die Menge
+-- (qqty), und der Aufkauf ueberschrieb Limit, Quelle, Ausloeser und Max. Menge des Limitkaufs.
+--   limit    Limit, Ausloeser, Min. Menge, Q.qty (qqty). Nur hier gelten Goldreserve, Teilkauf und die Haken zum
+--            Lockangebot.
+--   direct   Q.dqty (qdqty)
+--   buyout   Q.bo (qbolim, qboup, qboqty): Kaufen bis, Zielpreis, Max. Menge
+-- Ausserhalb des Einkaufens (Beobachten, Glocke, Lockpreis) zaehlen immer die Werte des Limitkaufs: Q.AsLimit.
+---------------------------------------------------------------------------
+function Q.Slot(key)
+    if Q.IsAufkauf(key) then return "buyout" end
+    return Q.Tab(key)
+end
+
+-- fn ausfuehren, als waere der Tab Aufkauf nicht offen
+function Q.AsLimit(fn, ...)
+    local keep = Q.asLimit
+    Q.asLimit = true
+    local ok, a, b, c = pcall(fn, ...)
+    Q.asLimit = keep
+    if not ok then error(a, 0) end
+    return a, b, c
+end
+
+-- Gold, das ein Klick ausgeben darf: nur im Limitkauf bleibt die Goldreserve uebrig
+function Q.Budget(key)
+    if Q.Slot(key) == "limit" then return ns.Radar.Budget() end
+    return ns.Radar.Money()
+end
+
+-- Eigene Werte des Aufkaufs dieser Sitzung: Zahl = eigener Wert, 0 = geleert (gilt auch gespeichert), false = fuer diese
+-- Sitzung nicht beachten (Sprung aus Chancen), nil = der gespeicherte. Q.boSug = Vorschlag von Broker { limit, target }
+Q.bo, Q.boSug = {}, {}
+local function BoOwn(key, k, field)
+    local b = Q.bo[key]
+    local v = b and b[k]
+    if v == nil then v = SavedField(key, field) end
+    if Num(v) and v > 0 then return math.floor(v) end
+    return nil
+end
+function Q.BoOwnLimit(key) return BoOwn(key, "limit", "qbolim") end
+function Q.BoOwnTarget(key) return BoOwn(key, "target", "qboup") end
+
+-- Kaufen bis: eigener Wert, sonst der Vorschlag
+function Q.BoLimit(key)
+    if key == nil then return nil end
+    local v = Q.BoOwnLimit(key)
+    if v then return v, "own" end
+    local s = Q.boSug[key]
+    if s and Num(s.limit) and s.limit > 0 then return math.floor(s.limit), "sug" end
+    return nil
+end
+
+-- Zielpreis: eigener Wert, sonst der des Vorschlags, solange auch Kaufen bis vom Vorschlag kommt, sonst der Preis der
+-- naechsten Stufe ueber Kaufen bis. Rueckgabe Preis, "own" | "sug" | "next"
+function Q.BoTarget(key, rows)
+    if key == nil then return nil end
+    local v = Q.BoOwnTarget(key)
+    if v then return v, "own" end
+    local limit, src = Q.BoLimit(key)
+    if not limit then return nil end
+    local s = Q.boSug[key]
+    if src == "sug" and Num(s.target) and s.target > 0 then return math.floor(s.target), "sug" end
+    for _, l in ipairs(ns.Data.Available(rows or {})) do
+        if l.price > limit then return l.price, "next" end
+    end
+    return nil
+end
+
+-- k = "limit" oder "target", amount 0 oder nil = leer (dann gilt wieder der Vorschlag)
+function Q.SetBo(k, amount)
+    local F = ns.Focus
+    local key = F.key
+    if key == nil or (k ~= "limit" and k ~= "target") then return end
+    if Q.pendingAufkauf == key then Q.pendingAufkauf = nil end
+    local b = Q.bo[key] or {}
+    Q.bo[key] = b
+    b[k] = (Num(amount) and amount > 0) and math.floor(amount) or 0
+    F.Store(false, true)
+    F.chartN = nil
+    F.Update()
+end
+
+-- Knopf Vorschlag: eigene Preise weg, Broker rechnet mit den aktuellen Angeboten neu
+function Q.BoReset()
+    local F = ns.Focus
+    local key = F.key
+    if key == nil then return end
+    local b = Q.bo[key] or {}
+    Q.bo[key] = b
+    b.limit, b.target = 0, 0
+    Q.boSug[key] = nil
+    Q.pendingAufkauf = key
+    Q.BoStart(key)
+    F.Store(false, true)
+    F.chartN = nil
+    F.Update()
+end
+
+-- Vorschlag eintragen, einmal beim Oeffnen. Ohne Live-Stufen gilt erst die Chance (Zeile oder Manager), mit den ersten
+-- Stufen wird neu gerechnet. Danach bleibt er stehen, damit sich vor dem Klick nichts verschiebt.
+function Q.BoStart(key)
+    if key == nil or Q.pendingAufkauf ~= key or not Q.IsAufkauf(key) then return end
+    local rows = ns.Focus.LiveRows()
+    local info = Q.BuyoutInfo(key, rows)
+    Q.boSug[key] = info and { limit = info.limit, target = info.target } or nil
+    if rows then Q.pendingAufkauf = nil end
+end
+
+-- Rechnung des Aufkaufs fuer das, was ein Klick kauft: { limit, target, qty, cost, gross, gain, pct, even, hours }
+--   gross  Erloes zum Zielpreis nach dem Anteil des Auktionshauses, even = Zielpreis ohne Gewinn und Verlust
+function Q.BoCalc(key, rows)
+    local limit = Q.BoLimit(key)
+    if not limit then return nil end
+    local target, src = Q.BoTarget(key, rows)
+    local r = { limit = limit, target = target, targetSrc = src, qty = 0, cost = 0 }
+    local n = Q.GoldQty(rows, limit, Q.Budget(key) or math.huge)
+    local want = Q.QtyWant(key)
+    if want and want < n then n = want end
+    if n < 1 then return r end
+    r.cost, r.qty = ns.Data.CostOf(rows, n)
+    if r.qty < 1 then return r end
+    local net = 1 - ns.Data.Cut()
+    r.even = math.ceil(r.cost / r.qty / net - 1e-9)
+    if target then
+        r.gross = math.floor(r.qty * target * net)
+        r.gain = r.gross - r.cost
+        r.pct = r.gain / r.cost * 100
+    end
+    local ok, ctx = pcall(ns.Buyout.Context, nil, key)
+    local per = ok and type(ctx) == "table" and ctx.perHour or nil
+    if Num(per) and per > 0 then r.hours = r.qty / per end
+    return r
+end
+
+-- Werte fuer Beobachten: Menge Direktkauf, dann Kaufen bis, Zielpreis, Max. Menge des Aufkaufs (nil = nicht angefasst)
+function Q.SplitValues(key)
+    local b = Q.bo[key] or {}
+    return Q.dqty[key], b.limit or nil, b.target or nil, b.qty
+end
 
 -- Rueckgabe { limit, target, qty, cost, gain, hours, perHour, src = "live" | "row" | "manager" } oder nil, Grund
 function Q.BuyoutInfo(key, rows)
@@ -305,7 +454,7 @@ function Q.BuyoutInfo(key, rows)
     local per = type(ctx) == "table" and ctx.perHour or nil
     local why
     if type(rows) == "table" and #rows > 0 then
-        local ok, c, w = pcall(B.Find, nil, rows, key, ns.Radar.Budget(), true, ctx)
+        local ok, c, w = pcall(B.Find, nil, rows, key, ns.Radar.Money(), true, ctx)   -- ab 0.198 ohne Goldreserve
         if ok and type(c) == "table" and Num(c.limit or c.buyLimit) then
             return { limit = c.limit or c.buyLimit, target = c.target, qty = c.qty, cost = c.cost, gain = c.gain, hours = c.hours,
                      perHour = per, src = "live" }
@@ -323,17 +472,13 @@ function Q.BuyoutInfo(key, rows)
     return nil, why
 end
 
--- Werte des Aufkaufs uebernehmen: Limit fest, Ausloeser aus, Menge Alle
-function Q.ApplyAufkauf(key, info)
+-- Tab Aufkauf oeffnen. Ab 0.198 bleiben die Werte des Limitkaufs dabei, wie sie sind.
+function Q.ApplyAufkauf(key)
     if key == nil then return end
-    Q.tab[key], Q.glide[key], Q.trig[key] = "limit", false, "off"
+    Q.tab[key] = "limit"
     Q.aufkauf[key] = true
     Q.armed[key] = nil
-    local F = ns.Focus
-    if F.key == key then
-        if info and Num(info.limit) and F.SetLimit then F.SetLimit(info.limit) end
-        Q.SetQty(nil)
-    end
+    Q.pendingAufkauf = key
 end
 
 function Q.SetTab(t)
@@ -341,7 +486,8 @@ function Q.SetTab(t)
     if key == nil then return end
     if t == "buyout" then   -- ab 0.177
         Q.openTab[key] = nil
-        Q.ApplyAufkauf(key, (Q.BuyoutInfo(key, ns.Focus.LiveRows())))
+        Q.ApplyAufkauf(key)
+        Q.BoStart(key)
         Q.pick[key], Q.dgot[key] = nil, nil
         ns.Focus.qtyMax = nil
         Changed()
@@ -395,7 +541,7 @@ Q.LOW_KEEP = 24 * 3600
 Q.trig, Q.trigPct, Q.trigFix, Q.armed = {}, {}, {}, {}
 
 function Q.Trig(key)
-    if key == nil then return "off" end
+    if key == nil or Q.IsAufkauf(key) then return "off" end   -- ab 0.198: Ausloeser nur im Limitkauf
     local v = Q.trig[key] or SavedField(key, "qtrig")
     for _, x in ipairs(Q.TRIGS) do if x == v then return v end end
     return "off"
@@ -470,7 +616,8 @@ end
 -- eingetragene, sonst qlim). Gleitend: aus der letzten Abfrage des Gegenstands, ohne Wert der zuletzt gerechnete dieser
 -- Sitzung (Q.lastGlide). Direktkauf hat kein Band: limit und trig nil.
 Q.lastGlide = {}
-function Q.BandFor(key)
+function Q.BandFor(key) return Q.AsLimit(Q.BandOf, key) end   -- ab 0.198 nie die Werte des Aufkaufs
+function Q.BandOf(key)
     if key == nil then return nil, nil, nil end
     if Q.Tab(key) == "direct" then return nil, nil, "direct" end
     local F = ns.Focus
@@ -725,13 +872,15 @@ function Q.Plan()
     local d = F.OwnPlan(limit + 1, limit)
     if not d then return nil end
     d.quick = true
+    local slot = Q.Slot(F.key)   -- ab 0.198: Goldreserve, Teilkauf und Lockangebot nur im Limitkauf
     d.ref = F.ManualTarget(F.key)   -- Ziel fuer einen Posten (Wiedereinstellen), sonst keins
+    if slot == "buyout" then d.ref = Q.BoTarget(F.key, d.rows) end
     d.net, d.gain, d.showGain = nil, nil, nil
     d.best.gain = nil
     -- ab 0.133 (U1, Konzept 4.1): Menge (Regler bis "Alle") und Goldreserve statt Limit pro Kauf. Die Goldreserve
     -- (radarReserve) bleibt nach jedem Kauf mindestens uebrig, die Menge wird notfalls gekuerzt.
     local want = Q.QtyWant(F.key)
-    local budget = ns.Radar.Budget()
+    local budget = Q.Budget(F.key)
     local avail = Q.GoldQty(d.rows, limit, math.huge)
     local cap = want
     -- ab 0.167: Smart-Teilkauf (Q.Portion) begrenzt die Menge eines Klicks
@@ -751,7 +900,7 @@ function Q.Plan()
     end
     -- ab 0.177: Lockangebot stehen lassen (nur Limitkauf). Leert der Kauf seine letzte Preisstufe, ein Stueck weniger.
     local leave
-    if kind ~= "normal" and Q.LeaveOn() then
+    if slot == "limit" and Q.LeaveOn() then
         local n = math.min(cap or avail, avail)
         local m = Q.LeaveOne(d.rows, limit, n)
         if m < n then cap, leave = m, true end
@@ -844,7 +993,7 @@ local function SavedFlag(key, field)
 end
 
 function Q.SkipOn(key)
-    if key == nil then return false end
+    if key == nil or Q.IsAufkauf(key) then return false end   -- ab 0.198: der Aufkauf nimmt alles bis Kaufen bis
     local v = Q.skip[key]
     if v ~= nil then return v end
     v = SavedFlag(key, "qskip")
@@ -932,6 +1081,7 @@ end
 -- Vorgabe fuer Massenware "Alle", fuer andere Gegenstaende 1. Je Gegenstand in Beobachten gespeichert (qqty, 0 = Alle).
 ---------------------------------------------------------------------------
 Q.qty = {}   -- [Schluessel] = Menge dieser Sitzung (0 = Alle), sonst aus Beobachten oder Vorgabe
+Q.dqty = {}  -- ab 0.198: dasselbe fuer den Direktkauf (qdqty). Der Aufkauf hat Q.bo[key].qty
 -- ab 0.136 (U4, Konzept 4.1): aus einer Einkaufsliste geoeffnet: [Schluessel] = id der Liste. Die Menge folgt dann dem,
 -- was dort noch fehlt (auch nach jedem Kauf), bis man sie selbst aendert. Wird nie gespeichert.
 Q.fromList = {}
@@ -946,14 +1096,15 @@ function Q.OpenIn(key, tab, item)
     if key == nil then return end
     Q.aufkaufRow[key] = nil
     -- ab 0.177: aus einer Aufkauf-Chance im Tab Aufkauf. Erst gilt die Chance des Managers, mit den ersten Live-Stufen
-    -- rechnet das Einkaufen das Limit neu (Q.pendingAufkauf, Focus).
+    -- rechnet das Einkaufen den Vorschlag neu (Q.pendingAufkauf, Q.BoStart). Eigene Preise ruhen dabei.
     if tab == "buyout" then
         if type(item) == "table" and Num(item.limit) and item.limit > 0 then
             Q.aufkaufRow[key] = { limit = item.limit, target = item.target, qty = item.qty, gain = item.gain }
         end
         Q.openTab[key] = nil
-        Q.ApplyAufkauf(key, nil)
-        Q.pendingAufkauf = key
+        Q.bo[key] = { limit = false, target = false, qty = Q.bo[key] and Q.bo[key].qty }
+        Q.boSug[key] = nil
+        Q.ApplyAufkauf(key)
         Q.pick[key] = nil
         return
     end
@@ -972,7 +1123,7 @@ function Q.FromList(key, listId)
     Q.fromList[key] = listId
     Q.openTab[key] = listId ~= nil and "direct" or nil
     if listId ~= nil then
-        Q.qty[key] = nil
+        Q.qty[key], Q.dqty[key] = nil, nil
         Q.tab[key] = nil
         Q.pick[key] = nil
     end
@@ -995,13 +1146,23 @@ end
 -- Gewaehlte Menge als Zahl (0 = Alle)
 function Q.QtyStored(key)
     if key == nil then return nil end
-    local v = Q.qty[key]
+    local slot = Q.Slot(key)   -- ab 0.198 je Tab
+    if slot == "buyout" then
+        local v = Q.bo[key] and Q.bo[key].qty
+        if v == nil then v = SavedField(key, "qboqty") end
+        if Num(v) and v >= 0 then return math.floor(v) end
+        return Q.QtyDefault(key)
+    end
+    local v
+    if slot == "direct" then v = Q.dqty[key] else v = Q.qty[key] end
     if v ~= nil then return v end
     local lq = Q.ListQty(key)   -- ab 0.136
     if lq then return lq end
     local Wt = ns.Watch
     local w = Wt and Wt.Is(key) and Wt.Store()[key]
-    if w and Num(w.qqty) and w.qqty >= 0 then return math.floor(w.qqty) end
+    local s
+    if w then if slot == "direct" then s = w.qdqty else s = w.qqty end end
+    if Num(s) and s >= 0 then return math.floor(s) end
     return Q.QtyDefault(key)
 end
 
@@ -1050,7 +1211,7 @@ end
 
 -- Portion fuer key: Stueck, Grund oder nil (alles kaufen). rows = aktuelle Stufen
 function Q.Portion(key, rows)
-    if key == nil or not Q.PortionOn() or not ns.Data.IsCommodity(key) or Q.BuyKind(key) == "normal" then return nil end
+    if key == nil or not Q.PortionOn() or not ns.Data.IsCommodity(key) or Q.Slot(key) ~= "limit" then return nil end   -- ab 0.198 nur Limitkauf
     local p = Q.portion[key]
     if not p then return nil end
     if Now() - (p.t or 0) > Q.PORTION_KEEP or Q.NewStack(p, rows or ns.Focus.LiveRows()) then
@@ -1102,7 +1263,7 @@ end
 
 -- Ergebnis eines Kaufs aus dem Einkaufen: Portion anpassen (Radar ruft es auf)
 function Q.PortionLearn(job, what, unit)
-    if not (job and job.quick and not job.items and Q.PortionOn() and job.key ~= nil) then return end
+    if not (job and job.quick and not job.items and Q.PortionOn() and job.key ~= nil and Q.Slot(job.key) == "limit") then return end
     local key, n = job.key, tonumber(job.qty) or 0
     local p = Q.portion[key]
     local price, qty = Top(job.rows)
@@ -1175,7 +1336,7 @@ Q.minQty = {}   -- [Schluessel] = Zahl dieser Sitzung (0 = aus)
 function Q.MinMax() return math.max(1, math.floor(tonumber(mod.db.quickMinMax) or 100)) end
 
 function Q.MinQty(key)
-    if key == nil or not ns.Data.IsCommodity(key) or Q.BuyKind(key) == "normal" then return nil end
+    if key == nil or not ns.Data.IsCommodity(key) or Q.Slot(key) ~= "limit" then return nil end
     local v = Q.minQty[key]
     if v == nil then v = SavedField(key, "qmin") end
     if Num(v) and v >= 1 then return math.floor(v) end
@@ -1217,7 +1378,16 @@ function Q.SetQty(n)
     local key = F.key
     if key == nil then return end
     n = tonumber(n)
-    Q.qty[key] = (n and n >= 1) and math.floor(n) or 0
+    n = (n and n >= 1) and math.floor(n) or 0
+    local slot = Q.Slot(key)   -- ab 0.198 je Tab
+    if slot == "buyout" then
+        Q.bo[key] = Q.bo[key] or {}
+        Q.bo[key].qty = n
+        F.Store()
+        F.Update()
+        return
+    end
+    if slot == "direct" then Q.dqty[key] = n else Q.qty[key] = n end
     Q.fromList[key] = nil   -- ab 0.136: eigene Wahl geht vor
     Q.dgot[key] = nil       -- ab 0.168: neue Menge, neues Ziel
     F.Store()

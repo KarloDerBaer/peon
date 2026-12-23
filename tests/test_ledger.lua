@@ -2218,6 +2218,21 @@ check(post.k == "posted" and post.id == 2592 and post.n == -5 and me.places.auct
 -- ab 0.18.1: Ware, die Ledger nie gesehen hat, zaehlt nach dem Einstellen nirgends mehr (Auktionshaus aus den
 -- Bewegungen, hoechstens der Bestand). Wichtig ist: Einstellen erzeugt kein Minus.
 check(d0 == 5 and (ns.Check.Run("Mirel Dorna").items[2592] or 0) >= 0, "0.15: Einstellen erzeugt kein Minus in der Kontrollrechnung (vorher fehlte die Ware)")
+-- 0.23.1: fehlt im Verkaufsfenster die Einstellgebuehr, wartet die Abfrage, aber nicht endlos
+do
+  local keepAHF = rawget(_G, "AuctionHouseFrame")
+  local dep, asks = nil, 0
+  _G.AuctionHouseFrame = { CommoditiesSellFrame = { IsShown = function() return true end, GetItem = function() return { IsValid = function() return true end } end,
+    GetQuantity = function() return 5 end, GetDepositAmount = function() asks = asks + 1; return dep end } }
+  check(ns.Inventory.SellFrameBlocks() == true, "0.23.1: Einstellgebuehr fehlt: gesperrt")
+  asks = 0
+  local q1 = queried
+  ns.Inventory.RequeryAuctions(); settle(); settle(); settle(); settle()
+  check(queried == q1 + 1 and asks == ns.Inventory.REQUERY_TRIES - 1, "0.23.1: nach einigen Versuchen wird trotzdem gefragt")
+  dep = 12
+  check(ns.Inventory.SellFrameBlocks() == false, "0.23.1: mit Einstellgebuehr frei")
+  _G.AuctionHouseFrame = keepAHF
+end
 fire("AUCTION_HOUSE_CLOSED"); settle()
 -- alte Abweichungen durch Einstellen paaren
 local t1 = time() - 5000

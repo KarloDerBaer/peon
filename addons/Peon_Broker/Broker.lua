@@ -226,6 +226,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
         end
         -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Meldung "guenstige Zeit beginnt" einmal aus
         if not acc.chancesNotify177 then acc.chancesNotify = false; acc.chancesNotify177 = true end
+        if ns.Watch then ns.Watch.SplitQty(acc) end   -- ab 0.198: Menge je Tab
         if ns.Data then ns.Data.Migrate(acc) end
         if ns.Sales then ns.Sales.Migrate(acc) end
     end,

@@ -478,16 +478,52 @@ end
 -- Nach dem Einstellen die eigenen Auktionen neu abfragen (ab 0.15, nur lesend): Das Spiel meldet neue Auktionen
 -- sonst erst, wenn man die Seite Auktionen ansieht. Mehrere Einstellungen kurz hintereinander fragen einmal.
 I.REQUERY_DELAY = 2.5
+-- ab 0.23.1 (Obsidian KarloDerBaer 23.12.2026): Jede Abfrage laesst Blizzards Verkaufsfenster seinen Knopf pruefen.
+-- Fehlt dort zum Gegenstand Menge oder Einstellgebuehr (kurz nach dem Einstellen), bricht Blizzards CanPostItem mit
+-- "attempt to compare nil with number" ab. Ledger wartet dann, hoechstens I.REQUERY_TRIES Versuche. Nur gelesen.
+I.REQUERY_TRIES = 4
+function I.SellFrameBlocks()
+    local f = rawget(_G, "AuctionHouseFrame")
+    if type(f) ~= "table" then return false end
+    for _, name in ipairs({ "CommoditiesSellFrame", "ItemSellFrame" }) do
+        local sf = rawget(f, name)
+        if type(sf) == "table" and sf.IsShown and sf:IsShown() and type(sf.GetItem) == "function" then
+            local ok, loc = pcall(sf.GetItem, sf)
+            local valid = false
+            if ok and type(loc) == "table" then
+                valid = true
+                if type(loc.IsValid) == "function" then
+                    local okV, v = pcall(loc.IsValid, loc)
+                    valid = okV and v == true
+                end
+            end
+            if valid then
+                for _, fn in ipairs({ "GetQuantity", "GetDepositAmount" }) do
+                    if type(sf[fn]) == "function" then
+                        local okN, n = pcall(sf[fn], sf)
+                        if not okN or type(n) ~= "number" or Peon.IsSecret(n) then return true end
+                    end
+                end
+            end
+        end
+    end
+    return false
+end
+
 function I.RequeryAuctions()
     I.requery = (I.requery or 0) + 1
     local gen = I.requery
     local CT = rawget(_G, "C_Timer")
     if not (CT and CT.After) then return end
-    CT.After(I.REQUERY_DELAY, function()
+    local tries = 0
+    local function Ask()
         if gen ~= I.requery or not (ns.Moves and ns.Moves.IsOpen("auction")) then return end
+        tries = tries + 1
+        if tries < I.REQUERY_TRIES and I.SellFrameBlocks() then CT.After(I.REQUERY_DELAY, Ask); return end
         local ah = rawget(_G, "C_AuctionHouse")
         if ah and ah.QueryOwnedAuctions then pcall(ah.QueryOwnedAuctions, {}) end
-    end)
+    end
+    CT.After(I.REQUERY_DELAY, Ask)
 end
 
 -- Eigene Auktionen (wenn das Spiel sie meldet): laufende als Bestand, verkaufte nur gezaehlt

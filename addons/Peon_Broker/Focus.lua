@@ -103,7 +103,10 @@ function F.ManualTarget(key)
 end
 
 -- Eigenes "Kaufen bis" fuer key (oder nil)
+-- ab 0.198: im Tab Aufkauf dessen Kaufen bis (Quick.BoLimit), das Limit des Limitkaufs bleibt unberuehrt
 function F.ManualLimit(key)
+    local Q = ns.Quick
+    if key ~= nil and key == F.key and Q and Q.On() and Q.IsAufkauf(key) then return (Q.BoLimit(key)) end
     local m = F.manualLimit
     if m and key ~= nil and m.key == key and Num(m.price) and m.price > 0 then return m.price end
     return nil
@@ -124,9 +127,23 @@ function F.LimitOnUnwatched()
     if Q.tab and Q.tab[F.key] == nil then Q.tab[F.key] = "limit" end   -- ab 0.168: ein Limit gehoert zum Limitkauf
 end
 
+-- ab 0.198: Ist der Tab Aufkauf offen?
+function F.InAufkauf()
+    local Q = ns.Quick
+    return F.key ~= nil and Q ~= nil and Q.On() and Q.IsAufkauf(F.key)
+end
+
+-- Gold, das ein Klick ausgeben darf (im Einkaufen je Tab, Quick.Budget)
+function F.Budget()
+    local Q = ns.Quick
+    if F.key ~= nil and Q and Q.On() then return Q.Budget(F.key) end
+    return ns.Radar.Budget()
+end
+
 -- "Kaufen bis" setzen (Rechtsklick auf eine Preisstufe), price = nil: wieder alles unter dem Ziel
 function F.SetLimit(price)
     if F.key == nil then return end
+    if F.InAufkauf() then ns.Quick.SetBo("limit", price); return end   -- ab 0.198
     F.manualSrc = "own"
     if Num(price) and price > 0 then F.manualLimit = { key = F.key, price = math.floor(price) } else F.manualLimit = nil end
     if ns.Quick then ns.Quick.NoteLimit(F.key, F.manualLimit) end   -- ab 0.107.1: selbst geleert merken
@@ -143,7 +160,7 @@ end
 -- Gegenstand (wie Beobachten). Nur im Schnellkauf, der Aufkauf hat eigene Grenzen.
 function F.ToLists()
     if F.key == nil or not (ns.Buy and ns.Buy.SetMaxFromShop) or not (ns.Quick and ns.Quick.On()) then return end
-    ns.Buy.SetMaxFromShop(F.key, F.ManualLimit(F.key))
+    ns.Buy.SetMaxFromShop(F.key, ns.Quick.AsLimit(F.ManualLimit, F.key))   -- ab 0.198 immer das Limit des Limitkaufs
 end
 
 -- ab 0.140: nicht beobachtet, aber in einer Liste: Kaufen bis aus dem Hoechstpreis der Liste
@@ -160,6 +177,7 @@ end
 -- Getipptes "Kaufen bis" (0 = leer)
 function F.SetLimitTyped(amount)
     if F.key == nil then return end
+    if F.InAufkauf() then ns.Quick.SetBo("limit", amount); return end   -- ab 0.198
     F.manualSrc = "own"
     if Num(amount) and amount > 0 then F.manualLimit = { key = F.key, price = math.floor(amount) } else F.manualLimit = nil end
     if ns.Quick then ns.Quick.NoteLimit(F.key, F.manualLimit) end   -- ab 0.107.1: selbst geleert merken
@@ -265,7 +283,7 @@ function F.CapPlan(d, cap)
     c.capped = true
     if Num(d.perHour) and d.perHour > 0 then c.hours = got / d.perHour end
     if d.own then
-        local budget = ns.Radar.Budget()
+        local budget = F.Budget()
         c.cant = got < 1 or (budget ~= nil and cost > budget)
     end
     return c
@@ -343,7 +361,7 @@ function F.LoadWatch(key)
         F.manualSrc = F.manualLimit and "watch" or nil
         ns.Quick.skip[key] = nil   -- ab 0.109: Haken aus Beobachten
         ns.Quick.avg[key] = nil    -- ab 0.112
-        ns.Quick.qty[key] = nil    -- ab 0.133: Menge aus Beobachten (qqty)
+        ns.Quick.qty[key], ns.Quick.dqty[key] = nil, nil    -- ab 0.133: Menge aus Beobachten (qqty, Direktkauf ab 0.198 qdqty)
         ns.Quick.limitOn[key], ns.Quick.glide[key], ns.Quick.method[key] = nil, nil, nil   -- ab 0.143: Kaufart aus Beobachten
         local Q = ns.Quick   -- ab 0.168: Tab und Ausloeser aus Beobachten
         Q.tab[key], Q.trig[key], Q.trigPct[key], Q.trigFix[key] = nil, nil, nil, nil
@@ -400,10 +418,12 @@ function F.Save(quiet)
     -- ab 0.106: im Schnellkauf nur dessen Werte, Kaufen bis und Zielpreis des Aufkaufs bleiben
     if ns.Quick and ns.Quick.On() then
         -- ab 0.133: Menge statt Limit pro Kauf. Das gespeicherte Limit (qgold) bleibt, wird aber nicht mehr genutzt.
-        local ql = F.ManualLimit(key)
-        Wt.SetQuickValues(key, ql, ns.Quick.qty[key], ns.Quick.SkipOn(key), ns.Quick.AvgOn(key))
+        -- ab 0.198: gespeichert werden immer die Werte des Limitkaufs, dazu getrennt die der anderen Tabs
+        local ql = ns.Quick.AsLimit(F.ManualLimit, key)
+        Wt.SetQuickValues(key, ql, ns.Quick.qty[key], ns.Quick.AsLimit(ns.Quick.SkipOn, key), ns.Quick.AvgOn(key))
         local ref, margin, minQ = ns.Quick.KindValues(key)   -- ab 0.167 Richtpreis, Gewinnspanne, Min. Menge
-        Wt.SetQuickKind(key, ns.Quick.LimitOn(key), ns.Quick.GlideOn(key), ref, margin, minQ)   -- ab 0.143
+        Wt.SetQuickKind(key, ns.Quick.AsLimit(ns.Quick.LimitOn, key), ns.Quick.GlideRaw(key), ref, margin, minQ)   -- ab 0.143
+        if Wt.SetQuickSplit then Wt.SetQuickSplit(key, ns.Quick.SplitValues(key)) end
         if Wt.SetQuickBand then Wt.SetQuickBand(key, ns.Quick.BandValues(key)) end   -- ab 0.168 Tab und Ausloeser
         if Wt.SetQuickBait then Wt.SetQuickBait(key, ns.Quick.BaitValues(key)) end   -- ab 0.174 Lockpreis
         if Wt.SetQuickCap then Wt.SetQuickCap(key, ns.Quick.CapValue(key)) end   -- ab 0.181 Hoechstens
@@ -592,7 +612,7 @@ function F.OwnPlan(target, buyLimit)
         hours = (ctx.perHour or 0) > 0 and qty / ctx.perHour or nil, perHour = ctx.perHour, sales = ctx.sales, band = ctx.band,
         nextQty = nextQty, nearQty = near,
     }
-    local budget = ns.Radar.Budget()
+    local budget = F.Budget()
     d.cant = qty < 1 or (budget ~= nil and cost > budget)
     d.best = { qty = d.cant and 0 or qty, cost = cost, gain = d.gain }
     d.showGain = d.gain
@@ -835,7 +855,7 @@ function F.SyncMinQty(key)
     local q = F.quick
     if not (q and q.minSlider) then return end
     local Q = ns.Quick
-    local show = key ~= nil and Q.On() and ns.Data.IsCommodity(key) and Q.BuyKind(key) ~= "normal"
+    local show = key ~= nil and Q.On() and ns.Data.IsCommodity(key) and Q.Slot(key) == "limit"
     for _, f in ipairs(q.minParts) do f:SetShown(show and true or false) end
     if not show then q.minOff:Hide(); return end
     local mn = Q.MinQty(key)
@@ -1006,6 +1026,7 @@ function F.Build(c)
         local Q = ns.Quick
         if not (Q and Q.On() and F.key ~= nil) then return { L.FOCUS_R_QTY, L.FOCUS_QTY_TIP } end
         if not ns.Data.IsCommodity(F.key) then return { L.FOCUS_R_QTY, L.QUICK_QTY_TIP_ITEM } end
+        if Q.IsAufkauf(F.key) then return { L.QUICK_QTY_MAX, L.QUICK_BO_QTY_TIP } end   -- ab 0.198
         if Q.BuyKind(F.key) ~= "normal" then return { L.QUICK_QTY_MAX, L.QUICK_QTY_TIP_MAX } end
         return { L.FOCUS_R_QTY, L.QUICK_QTY_TIP_NORMAL }
     end
@@ -1096,14 +1117,10 @@ function F.Build(c)
             if ns.Quick and ns.Quick.On() then
                 local Q = ns.Quick
                 -- ab 0.178 (Obsidian KarloDerBaer 02.12.2026): im Aufkauf setzt Linksklick Kaufen bis auf diese Stufe,
-                -- Rechtsklick holt das berechnete Limit des Aufkaufs zurueck
+                -- ab 0.198 (KarloDerBaer 23.12.2026) setzt Rechtsklick den Zielpreis, das berechnete Limit holt der
+                -- Knopf Vorschlag zurueck
                 if Q.IsAufkauf(F.key) then
-                    if Q.pendingAufkauf == F.key then Q.pendingAufkauf = nil end
-                    if button == "RightButton" then
-                        Q.ApplyAufkauf(F.key, (Q.BuyoutInfo(F.key, F.LiveRows())))
-                    else
-                        F.SetLimit(item.price)
-                    end
+                    Q.SetBo(button == "RightButton" and "target" or "limit", item.price)
                     return
                 end
                 if Q.BuyKind(F.key) ~= "normal" then return end
@@ -1252,6 +1269,7 @@ F.CHART_RANGES = { 5, 15, 60 }
 F.CHART_COLORS = {
     min = { 1, 0.82, 0.2, 1 }, limit = { 0.3, 0.55, 1, 0.95 }, under = { 0.6, 0.6, 0.6, 0.4 },
     dips = { 1, 0.35, 0.25, 0.8 }, baits = { 0.7, 0.4, 1, 0.8 }, baitsOther = { 0.7, 0.4, 1, 0.35 },
+    target = { 0.38, 0.88, 0.38, 0.9 },   -- ab 0.198 Zielpreis im Aufkauf
     suggest = { 0.3, 0.55, 1, 0.95 },   -- ab 0.140 Vorschlag grau, ab 0.175 Ausloeser blau gestrichelt wie im Diagramm
 }
 -- Schluessel im Diagramm, gespeicherter Wert und Beschriftung, in der Reihenfolge der Knoepfe
@@ -1457,7 +1475,11 @@ F.QUICK_CAP_Y, F.QUICK_CAP_DY = F.QUICK_GLIDE_Y, -26
 F.QUICK_TAB_ROWS = {
     limit  = { qty = F.QUICK_QTY_Y, unit = F.QUICK_UNIT_Y, band = F.QUICK_BAND_Y, max = F.QUICK_MAX_Y, buy = F.QUICK_BUY_TOP, fold = F.QUICK_FOLD_Y },
     direct = { qty = -100, unit = -132, max = -152, buy = -192, fold = -240 },
+    -- ab 0.198: Aufkauf mit Kaufen bis, Zielpreis und Rechnung (Erloes, Gewinn, Ohne Verlust, Verkauft in ab bo)
+    buyout = { qty = F.QUICK_QTY_Y, unit = F.QUICK_UNIT_Y, max = -184, bo = -220, buy = -298, fold = -346 },
 }
+F.QUICK_BO_STEP = 17
+F.QUICK_BO_ROWS = { { "gross", "QUICK_BO_GROSS" }, { "gain", "QUICK_BO_GAIN" }, { "even", "QUICK_BO_EVEN" }, { "hours", "QUICK_BO_HOURS" } }
 F.QUICK_SRC_W = 62      -- ab 0.168: Auswahllisten Limit und Ausloeser (zugeklappt Kurzform)
 -- ab 0.165 (KarloDerBaer 26.11.2026): Auswahlliste Gleitend buendig mit dem Mengenfeld darunter. Sie beginnt 2 links
 -- vom Regler, rechts endet das Feld (Breite 56 bei Massstab 0.8) 6 hinter dem Regler.
@@ -1660,6 +1682,33 @@ function F.BuildQuick(left, Label)
     q.baitNote:SetJustifyH("CENTER")
     q.baitNote:SetPoint("TOPLEFT", 10, F.QUICK_BAIT_NOTE_Y)
     q.limitParts[#q.limitParts + 1] = q.baitNote
+    -- ab 0.198 (Obsidian KarloDerBaer 23.12.2026): Tab Aufkauf mit eigenen Feldern Kaufen bis (F.limitInput) und
+    -- Zielpreis, dahinter der Klick auf ein Angebot und der Knopf Vorschlag, darunter die Rechnung (Quick.BoCalc)
+    q.boLimLabel = LeftLabel(L.FOCUS_R_LIMIT, F.QUICK_LIMIT_Y)
+    q.boUpLabel = LeftLabel(L.FOCUS_R_TARGET, F.QUICK_TRIG_Y)
+    q.boInput = UI.MoneyInput(left, function(amount) mod:Call("Schnellkauf", Q2.SetBo, "target", amount) end)
+    if q.boInput.SetScale then q.boInput:SetScale(0.8) end
+    q.boInput:SetPoint("LEFT", q.boUpLabel, "LEFT", F.QUICK_FIELD_X / 0.8, 0)
+    UI.SetTooltip(q.boInput, function() return F.BuyoutTip() end)
+    q.boHint = UI.Text(left, "small", "|cffffd100" .. L.FOCUS_RIGHT_CLICK .. "|r")
+    q.boHint:SetPoint("LEFT", q.boInput, "RIGHT", 4, 0)
+    q.boReset = UI.RefreshButton(left, function() mod:Call("Schnellkauf", Q2.BoReset) end, { L.QUICK_BO_RESET, L.QUICK_BO_RESET_TIP })
+    if q.boReset.SetScale then q.boReset:SetScale(0.8) end
+    q.boReset:SetPoint("TOPRIGHT", left, "TOPRIGHT", -8 / 0.8, (F.QUICK_LIMIT_Y - 2) / 0.8)
+    q.boParts = { q.boLimLabel, q.boUpLabel, q.boInput, q.boHint, q.boReset }
+    q.boRows = {}
+    for i, def in ipairs(F.QUICK_BO_ROWS) do
+        local y = F.QUICK_TAB_ROWS.buyout.bo - (i - 1) * F.QUICK_BO_STEP
+        local r = { key = def[1], label = LeftLabel(L[def[2]], y) }
+        r.value = UI.Text(left, "text", "", UI.LEFT_W - F.QUICK_FIELD_X - 20)
+        r.value:SetPoint("TOPLEFT", r.label, "TOPLEFT", F.QUICK_FIELD_X, 0)
+        r.hover = CreateFrame("Frame", nil, left)
+        r.hover:SetPoint("TOPLEFT", r.label, "TOPLEFT", 0, 2)
+        r.hover:SetSize(UI.LEFT_W - 24, 16)
+        UI.SetTooltip(r.hover, function() return F.BuyoutTip() end)
+        q.boRows[i] = r
+        for _, f in ipairs({ r.label, r.value, r.hover }) do q.boParts[#q.boParts + 1] = f end
+    end
     -- ab 0.140: Max. Preis unter der Menge, ab 0.144 Gesamtpreis mit zweiter Zeile
     q.maxLabel = LeftLabel(L.QUICK_MAX_L, F.QUICK_MAX_Y)
     q.maxValue = UI.Text(left, "text", "", UI.LEFT_W - F.QUICK_FIELD_X - 20)
@@ -1834,7 +1883,8 @@ function F.LayoutQuick()
     q.foldBait:ClearAllPoints()
     q.foldBait:SetPoint("TOPLEFT", X - 4, y)
     -- ab 0.168: Lockangebot nur im Limitkauf, der Direktkauf bleibt schlank
-    local limTab = quick and not (F.key ~= nil and ns.Quick.Tab(F.key) == "direct")
+    -- ab 0.198 auch nicht im Aufkauf. Mehr Einstellungen (Goldreserve, Teilkauf, Lockangebot ignorieren) ebenso.
+    local limTab = quick and (F.key == nil or ns.Quick.Slot(F.key) == "limit")
     q.foldBait:SetShown(limTab)
     local bait = limTab and q.foldBait.open and true or false
     for _, f in ipairs(q.baitParts) do f:SetShown(bait) end
@@ -1853,9 +1903,10 @@ function F.LayoutQuick()
     end
     q.foldMore:ClearAllPoints()
     q.foldMore:SetPoint("TOPLEFT", X - 4, y)
-    local more = quick and q.foldMore.open and true or false
+    q.foldMore:SetShown(limTab)
+    local more = limTab and q.foldMore.open and true or false
     for _, f in ipairs(q.moreParts) do f:SetShown(more) end
-    y = y - 22
+    if limTab then y = y - 22 end
     if more then
         y = y - 4
         -- Goldreserve: Haken, Beschriftung, Feld
@@ -2127,7 +2178,10 @@ function F.MaxText(d, live)
     local limit, kind = Q.EffectiveLimit(key, rows)
     local plan = live and d and not d.gone and d or nil
     local text
-    if kind == "limit" and not Num(limit) then return GREY .. L.QUICK_MAX_NOLIMIT .. "|r" end
+    if kind == "limit" and not Num(limit) then
+        if Q.IsAufkauf(key) then return GREY .. L.QUICK_BUYOUT_NONE .. "\n" .. L.QUICK_BO_CLICK .. "|r" end   -- ab 0.198
+        return GREY .. L.QUICK_MAX_NOLIMIT .. "|r"
+    end
     if kind == "glide" and not Num(limit) then return GREY .. L.QUICK_GLIDE_NONE .. "|r" end
     local want = Q.QtyWant(key)
     local n, cost, top = 0, 0, nil
@@ -2161,16 +2215,24 @@ function F.MaxText(d, live)
         local got = Num(best.qty) and best.qty or 0
         local c = Num(best.cost) and best.cost or 0
         text = L.QUICK_MAX_FIXED:format(Money(c), got, Money(Avg(c, got)))
-    elseif kind ~= "normal" and want and n > 0 then   -- ab 0.176 ohne Angebote "keine Angebote"
-        text = L.QUICK_MAX_FIXED:format(Money(want * limit), want, Money(limit))
+    -- ab 0.198 (Obsidian KarloDerBaer 23.12.2026): immer das, was wirklich da ist. Bis 0.197 stand hier Max. Menge
+    -- mal Limit, auch wenn nur 30 von 900 Stueck angeboten waren.
     elseif n <= 0 then
         return GREY .. L.QUICK_MAX_NONE .. "|r"
     else
         text = L.QUICK_MAX_FIXED:format(Money(cost), n, Money(Avg(cost, n)))
     end
     local second = {}
+    if kind ~= "normal" and want and n > 0 and n < want then
+        second[#second + 1] = GREY .. L.QUICK_MAX_OF:format(n, want) .. "|r"
+    end
     if short then
-        second[#second + 1] = ORANGE .. L.QUICK_MAX_RESERVE:format(Money((tonumber(mod.db.radarReserve) or 0) * 10000)) .. "|r"
+        -- ab 0.198: die Goldreserve gibt es nur im Limitkauf, sonst begrenzt das eigene Gold
+        if Q.Slot(key) == "limit" then
+            second[#second + 1] = ORANGE .. L.QUICK_MAX_RESERVE:format(Money((tonumber(mod.db.radarReserve) or 0) * 10000)) .. "|r"
+        else
+            second[#second + 1] = ORANGE .. L.QUICK_MAX_GOLD .. "|r"
+        end
     end
     if plan and plan.leftOne then second[#second + 1] = GREY .. L.QUICK_MAX_LEAVE .. "|r" end
     if plan and plan.portion then second[#second + 1] = GREY .. L.QUICK_PORTION_LINE:format(plan.portion, plan.portionAll or 0) .. "|r" end
@@ -2405,37 +2467,64 @@ function F.BaitNoteText(key)
 end
 
 function F.BandTip()
-    if F.key ~= nil and ns.Quick.IsAufkauf(F.key) then return F.BuyoutTip() end   -- ab 0.177
     return { L.QUICK_BAND_L, L.QUICK_BAND_TIP }
 end
 
--- ab 0.177: im Aufkauf statt des Bands eine Zeile Aufkauf mit Ziel, moeglichem Gewinn und Absatz je Stunde
-function F.BuyoutRowText(live, key)
-    key = key or F.key
-    local info = ns.Quick.BuyoutInfo(key, live and F.LiveRows() or nil)
-    if not info then return GREY .. L.QUICK_BUYOUT_NONE .. "|r" end
-    local parts = {}
-    if Num(info.target) then parts[#parts + 1] = L.QUICK_BUYOUT_TARGET:format(Money(info.target)) end
-    if Num(info.gain) then
-        parts[#parts + 1] = (info.gain > 0 and GREEN or ORANGE) .. L.QUICK_BUYOUT_GAIN:format(Money(info.gain)) .. "|r"
+-- ab 0.198: Rechnung des Aufkaufs (Quick.BoCalc) als Texte je Zeile
+F.RED = "|cffff5555"
+local function Percent(p) return (p >= 0 and "+" or "-") .. ns.Settings.Dec(math.abs(p)) .. " %" end
+function F.BuyoutTexts(c)
+    local none = GREY .. "-|r"
+    local out = { gross = none, gain = none, even = none, hours = none }
+    if not c or c.qty < 1 then return out end
+    if Num(c.gross) then out.gross = Money(c.gross) .. " " .. GREY .. L.QUICK_BO_NET:format(ns.Settings.Dec(ns.Data.Cut() * 100)) .. "|r" end
+    if Num(c.gain) then
+        local color = c.gain > 0 and GREEN or c.gain < 0 and F.RED or GREY
+        out.gain = color .. (c.gain < 0 and "-" or "+") .. "|r" .. Money(math.abs(c.gain)) .. " " .. color .. "(" .. Percent(c.pct) .. ")|r"
     end
-    if Num(info.perHour) and info.perHour > 0 then parts[#parts + 1] = L.QUICK_BUYOUT_SALES:format(ns.Settings.Dec(info.perHour)) end
-    if #parts == 0 then return GREY .. L.QUICK_BUYOUT_NONE .. "|r" end
-    return table.concat(parts, ", ")
+    if Num(c.even) then out.even = L.QUICK_BO_FROM:format(Money(c.even)) end
+    out.hours = Num(c.hours) and ns.Buyout.HoursText(c.hours) or (GREY .. L.QUICK_BO_NOSALES .. "|r")
+    return out
+end
+
+function F.UpdateBuyout(live)
+    local q, Q, key = F.quick, ns.Quick, F.key
+    if not q or key == nil then return end
+    local rows = live and F.LiveRows() or nil
+    local target = Q.BoTarget(key, rows)
+    if not Typing(q.boInput) then
+        if target then q.boInput:SetAmount(target) else ClearMoney(q.boInput) end
+    end
+    local t = F.BuyoutTexts(Q.BoCalc(key, rows))
+    for _, r in ipairs(q.boRows) do r.value:SetText(t[r.key] or "") end
 end
 
 function F.BuyoutTip()
-    local info = F.key ~= nil and ns.Quick.BuyoutInfo(F.key, F.LiveRows()) or nil
+    local Q, key = ns.Quick, F.key
     local lines = { L.QUICK_TAB_BUYOUT, L.QUICK_BUYOUT_TIP }
-    if not info then return lines end
-    local Dec = ns.Settings.Dec
+    if key == nil then return lines end
+    local rows = F.LiveRows()
+    local c = Q.BoCalc(key, rows)
+    if c and c.qty > 0 then
+        lines[#lines + 1] = " "
+        lines[#lines + 1] = L.QUICK_BUYOUT_T_LIMIT:format(Money(c.limit))
+        lines[#lines + 1] = L.QUICK_BUYOUT_T_QTY:format(c.qty, Money(c.cost))
+        if Num(c.target) then
+            lines[#lines + 1] = L.QUICK_BUYOUT_T_TARGET:format(Money(c.target))
+            if c.targetSrc == "next" then lines[#lines + 1] = GREY .. L.QUICK_BO_NEXT .. "|r" end
+        end
+    end
+    -- was Broker selbst vorschlagen wuerde
+    local info = Q.BuyoutInfo(key, rows)
     lines[#lines + 1] = " "
-    if Num(info.limit) then lines[#lines + 1] = L.QUICK_BUYOUT_T_LIMIT:format(Money(info.limit)) end
-    if Num(info.qty) then lines[#lines + 1] = L.QUICK_BUYOUT_T_QTY:format(info.qty, Num(info.cost) and Money(info.cost) or "-") end
-    if Num(info.target) then lines[#lines + 1] = L.QUICK_BUYOUT_T_TARGET:format(Money(info.target)) end
+    if not info then
+        lines[#lines + 1] = GREY .. L.QUICK_BUYOUT_NONE .. "|r"
+        return lines
+    end
+    local Dec = ns.Settings.Dec
+    lines[#lines + 1] = L.QUICK_BO_SUG:format(Num(info.limit) and Money(info.limit) or "-", Num(info.target) and Money(info.target) or "-")
     if Num(info.gain) then lines[#lines + 1] = L.QUICK_BUYOUT_T_GAIN:format(Money(info.gain)) end
     if Num(info.perHour) then lines[#lines + 1] = L.QUICK_BUYOUT_T_SALES:format(Dec(info.perHour), Dec(info.perHour * 24)) end
-    if Num(info.hours) then lines[#lines + 1] = L.QUICK_BUYOUT_T_HOURS:format(Dec(info.hours)) end
     lines[#lines + 1] = GREY .. (info.src == "manager" and L.QUICK_BUYOUT_T_MGR or L.QUICK_BUYOUT_T_LIVE) .. "|r"
     return lines
 end
@@ -2504,6 +2593,7 @@ function F.ApplyTab(force)
     if not quick then
         for _, f in ipairs(q.limitParts) do f:Hide() end
         for _, f in ipairs(q.choiceParts) do f:Hide() end
+        for _, f in ipairs(q.boParts) do f:Hide() end
         q.layoutTab = nil
         return
     end
@@ -2511,9 +2601,15 @@ function F.ApplyTab(force)
     local tab = key ~= nil and Q.Tab(key) or "limit"
     local lim = tab == "limit"
     if lim and key ~= nil then Q.EnsureDefaults(key) end   -- ab 0.170: Vorgaben beim ersten Limitkauf
+    -- ab 0.198: der Aufkauf hat eigene Zeilen
+    local auf = lim and Q.IsAufkauf(key) or false
+    if auf then lim = false end
+    for _, f in ipairs(q.boParts) do f:SetShown(auf) end
+    if F.limitHint then F.limitHint:SetShown(auf) end
+    for _, f in ipairs({ q.unitLabel, q.unitValue, q.unitHover }) do f:SetShown(not auf) end
     for _, f in ipairs(q.limitParts) do f:SetShown(lim) end
     local glide = lim and Q.GlideOn(key) or false
-    F.limitInput:SetShown(lim and not glide)
+    F.limitInput:SetShown(auf or (lim and not glide))
     q.limitStd:SetShown(lim and not glide)
     q.margin:SetShown(glide)
     q.glideValue:SetShown(glide)
@@ -2527,11 +2623,15 @@ function F.ApplyTab(force)
     else q.trigValue:SetPoint("LEFT", q.trigSrc, "RIGHT", 8, 0) end
     -- ab 0.181: gleitet das Limit, steht Hoechstens darunter und alles Weitere rueckt tiefer
     local dy = glide and F.QUICK_CAP_DY or 0
-    local sig = tab .. ":" .. dy
+    local slot = auf and "buyout" or tab
+    local sig = slot .. ":" .. dy
     if q.layoutTab == sig and not force then return end
     q.layoutTab = sig
-    local rows = F.QUICK_TAB_ROWS[tab]
+    local rows = F.QUICK_TAB_ROWS[slot]
     MoveLabel(F.qtyLabel, rows.qty + dy, F.QUICK_X)
+    F.limitInput:ClearAllPoints()   -- ab 0.198: im Aufkauf ohne Auswahlliste davor
+    if auf then F.limitInput:SetPoint("LEFT", q.boLimLabel, "LEFT", F.QUICK_FIELD_X / 0.8, 0)
+    else F.limitInput:SetPoint("LEFT", q.limSrc, "RIGHT", 4 / 0.8, 0) end
     MoveLabel(q.unitLabel, rows.unit + dy, F.QUICK_X)
     MoveLabel(q.maxLabel, rows.max + dy, F.QUICK_X)
     if rows.band then MoveLabel(q.bandLabel, rows.band + dy, F.QUICK_X) end
@@ -2664,7 +2764,7 @@ function F.UpdateQuick(d, live)
     On(q.post, canPost and true or false)
     -- ab 0.168: Tab, Limit (Fest oder Richtpreis) und Ausloeser
     F.ApplyTab()
-    local lim = key ~= nil and Q.Tab(key) == "limit"
+    local lim = key ~= nil and Q.Slot(key) == "limit"
     local glideOn = lim and Q.GlideOn(key)
     MoneyEnabled(F.limitInput, true)
     if F.limitInput.SetAlpha then F.limitInput:SetAlpha(1) end
@@ -2690,16 +2790,8 @@ function F.UpdateQuick(d, live)
         if cv then q.capInput:SetAmount(cv) else ClearMoney(q.capInput) end
     end
     q.capValue:SetText(glideOn and F.CapValueText(key, live) or "")
-    -- ab 0.177: im Aufkauf heisst die Zeile Aufkauf. Nach dem Sprung aus Chancen gilt erst die Chance des Managers,
-    -- mit den ersten Live-Stufen rechnet Broker das Limit neu.
-    local auf = lim and Q.IsAufkauf(key)
-    if auf and Q.pendingAufkauf == key then
-        local info = Q.BuyoutInfo(key, live and F.LiveRows() or nil)
-        if live then Q.pendingAufkauf = nil end
-        if info and Num(info.limit) and F.ManualLimit(key) ~= math.floor(info.limit) then F.SetLimit(info.limit) end
-    end
-    if q.bandLabel.SetText then q.bandLabel:SetText(auf and L.QUICK_BUYOUT_L or L.QUICK_BAND_L) end
-    q.bandValue:SetText(lim and (auf and F.BuyoutRowText(live, key) or F.BandRowText(live, key)) or "")
+    q.bandValue:SetText(lim and F.BandRowText(live, key) or "")
+    if F.InAufkauf() then F.UpdateBuyout(live) end   -- ab 0.198
     q.baitNote:SetText(lim and F.BaitNoteText(key) or "")
     F.SyncMinQty(key)
     -- ab 0.167: Teilkauf
@@ -2887,6 +2979,8 @@ function F.UpdateQuickChart(limit)
     if not show then F.chartN = nil; return end
     local stamp = "q:" .. tostring(key) .. ":" .. h.n .. ":" .. tostring(limit) .. ":" .. minutes .. ":" .. #(Q.baits[key] or {}) .. ":" .. tostring(glide) .. ":" .. tostring(std)
         .. ":" .. tostring(mod.db.quickChartPad) .. ":" .. tostring(kind)
+    local up = Q.IsAufkauf(key) and Q.BoTarget(key, rows) or nil   -- ab 0.198: Zielpreis des Aufkaufs in Gruen
+    stamp = stamp .. ":" .. tostring(up)
     if F.chartN == stamp then return end
     local n, under, mins, own, other, dips = Q.ChartSeries(key, limit, minutes)
     if not n then F.chartN = nil; return end
@@ -2900,6 +2994,7 @@ function F.UpdateQuickChart(limit)
     -- ab 0.131: der Preis bestimmt die Aufloesung. Kaufen bis weit unter dem Preis stauchte die Linie, jetzt steht es
     -- dann gestrichelt am unteren Rand (Kern API 28, fit = false).
     if Num(std) and std > 0 then series[#series + 1] = { key = "limit", kind = "hline", value = std, color = C.limit, fit = false } end
+    if Num(up) then series[#series + 1] = { key = "target", kind = "hline", value = up, color = C.target, fit = false } end
     -- ab 0.140 Vorschlag, ab 0.143 Gleitend als graue gestrichelte Linie (bestimmt die Achse nicht mit)
     if Num(glide) then series[#series + 1] = { key = "suggest", kind = "hline", value = glide, color = C.limit, dash = 4, fit = false } end
     -- ab 0.167 (Board KarloDerBaer 27.11.2026): fester Bereich mit Preislinie, Limit und (wenn an) Gleitend, dazu etwas
@@ -2909,6 +3004,7 @@ function F.UpdateQuickChart(limit)
     for i = 1, n do Add(mins[i]) end
     Add(std)
     Add(glide)
+    Add(up)
     local a, b = F.AxisRange(lo, hi, tonumber(mod.db.quickChartPad) or 10)
     if F.chart.SetRange then F.chart:SetRange("left", a, b) end
     ns.Radar.Perf("diagramm", function() F.chart:SetData(n, series); F.chart:Draw() end)
@@ -2977,6 +3073,7 @@ function F.Update()
         if ns.Quick.Tab(key) == "limit" then ns.Quick.EnsureDefaults(key) end
         ns.Quick.EnsureFixStart(key)
     end
+    if has and ns.Quick.On() then ns.Quick.BoStart(key) end   -- ab 0.198: Vorschlag im Aufkauf
     if has and live and ns.Quick.On() then
         -- ab 0.143 ohne Vorgabe fuer Kaufen bis (Q.EnsureLimit ruht): ohne Haken kauft Broker normal
         -- ab 0.133 ohne Limit pro Kauf (Q.EnsureGold): die Goldreserve begrenzt jeden Kauf

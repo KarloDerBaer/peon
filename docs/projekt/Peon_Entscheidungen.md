@@ -3,6 +3,15 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 23.12.2026: Eigene Werte je Einkaufstab, Aufkauf mit Zielpreis (Broker 0.198.0, Ledger 0.23.1)
+
+- **Jeder Tab hat eigene Werte** (KarloDerBaer): Limitkauf, Direktkauf und Aufkauf überschreiben sich nicht mehr. Beobachten, Glocke und Lockpreis rechnen mit dem Limitkauf (Claude).
+- **Goldreserve und Teilkauf nur im Limitkauf** (KarloDerBaer): Ersetzt die Regel vom 13.12.2026, nach der die Goldreserve auch im Direktkauf galt.
+- **Aufkauf mit Kaufen bis und Zielpreis** (KarloDerBaer): Die Rechnung steht immer da, auch bei Verlust. Brokers Vorschlag füllt nur vor und bleibt danach stehen, damit sich vor dem Klick nichts verschiebt (Claude).
+- **Rechtsklick auf ein Angebot setzt den Zielpreis** (KarloDerBaer): Den Vorschlag holt dafür ein eigener Knopf zurück (Claude).
+- **Gesamtpreis nur mit dem, was da ist** (KarloDerBaer): Fehlt etwas zur Max. Menge, steht es in der zweiten Zeile.
+- **Sperre am Verkaufsfenster höchstens 10 Sekunden** (Claude): Bleibt der Gegenstand in Blizzards Fenster hängen, soll das Einkaufen nicht dauerhaft ohne Preise sein. Dafür kann der Fehler dann noch einmal auftreten.
+
 ## 18.12.2026: Mausrad und Steine für Schurken (ClassBuddy 0.8.0)
 
 - **Mausrad statt Mausklick** (KarloDerBaer): Rad runter Taschendiebstahl, Rad hoch Kopfnuss, Zoom in dieser Zeit mit Strg + Mausrad. Ein eigener Farmmodus entfällt.

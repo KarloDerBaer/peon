@@ -25,6 +25,13 @@ local function Num(v) return type(v) == "number" and not Peon.IsSecret(v) end
 function A.Query()
     local ah = AHApi()
     if not AHOpen() or not ah.QueryOwnedAuctions then return false end
+    if ns.SellFrameBlocks and ns.SellFrameBlocks() then   -- ab 0.198: gleich noch einmal
+        if C_Timer and not A.queryWait then
+            A.queryWait = true
+            C_Timer.After(1, function() A.queryWait = nil; mod:Call("Eigene Auktionen", A.Query) end)
+        end
+        return false
+    end
     local ok = pcall(ah.QueryOwnedAuctions, {})
     mod:Dbg("Eigene Auktionen abgefragt: " .. tostring(ok))
     return ok

@@ -2,6 +2,25 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.198.0
+
+Kurz: Limitkauf, Direktkauf und Aufkauf haben jetzt jeweils eigene Werte. Eine Änderung in einem Tab ändert die anderen nicht mehr.
+Kurz: Im Aufkauf gibst du Kaufen bis und Zielpreis an und siehst sofort Erlös, Gewinn oder Verlust, den Preis ohne Verlust und wie lange der Verkauf etwa dauert.
+Kurz: Klick im Aufkauf auf ein Angebot: Linksklick setzt Kaufen bis, Rechtsklick den Zielpreis.
+Kurz: Der Gesamtpreis zeigt, was wirklich zu haben ist, zum Beispiel „30 von max. 900 vorhanden“.
+Kurz: Goldreserve und Teilkauf gelten nur noch im Limitkauf.
+Kurz: Ein Lua-Fehler in Blizzards Verkaufsfenster nach dem Einstellen sollte deutlich seltener auftreten.
+
+- 0.198.0 (23.12.2026, Obsidian-Canvas Broker, KarloDerBaer):
+  - **Geändert, eigene Werte je Tab** (`Quick.Slot`): Alle drei Tabs teilten sich die Menge, und der Aufkauf überschrieb Limit, Quelle, Auslöser und Max. Menge des Limitkaufs. Jetzt hat der Direktkauf eine eigene Menge (`qdqty`) und der Aufkauf eigene Werte (`qbolim`, `qboup`, `qboqty`). Eine alte gemeinsame Menge geht einmalig an den zuletzt offenen Tab (`Watch.SplitQty`). Beobachten, Glocke und Lockpreis rechnen immer mit den Werten des Limitkaufs.
+  - **Geändert, nur im Limitkauf:** Goldreserve, Smart-Teilkauf und die Bereiche Lockangebot und Mehr Einstellungen. Direktkauf und Aufkauf dürfen das ganze Gold ausgeben, ist es zu wenig, steht dort „Begrenzt durch dein Gold“.
+  - **Neu, Aufkauf mit Zielpreis:** Felder Kaufen bis und Zielpreis, darunter Erlös nach Gebühr, Gewinn oder Verlust, Ohne Verlust und Verkauft in (`Quick.BoCalc`). Ohne eigenen Zielpreis gilt die nächste Preisstufe. Der Zielpreis ist im Diagramm grün eingezeichnet. Quelle des Limits, Auslöser und Min. Menge gibt es dort nicht mehr.
+  - **Neu, Rechtsklick auf ein Angebot setzt im Aufkauf den Zielpreis.** Den berechneten Vorschlag holt jetzt der Knopf neben Kaufen bis zurück. Der Vorschlag wird einmal beim Öffnen gerechnet und ändert sich danach nicht von selbst.
+  - **Geändert, Gesamtpreis:** Es zählt die Menge, die wirklich angeboten wird, nicht mehr Max. Menge mal Limit.
+  - **Behoben, Gleitend ging verloren:** Eine Änderung im Direktkauf hat bei beobachteten Gegenständen das gleitende Limit ausgeschaltet.
+  - **Behoben, Fehler in Blizzards Verkaufsfenster** (`attempt to compare nil with number`): Blizzard vergleicht dort das Gold mit der Einstellgebühr, und die fehlte. Seit 0.178.1 prüfte Broker nur die Menge. Jetzt wartet er auch auf die Gebühr, höchstens 10 Sekunden am Stück, und auch vor der Abfrage der eigenen Auktionen. Bei Käufen und Abfragen von Blizzard oder anderen Addons kann der Fehler weiter vorkommen.
+  - Tests: `test_broker.lua` (Werte je Tab, Rechnung mit Verlust, Klicks, Goldreserve, Vorschlag, Speichern, Übernahme der alten Menge, Sperre mit Gebühr und Obergrenze).
+
 ## 0.197.1
 
 Kurz: Der Hinweis „Noch keine Rezepte“ im Reiter Listen bleibt jetzt in seiner Spalte.

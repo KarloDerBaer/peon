@@ -38,6 +38,7 @@ Wt.SKIP = { u = true, t = true, lim = true, pct = true, up = true, hit = true, u
             qtab = true, qtrig = true, qtrigPct = true, qtrigFix = true,   -- ab 0.168: Tab und Ausloeser, nur im Spiel
             qbait = true, qbaitPct = true, qbaitFix = true,   -- ab 0.174: Lockpreis, nur im Spiel
             lon = true, don = true,   -- ab 0.177: Listen Limitkauf und Direktkauf, nur im Spiel
+            qdqty = true, qbolim = true, qboup = true, qboqty = true,   -- ab 0.198: Menge Direktkauf, Werte des Aufkaufs, nur im Spiel
             qcap = true }   -- ab 0.181: Hoechstens fuer das gleitende Limit, nur im Spiel
 -- ab 0.91 (Fehlerberichte 20 und 21): Warnton je Richtung, einstellbar fuer alle (watchSoundDown, watchSoundUp, dazu
 -- Chatnachricht watchChatDown, watchChatUp) und je Gegenstand (sDown, sUp: Ton oder "off", nil = wie eingestellt).
@@ -390,6 +391,31 @@ function Wt.SetQuickCap(key, cap)
     if not w or not Num(cap) then return false end
     w.qcap = cap > 0 and math.floor(cap) or nil
     return true
+end
+
+-- ab 0.198: Menge des Direktkaufs und Werte des Tabs Aufkauf (Kaufen bis, Zielpreis, Max. Menge). nil laesst den Wert
+-- stehen, 0 leert Preise (Menge 0 = Alle).
+function Wt.SetQuickSplit(key, dqty, limit, target, qty)
+    local w = Wt.Store()[key]
+    if not w then return false end
+    if Num(dqty) and dqty >= 0 then w.qdqty = math.floor(dqty) end
+    if Num(limit) then w.qbolim = limit > 0 and math.floor(limit) or nil end
+    if Num(target) then w.qboup = target > 0 and math.floor(target) or nil end
+    if Num(qty) and qty >= 0 then w.qboqty = math.floor(qty) end
+    return true
+end
+
+-- Einmal: Bis 0.197 teilten sich Limitkauf und Direktkauf eine Menge (qqty). Steht der Gegenstand zuletzt im
+-- Direktkauf, gehoert sie dorthin, der Limitkauf beginnt wieder bei Alle.
+function Wt.SplitQty(acc)
+    if acc.qtySplit198 then return end
+    acc.qtySplit198 = true
+    for _, w in pairs(type(acc.watch) == "table" and acc.watch or {}) do
+        if type(w) == "table" and Num(w.qqty) and w.qdqty == nil
+            and (w.qtab == "direct" or (w.qtab == nil and w.lon == false and w.don == true)) then
+            w.qdqty, w.qqty = w.qqty, nil
+        end
+    end
 end
 
 function Wt.SetQuickBait(key, src, pct, fix)
