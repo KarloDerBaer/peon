@@ -369,7 +369,7 @@ end
 
 function B.OnStockChanged(mail)
     if not B.SettleWays(mail) then return end
-    if B.view and B.Shown and B.Shown() then B.Refresh() else B.UpdateBadge(); if ns.Side then ns.Side.Refresh() end end
+    if B.view and B.Shown and B.Shown() then B.Refresh() else B.UpdateBadge() end
 end
 
 -- Was noch fehlt: Brauche minus Vorrat minus unterwegs (nil ohne Brauche)
@@ -433,7 +433,7 @@ function B.OnPurchase(id, qty, pre)
         left, booked = left - n, booked + n
     end
     if booked > 0 then
-        if B.view then B.Refresh() else B.UpdateBadge(); if ns.Side then ns.Side.Refresh() end end
+        if B.view then B.Refresh() else B.UpdateBadge() end
     end
     return booked
 end
@@ -775,22 +775,23 @@ end
 
 -- Was ein Klick kaufen wuerde: { qty, cost, commodity, auctionID, price }, nil ohne Abfrage. Ab 0.189 ohne Preisgrenze:
 -- die guenstigsten Angebote bis need (Vorgabe: was der Zeile fehlt), Einzelstuecke eine Auktion je Klick.
-function B.OrderPlan(row, need)
+-- limit (ab 0.199, normale Listen): nur Angebote bis zu diesem Preis
+function B.OrderPlan(row, need, limit)
     if not (row and row.key) then return nil end
     local live = B.live[row.key]
     if not live then return nil end
     need = need or row.need or 0
-    local plan = { qty = 0, cost = 0, commodity = live.commodity }
+    local plan = { qty = 0, cost = 0, commodity = live.commodity, limit = limit }
     if need <= 0 then return plan end
     if live.commodity then
         local left = need
         for _, r in ipairs(live.rows) do
             local q = math.min(left, r.qty - math.min(r.own or 0, r.qty))
-            if q > 0 then plan.qty, plan.cost, left = plan.qty + q, plan.cost + q * r.price, left - q end
+            if q > 0 and (not limit or r.price <= limit) then plan.qty, plan.cost, left = plan.qty + q, plan.cost + q * r.price, left - q end
         end
     else
         for _, r in ipairs(live.rows) do
-            if r.ids and r.ids[1] and (r.qty - math.min(r.own or 0, r.qty)) > 0 then
+            if r.ids and r.ids[1] and (r.qty - math.min(r.own or 0, r.qty)) > 0 and (not limit or r.price <= limit) then
                 plan.auctionID, plan.price, plan.qty, plan.cost = r.ids[1], r.price, 1, r.price
                 break
             end
@@ -833,6 +834,39 @@ function B.BuyCell(r)
     local p = r.plan
     if p and p.qty > 0 then return GOLD .. L.ORD_CELL_BUY:format(p.qty, Money(p.cost)) .. "|r", "buy", L.ORD_BTN_BUY_S end   -- ab 0.192 ohne Preis
     return GREY .. L.ORD_CELL_NONE .. "|r", "ask"
+end
+
+-- ab 0.199 (KarloDerBaer 23.12.2026): direkt kaufen auch in den normalen Listen, wie in den Rezepten. Ein Klick kauft,
+-- was fehlt (ohne Brauche 1 Stueck), aber nie ueber dem Hoechstpreis, wenn es einen gibt.
+function B.ListPlan(r) return B.OrderPlan(r, r.need or 1, r.limit) end
+
+-- Text, Handlung und Knopf der Spalte Kaufen in einer normalen Liste
+function B.ListCell(r)
+    if r.need == 0 then return GREY .. L.ORD_CELL_DONE .. "|r" end
+    if r.bestVendor then return "" end   -- der Haendler steht schon bei Guenstigstes
+    if not B.live[r.key] then return GREY .. L.ORD_CELL_ASK .. "|r", "ask", L.ORD_CELL_ASK end
+    if r.plan and r.plan.qty > 0 then return GREY .. L.ORD_BTN_BUY_S .. "|r", "buy", L.ORD_BTN_BUY_S end
+    if r.cheapest then return GREY .. L.BUY_CELL_OVER .. "|r" end
+    return GREY .. L.ORD_CELL_NONE .. "|r", "ask"
+end
+
+-- Knopf Alle kaufen: jeder Klick kauft den naechsten Gegenstand der offenen Liste, dem noch etwas fehlt (von oben nach
+-- unten). Eintraege ohne Brauche bleiben aussen vor.
+function B.BuyAll()
+    if B.OrdersOn() or not B.listTable then return false end
+    if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
+    for _, r in ipairs(B.listTable:GetItems()) do
+        if (r.need or 0) > 0 then
+            if r.act == "ask" and not B.live[r.key] then
+                B.AskRow(r)
+                mod:Print(L.ORD_ASKING)
+                return false
+            end
+            if r.act == "buy" then return B.BuyRow(r) end
+        end
+    end
+    mod:Print(L.BUY_NOTHING)
+    return false
 end
 
 -- Knopf der Rezeptzeile: Gesamtpreis aller noch fehlenden Zutaten (zum Kaufen, nicht vom Haendler). Fehlt eine
@@ -891,11 +925,12 @@ end
 -- Eine Zeile kaufen (Knopf in der Spalte Kaufen). plan = anderer Plan (Rest bei Twinks), pre = schon bestaetigt
 -- ab 0.191: eine Herstellen-Zeile nur mit festem Plan aus der Rueckfrage (B.AskCraftBuy)
 function B.BuyRow(r, plan, pre)
-    if not (r and r.kind == "mat") or (r.how == "craft" and not (plan and pre)) then return false end
+    if not r or (r.kind ~= nil and r.kind ~= "mat") or (r.how == "craft" and not (plan and pre)) then return false end
     if not AHOpen() then mod:Print(L.ORD_NEED_AH); return false end
     B.selected = r
     if B.itemList then B.itemList:Select(r) end
     if not B.live[r.key] then B.Select(r); mod:Print(L.ORD_ASKING); return false end
+    if r.kind == nil then plan = B.ListPlan(r) end   -- ab 0.199: Zeile einer normalen Liste
     B.Buy(plan, pre)
     return B.buying ~= nil
 end
@@ -980,6 +1015,8 @@ function B.ListRows(list)
         -- ab 0.136: Guenstigstes mit Hinweis Haendler, wenn ein Haendler guenstiger ist
         r.best, r.bestVendor = cheapest, false
         if r.vendorP and (not cheapest or r.vendorP < cheapest) then r.best, r.bestVendor = r.vendorP, true end
+        r.plan = B.ListPlan(r)   -- ab 0.199
+        r.cell, r.act, r.btn = B.ListCell(r)
         rows[#rows + 1] = r
     end
     return rows
@@ -1619,7 +1656,6 @@ end
 -- Anzeige
 ---------------------------------------------------------------------------
 function B.Refresh()
-    if ns.Side and ns.Side.Tab() == "list" then ns.Side.Refresh() end   -- ab 0.137 (U5)
     if not B.view then return end
     local names = {}
     -- ab 0.192 (Nach Rezept 3): die Rezepte stehen in einer eigenen Liste unter den Listen
@@ -1716,6 +1752,14 @@ function B.UpdateView()
         hint = cur and L.BUY_BAR_HINT or nil
     end
     if B.barHint then B.barHint:SetText(hint or ""); B.barHint:SetShown(hint ~= nil) end
+    if B.allBtn then   -- ab 0.199
+        local can = false
+        if not orders and AHOpen() then
+            for _, r in ipairs(B.listTable:GetItems()) do if r.act and (r.need or 0) > 0 then can = true end end
+        end
+        B.allBtn:SetShown(not orders)
+        if can then B.allBtn:Enable() else B.allBtn:Disable() end
+    end
     B.StartTick()   -- ab 0.140: laufende Abfrage statt Knopf
     if B.run then B.listStatus:SetText(GREY .. L.BUY_SEARCHING:format(B.run.i, #B.run.rows) .. "|r")
     else B.listStatus:SetText("") end
@@ -1917,8 +1961,9 @@ end
 
 -- Ueber der Spalte x? Die Tabelle meldet nur die Zeile, darum ueber den Spaltenkopf (wie Beobachten)
 B.DEL_COL = 6
-B.BUY_COL = 5   -- ab 0.185: Spalte Guenstigstes, in Nach Rezept Kaufen
-B.LIMIT_COL = 4   -- ab 0.189: Spalte Hoechstpreis, in Nach Rezept Status
+B.BUY_COL = 5   -- ab 0.185: Spalte Kaufen in Nach Rezept, ab 0.199 auch in den Listen
+B.LIMIT_COL = 3   -- Spalte Hoechstpreis der Listen (ab 0.199 ohne eigene Spalte Brauche)
+B.BEST_COL = 4    -- ab 0.199: Spalte Guenstigstes der Listen
 B.FOLD_W = 44   -- ab 0.189: Symbol und Plus oder Minus vorn in der Rezeptzeile klappen auf und zu
 function B.OverDelete() return B.OverColumn(B.DEL_COL) end
 function B.OverColumn(col, width)
@@ -2055,7 +2100,7 @@ function B.RowTooltip(row, r)
         end
         -- ab 0.192: der Knopf traegt keinen Preis mehr, der Tooltip sagt, was ein Klick kauft und wie der Preis steht
         if r.kind == "mat" and r.status then GT:AddLine(L.ORD_TIP_STATUS:format(B.StatusText(r.status)), 0.85, 0.85, 0.85, true) end
-        if r.kind == "mat" and r.act == "buy" and r.plan and r.plan.qty > 0 then
+        if r.act == "buy" and r.plan and r.plan.qty > 0 then
             GT:AddLine(L.ORD_TIP_BUYS:format(r.plan.qty, Money(r.plan.cost)), 1, 0.82, 0, true)
         end
         if Num(r.way) and r.way > 0 then
@@ -2158,7 +2203,11 @@ function B.Build(c)
     UI.SetTooltip(B.searchBox, { L.BUY_ADD_TITLE, L.BUY_ADD_TIP })
     -- ab 0.140 ohne Knopf "Liste durchsuchen" (B.Tick fragt reihum ab), der Stand steht oben rechts
     B.listStatus = UI.Text(c, "small", "")
-    B.listStatus:SetPoint("TOPRIGHT", -4, -10)
+    -- ab 0.199: Knopf Alle kaufen fuer die offene Liste, bei Rezepten steht er im Bereich Rezept
+    B.allBtn = UI.Button(c, L.ORD_BTN_ALL_S, 110, function() mod:Call("Einkaufen", B.BuyAll) end, "gold")
+    B.allBtn:SetPoint("TOPRIGHT", -4, -4)
+    UI.SetTooltip(B.allBtn, { L.ORD_BTN_ALL_S, L.BUY_ALL_TIP })
+    B.listStatus:SetPoint("RIGHT", B.allBtn, "LEFT", -8, 0)
 
     -- ab 0.192 (Nach Rezept 3, KarloDerBaer 17.12.2026): links oben die Listen (4 Zeilen), darunter die Rezepte.
     -- Rechts bei einem Rezept oben der Bereich Rezept, darunter die Zutaten, unten die Einstellungen der Zeile.
@@ -2326,23 +2375,27 @@ function B.Build(c)
                   if r.done then return 0.5, 0.5, 0.5 end
                   return UI.QualityColor(r.quality or 1)
               end },
-            { key = "wish", title = L.BUY_COL_WISH, width = 64, align = "RIGHT",
-              format = function(v, r) return B.Dim(v and tostring(v) or "–", r) end },
-            { key = "need", title = L.BUY_COL_NEED, width = 60, align = "RIGHT",
+            -- ab 0.199: Brauche und Fehlt zusammen wie bei den Rezepten, das schafft Platz fuer den Knopf Kaufen
+            { key = "need", title = L.BUY_COL_NEED, width = 76, align = "RIGHT",
               format = function(v, r)
                   if v == nil then return "–" end
-                  local t = tostring(v) .. ((Num(r.way) and r.way > 0) and ("|cff66bbff+|r") or "")
-                  return v == 0 and (GREY .. "0|r") or t
+                  local t = L.ORD_NEED_OF:format(v, r.wish or 0) .. ((Num(r.way) and r.way > 0) and "|cff66bbff+|r" or "")
+                  return v == 0 and (GREY .. t .. "|r") or t
               end },
-            { key = "limit", title = L.BUY_COL_LIMIT, width = 100, align = "RIGHT",
+            { key = "limit", title = L.BUY_COL_LIMIT, width = 88, align = "RIGHT",
               format = function(v, r) return B.Dim(v and Money(v) or "–", r) end },
-            { key = "best", title = L.BUY_COL_BEST, width = 130, align = "RIGHT",
+            { key = "best", title = L.BUY_COL_BEST, width = 116, align = "RIGHT",
               format = function(v, r)
                   if not v then return "–" end
                   if r.bestVendor then return "|cff66bbff" .. L.BUY_VENDOR_HINT .. "|r " .. Money(v) end
                   return B.Dim(Money(v), r, not r.live)
               end,
               sort = function(r) return r.best or math.huge end },
+            -- ab 0.199: Knopf Kaufen oder Abfragen wie bei den Rezepten, gesperrt ausserhalb des Auktionshauses
+            { key = "cell", title = "", width = 84, align = "CENTER", nosort = true,
+              format = function(v) return v or "" end,
+              button = function(r) if r and r.act and r.btn then return r.btn, AHOpen() end end,
+              onButton = function(r) if r then B.clickKey = nil; mod:Call("Einkaufen", B.OrderAct, r) end end },
             { key = "del", title = "", width = 30, align = "CENTER", nosort = true,
               format = function() return B.DEL_ICON end },
         },

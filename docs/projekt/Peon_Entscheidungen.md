@@ -3,6 +3,14 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 23.12.2026: Beobachtungsliste für den Aufkauf, Kaufen in den Listen (Broker 0.199.0)
+
+- **Seitenleiste mit Limit, Direkt und Aufkauf, ohne Einkaufsliste** (KarloDerBaer): Die Leiste darf dafür breiter sein.
+- **Eigene Beobachtungsliste für den Aufkauf** (KarloDerBaer): mit Kaufen bis, Zielpreis und möglichem Gewinn. Ist gerade nichts bis Kaufen bis zu haben, steht der Gewinn je Stück da, sonst wäre die Spalte meist leer (Claude).
+- **Kein Preisalarm aus der Liste Aufkauf** (Claude): Der Alarm rechnet mit dem Limit des Limitkaufs, das dort nicht gilt.
+- **Direkt kaufen in den normalen Listen wie bei den Rezepten** (KarloDerBaer): Anders als dort gilt der Höchstpreis, weil ihn hier jede Zeile zeigt (Claude).
+- **Brauche und Fehlt in einer Spalte** (Claude): Sonst wäre für den Knopf kein Platz.
+
 ## 23.12.2026: Kleinere Datenbank, Gegenseite nur kurz (Manager 0.66.0)
 
 - **Haus der anderen Fraktion nur 14 Tage Preise** (KarloDerBaer): Der Markttausch braucht nur frische Zahlen. Gemessen wurde vorher, ob lange Preise der Horde das neutrale Haus ankündigen. Sie sagen nicht mehr voraus als die der Allianz, deshalb keine eigene Anzeige.

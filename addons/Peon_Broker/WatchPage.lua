@@ -46,9 +46,11 @@ local function BuyoutOn() return ns.Quick ~= nil and ns.Quick.BuyoutOn ~= nil an
 function P.Tab() return "all" end
 
 -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Unterreiter Limitkauf und Direktkauf (watchList), je eine eigene Liste
-function P.List() return mod.db.watchList == "direct" and "direct" or "limit" end
+-- ab 0.199 (KarloDerBaer 23.12.2026): dritter Unterreiter Aufkauf mit eigener Tabelle (P.BoColumns)
+function P.List() return ns.Watch.ListOf(mod.db.watchList) end
+function P.Table() return P.List() == "buyout" and P.boTable or P.list end
 function P.SelectList(key)
-    mod.db.watchList = key == "direct" and "direct" or "limit"
+    mod.db.watchList = ns.Watch.ListOf(key)
     P.selected = nil
     P.Refresh()
 end
@@ -146,7 +148,7 @@ end
 -- Ueber welcher Symbolspalte steht die Maus? "Down" oder nil. Die Tabelle meldet nur die Zeile, darum ueber
 -- die Spaltenkoepfe.
 function P.OverBell()
-    if not GetCursorPosition then return nil end
+    if not GetCursorPosition or P.List() == "buyout" then return nil end
     for dir, i in pairs(P.BELL_COL) do
         local h = P.list and P.list.heads and P.list.heads[i]
         local left, right = h and h.GetLeft and h:GetLeft(), h and h.GetRight and h:GetRight()
@@ -190,13 +192,21 @@ function P.Rows(list)
     local rows, Wt = {}, ns.Watch
     list = list or P.List()
     for key, w in pairs(Wt.Store()) do
-        if list == "all" or Wt.In(key, list) then rows[#rows + 1] = P.Row(key, w) end
+        if list == "all" or Wt.In(key, list) then
+            local r = P.Row(key, w)
+            if list == "buyout" then
+                r.bo = ns.Quick.BoList(key) or {}
+                r.boLimit, r.boTarget, r.boGain = r.bo.limit, r.bo.target, r.bo.gain or r.bo.unit
+                r.advice = nil   -- der Rat gehoert zum Limitkauf
+            end
+            rows[#rows + 1] = r
+        end
     end
     return rows
 end
 
 function P.Row(key, w)
-    local D = ns.Data
+    local D, Wt = ns.Data, ns.Watch
     local e = D.Lookup(key)
     local r = {
         key = key, name = w.name or D.ItemName(key, e) or tostring(key), quality = w.q or (type(e) == "table" and e.ql) or nil,
@@ -206,7 +216,8 @@ function P.Row(key, w)
         muteDown = w.muteDown == true,
         neutral = w.ton == true,
     }
-    r.limit, r.trig, r.kind = P.Limit(key, w, e)
+    -- ab 0.199: nur im Aufkauf beobachtet, dann gibt es weder Band noch Rat
+    if Wt.OnlyBuyout(key) then r.kind = "buyout" else r.limit, r.trig, r.kind = P.Limit(key, w, e) end
     r.band = r.trig or r.limit   -- ab 0.169: Sortierung der Spalte Band
     if r.price and r.trig and r.price <= r.trig then r.advice = "buy" end   -- ab 0.169 ab dem Ausloeser
     -- Zielpreis nur mit eingeschaltetem Aufkauf (ruht sonst, Konzept 6.2)
@@ -299,12 +310,32 @@ function P.Columns()
     }
 end
 
+-- ab 0.199: Spalten der Liste Aufkauf. Gewinn wie im Einkaufen nach Gebuehr, grau je Stueck, wenn gerade nichts bis
+-- Kaufen bis angeboten wird
+function P.BoColumns()
+    local UI = Peon.UI
+    local function Price(v) return Num(v) and Money(v) or (GREY .. "-|r") end
+    return {
+        { key = "name", title = L.COL_ITEM, sort = function(r) return W.Lower(r.name) end,
+          color = function(r) return UI.QualityColor(r.quality or 1) end },
+        { key = "price", title = L.QC_COL_MIN, width = 110, align = "RIGHT", format = Price },
+        { key = "boLimit", title = L.FOCUS_R_LIMIT, width = 110, align = "RIGHT", format = Price },
+        { key = "boTarget", title = L.FOCUS_R_TARGET, width = 110, align = "RIGHT", format = Price },
+        { key = "boGain", title = L.WATCH_COL_GAIN, width = 160, align = "RIGHT",
+          format = function(_, r) return ns.Focus.BoGainText(r and r.bo) end,
+          sort = function(r) return r.boGain or -math.huge end },
+        { key = "del", title = "", width = 30, align = "CENTER", nosort = true, format = function() return P.DEL_ICON end },
+    }
+end
+
 P.DEL_COL = 8
+P.BO_DEL_COL = 6
 P.DEL_ICON = "|TInterface\\Buttons\\UI-GroupLoot-Pass-Up:14:14|t"
 -- Ueber der Loeschspalte? Die Tabelle meldet nur die Zeile, darum ueber den Spaltenkopf (wie die Glocke)
 function P.OverDelete()
     if not GetCursorPosition then return false end
-    local h = P.list and P.list.heads and P.list.heads[P.DEL_COL]
+    local t = P.Table()
+    local h = t and t.heads and t.heads[t == P.boTable and P.BO_DEL_COL or P.DEL_COL]
     local left, right = h and h.GetLeft and h:GetLeft(), h and h.GetRight and h:GetRight()
     local scale = h and h.GetEffectiveScale and h:GetEffectiveScale() or 1
     local x = GetCursorPosition()
@@ -342,7 +373,7 @@ function P.Build(c)
     lp:SetPoint("BOTTOMRIGHT", 0, 34)
     P.panel = lp
     P.days = ns.QuickStats.Days()
-    local list = UI.Table(lp, {
+    local opts = {
         columns = P.Columns(),
         sortKey = "name", icon = true, empty = L.WATCH_EMPTY,
         rowBg = function(r)   -- ab 0.83: kurz aufleuchten bei neuem Rat (Kern API 19)
@@ -371,7 +402,10 @@ function P.Build(c)
                 P.clickKey = nil
                 -- ab 0.135 im Einkaufen, mit eingeschaltetem Aufkauf im zuletzt gespeicherten Modus
                 local mode = BuyoutOn() and ns.Watch.Mode(r.key) or "quick"
-                mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "watch", mode = mode })
+                -- ab 0.199 im Tab dieser Liste, im Aufkauf mit den eigenen Preisen
+                local tab = (mode == "quick" or P.List() == "buyout") and P.List() or nil
+                if tab == "buyout" then mode = "quick" end
+                mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "watch", mode = mode, tab = tab, own = true })
                 return
             end
             P.clickKey, P.clickT = r.key, now
@@ -395,11 +429,22 @@ function P.Build(c)
             end
             P.RowTooltip(row, r)
         end,
-    })
+    }
+    local list = UI.Table(lp, opts)
     function list:GetItems() return self.items end
     P.list = list
+    -- ab 0.199: Liste Aufkauf, gleiche Klicks, eigene Spalten
+    local bp = UI.Panel(c, "list", true)
+    bp:SetPoint("TOPLEFT", lp, "TOPLEFT", 0, 0)
+    bp:SetPoint("BOTTOMRIGHT", lp, "BOTTOMRIGHT", 0, 0)
+    P.boPanel = bp
+    local bopts = {}
+    for k, v in pairs(opts) do bopts[k] = v end
+    bopts.columns, bopts.empty = P.BoColumns(), L.WATCH_EMPTY_BO
+    P.boTable = UI.Table(bp, bopts)
+    function P.boTable:GetItems() return self.items end
     -- ab 0.177: Unterreiter Limitkauf und Direktkauf ueber der Liste
-    P.tabs = UI.TopTabs(c, { { "limit", L.QUICK_TAB_LIMIT }, { "direct", L.QUICK_TAB_DIRECT } }, function(key) mod:Call("Beobachten", P.SelectList, key) end)
+    P.tabs = UI.TopTabs(c, { { "limit", L.QUICK_TAB_LIMIT }, { "direct", L.QUICK_TAB_DIRECT }, { "buyout", L.QUICK_TAB_BUYOUT } }, function(key) mod:Call("Beobachten", P.SelectList, key) end)
     local prev
     for _, t in ipairs(P.tabs) do
         if prev then t:SetPoint("LEFT", prev, "RIGHT", UI.TAB_GAP or 3, 0) else t:SetPoint("BOTTOMLEFT", lp, "TOPLEFT", 10, -2) end
@@ -444,6 +489,11 @@ function P.RowTooltip(row, r)
     local w = ns.Watch.Store()[r.key] or {}
     local QS = ns.QuickStats
     W.ShowItemTooltip(row, r.key, function(GT)
+        if r.bo then   -- ab 0.199: Liste Aufkauf
+            ns.Focus.BoListLines(GT, r.bo)
+            GT:AddLine(L.WATCH_TIP_DOUBLE, 0.6, 0.6, 0.6)
+            return
+        end
         local lim = QS.Limit(r.key)
         GT:AddLine(L.WATCH_TIP_NOW_HEAD, 1, 0.82, 0)
         local n = QS.Now(r.key)
@@ -554,7 +604,7 @@ end
 
 function P.Refresh()
     P.UpdateBadge()
-    if ns.Side and ns.Side.Tab() == "watch" then ns.Side.Refresh() end   -- ab 0.137 (U5)
+    if ns.Side then ns.Side.Refresh() end   -- ab 0.137 (U5)
     if not P.list then return end
     if P.Shown() and ns.Radar and ns.Radar.Wake then ns.Radar.Wake() end   -- ab 0.83: laufend abfragen
     if P.live then P.live:SetText(P.LiveText()) end
@@ -573,7 +623,10 @@ function P.Refresh()
         end
     end
     local rows = P.Rows()
-    P.Flash(rows)
+    local tbl = P.Table()
+    P.panel:SetShown(tbl == P.list)
+    P.boPanel:SetShown(tbl == P.boTable)
+    if tbl == P.list then P.Flash(rows) end
     -- ab 0.83: gleiche Gegenstaende: Werte in die vorhandenen Zeilen, nur neu fuellen (kein Austausch, kein verlorener Klick)
     -- ab 0.119 ueber Window.FillTable. Neu sortiert wird, wenn eine Pruefung fertig ist.
     local resort = false
@@ -581,7 +634,7 @@ function P.Refresh()
         resort = P.qStamp ~= ns.QuickChances.sortStamp
         P.qStamp = ns.QuickChances.sortStamp
     end
-    rows = W.FillTable(P.list, rows, resort)
+    rows = W.FillTable(tbl, rows, resort)
     -- Aufleuchten wieder ausblenden, auch ohne laufende Antworten
     local fl = false
     for _, r in ipairs(rows) do if r.flash then fl = true end end

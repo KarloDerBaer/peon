@@ -82,7 +82,6 @@ local mod = Peon:NewModule(ADDON_NAME, {
         foldBait     = false,   -- ab 0.133: Bereich Lockangebot im Einkaufen aufgeklappt
         chartRange   = 5,       -- ab 0.134 (U2): Zeitraum des Diagramms im Einkaufen in Minuten (5, 15, 60)
         sideOpen     = true,    -- ab 0.137 (U5): Seitenleiste aufgeklappt
-        sideTab      = "watch", -- ab 0.137 (U5): Reiter der Seitenleiste (watch, list)
         chartMin     = true,    -- ab 0.134: Linien im Diagramm des Einkaufens (fuer alle Gegenstaende): Guenstigster,
         chartLimit   = true,    --   Kaufen bis,
         chartUnder   = true,    --   Menge darunter,
@@ -119,8 +118,8 @@ local mod = Peon:NewModule(ADDON_NAME, {
         chancesShowS = true, chancesShowL = true, chancesShowB = true, chancesShowM = true,
         chancesAhNote = true,   -- beim Oeffnen des Auktionshauses sagen, wie viele Chancen warten
         chancesNotify = false,  -- Meldung, wenn ein guenstiges Zeitfenster beginnt (Muster), ab 0.177 Vorgabe aus
-        watchList    = "limit", -- ab 0.177: Unterreiter in Beobachten (limit, direct)
-        sideWatchList = "limit", -- ab 0.177: Liste Beobachten in der Seitenleiste
+        watchList    = "limit", -- ab 0.177: Unterreiter in Beobachten (limit, direct, ab 0.199 buyout)
+        sideWatchList = "limit", -- ab 0.177: Liste in der Seitenleiste (limit, direct, buyout), ab 0.199 ihre drei Reiter
         chatBuy      = true,    -- ab 0.177: Chatmeldungen je Gruppe (ns.Say), Fehler kommen immer
         chatBait     = true,
         chatSell     = true,
@@ -182,7 +181,7 @@ local mod = Peon:NewModule(ADDON_NAME, {
     choices  = { undercutMode = { copper = true, percent = true }, undercutMassMode = { copper = true, percent = true },
                  duration = { [2] = true, [8] = true, [24] = true },
                  chartRange = { [5] = true, [15] = true, [60] = true },   -- ab 0.134
-                 sideTab = { watch = true, list = true },   -- ab 0.137
+                 watchList = { limit = true, direct = true, buyout = true }, sideWatchList = { limit = true, direct = true, buyout = true },   -- ab 0.199
                  radarKind = { both = true, vendor = true, market = true },
                  radarScanMode = { watch = true, mass = true, all = true },
                  radarSoundKey = { raid = true, ready = true, alarm = true, tell = true, coin = true, levelup = true, queue = true, ping = true, boss = true, auction = true },

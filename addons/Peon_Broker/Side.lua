@@ -2,11 +2,11 @@
 -- Ab 0.137 (U5, Konzept Peon_Broker_Schlank.md 5, KarloDerBaer 24./25.11.2026): Seitenleiste rechts aussen am Fenster.
 --   Haengt am Broker-Fenster (unterwegs) und immer am Auktionshaus (auch in Blizzards Kaufen, Verkaufen und Auktionen).
 --   Ein Griff klappt sie auf und zu, der Zustand bleibt gemerkt (sideOpen, Vorgabe offen).
---   Oben zwei kleine Reiter Beobachten und Liste (sideTab), unter Liste die Auswahl der Einkaufsliste (dieselbe wie im
---   Reiter Listen, char.listSel). Je Zeile nur Symbol und Name. Der Gegenstand im Einkaufen ist hervorgehoben,
---   Erledigtes aus der Einkaufsliste grau.
---   Klick setzt den Gegenstand ins Einkaufen (aus der Liste mit der Menge, die noch fehlt, wie der Doppelklick in
---   Listen), Rechtsklick oeffnet das uebliche Menue.
+--   Ab 0.199 (KarloDerBaer 23.12.2026) oben drei Reiter Limit, Direkt und Aufkauf (sideWatchList): die drei Listen aus
+--   Beobachten. Der Reiter Liste mit den Einkaufslisten (0.137 bis 0.198) entfaellt, die stehen im Reiter Listen.
+--   Limit und Direkt zeigen Symbol und Name, Aufkauf dazu Kaufen bis, Zielpreis und den moeglichen Gewinn.
+--   Der Gegenstand im Einkaufen ist hervorgehoben.
+--   Klick setzt den Gegenstand im Tab dieser Liste ins Einkaufen, Rechtsklick oeffnet das uebliche Menue.
 -- Eigener Rahmen aus Peon.UI (Panel, ScrollList), Blizzards Fenster wird nicht veraendert.
 
 local ADDON_NAME, ns = ...
@@ -16,13 +16,13 @@ local mod = ns.mod
 local S = {}
 ns.Side = S
 
-S.WIDTH = 180
+S.WIDTH = 260   -- ab 0.199 breiter (vorher 180): drei Reiter, im Aufkauf zwei Preise nebeneinander
 S.GRIP_W, S.GRIP_H = 32, 84   -- ab 0.148 etwas groesser, mit Holzrahmen, ab 0.150 noch groesser
 S.GRIP_TUCK = 16              -- ab 0.149: so weit steckt der Griff hinter der Leiste oder dem Fenster, ab 0.164 16 statt 8
 S.GRIP_BAR = 5                -- ab 0.164: so viel Holz zeigt die rechte Kante etwa, der Pfeil steht links davon
 S.TABS_LINE_Y = -34           -- ab 0.148: Trennlinie unter den Reitern
-S.LIST_TOP, S.LIST_TOP_DROP, S.DROP_Y = -42, -70, -40
-S.ROW_H = 22
+S.LIST_TOP = -42
+S.ROW_H, S.BO_ROW_H = 22, 36   -- ab 0.199: im Aufkauf zweizeilig
 -- ab 0.146 (Board KarloDerBaer): kuerzer als das Fenster, oben und unten frei, damit sie wie eine Schublade wirkt
 S.TOP = 70      -- Abstand vom oberen Rand des Fensters
 S.BOTTOM = 44   -- Abstand vom unteren Rand
@@ -32,11 +32,11 @@ S.UNDER = 4     -- ab 0.147: so weit beginnt die Leiste selbst hinter dem Fenste
 
 local GREY = "|cff999999"
 local function Num(v) return type(v) == "number" and not Peon.IsSecret(v) end
+local function Money(v) return ns.Tooltip.Money(v) end
 
 function S.IsOpen() return mod.db.sideOpen ~= false end
-function S.Tab() return mod.db.sideTab == "list" and "list" or "watch" end
--- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): Auswahlliste unter Beobachten, welche Liste (Limitkauf oder Direktkauf)
-function S.WatchList() return mod.db.sideWatchList == "direct" and "direct" or "limit" end
+-- Offener Reiter = gezeigte Liste: "limit", "direct" oder "buyout" (sideTab bis 0.198 ruht)
+function S.WatchList() return ns.Watch.ListOf(mod.db.sideWatchList) end
 
 ---------------------------------------------------------------------------
 -- Zeilen
@@ -55,31 +55,12 @@ function S.WatchRows()
         if ns.Watch.In(key, list) then
         local e = D.Lookup(key)
         rows[#rows + 1] = { key = key, name = w.name or D.ItemName(key, e) or tostring(key),
-            quality = w.q or (type(e) == "table" and e.ql) or nil, icon = w.icon or ns.Buy.Icon(D.ItemID(key)) }
+            quality = w.q or (type(e) == "table" and e.ql) or nil, icon = w.icon or ns.Buy.Icon(D.ItemID(key)),
+            bo = list == "buyout" and ns.Quick.BoList(key) or nil }
         end
     end
     table.sort(rows, ByName)
     return rows
-end
-
--- Liste: Gegenstaende der gewaehlten Einkaufsliste, Erledigtes grau (done)
-function S.ListRows()
-    local B, D, rows = ns.Buy, ns.Data, {}
-    local list = B.CurrentList()
-    if not list then return rows end
-    for key, it in pairs(list.items) do
-        local e = D.Lookup(key)
-        local need = B.Need(it, key)
-        rows[#rows + 1] = { key = key, name = it.name or D.ItemName(key, e) or tostring(key), quality = it.q,
-            icon = it.icon or B.Icon(D.ItemID(key)), done = need == 0, list = list.id }
-    end
-    table.sort(rows, ByName)
-    return rows
-end
-
-function S.Rows()
-    if S.Tab() == "list" then return S.ListRows() end
-    return S.WatchRows()
 end
 
 -- ab 0.167 (Wunsch KarloDerBaer 27.11.2026): im Einkaufen den naechsten (dir = 1) oder vorherigen (dir = -1)
@@ -95,8 +76,7 @@ function S.WatchStep(dir)
     for i, r in ipairs(rows) do if r.key == key then at = i; break end end
     if not at then return nil end
     local r = rows[((at - 1 + (dir < 0 and -1 or 1)) % #rows) + 1]
-    mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "watch" })
-    S.Refresh()
+    S.Open(r)
     return r.key
 end
 
@@ -106,11 +86,12 @@ end
 function S.OnClick(r, button, owner)
     if not r then return end
     if button == "RightButton" then ns.Go.Menu(r, owner or S.panel); return end
-    if r.list then
-        mod:Call("Sprung", ns.Buy.ToShop, r)
-    else
-        mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "watch" })
-    end
+    S.Open(r)
+end
+
+-- ab 0.199: im Tab der offenen Liste ins Einkaufen, im Aufkauf mit den eigenen Preisen (own)
+function S.Open(r)
+    mod:Call("Sprung", ns.Go.Focus, { key = r.key, name = r.name, from = "watch", tab = S.WatchList(), own = true })
     S.Refresh()
 end
 
@@ -148,9 +129,9 @@ function S.Build()
     g:Hide()
     S.grip = g
 
-    -- Reiter Beobachten und Liste
-    S.tabs = UI.TopTabs(f, { { "watch", L.NTAB_WATCH }, { "list", L.SIDE_TAB_LIST } }, function(key)
-        mod.db.sideTab = key
+    -- ab 0.199: Reiter Limit, Direkt und Aufkauf
+    S.tabs = UI.TopTabs(f, { { "limit", L.SIDE_TAB_LIMIT }, { "direct", L.SIDE_TAB_DIRECT }, { "buyout", L.QUICK_TAB_BUYOUT } }, function(key)
+        mod.db.sideWatchList = key
         S.Refresh()
     end)
     if S.tabs[1] then S.tabs[1]:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -4) end
@@ -158,27 +139,27 @@ function S.Build()
     S.tabsLine = UI.Divider(f, S.WIDTH - 12)
     S.tabsLine:SetPoint("TOPLEFT", f, "TOPLEFT", 6, S.TABS_LINE_Y)
 
-    -- Auswahl der Einkaufsliste (nur unter Liste)
-    S.listDrop = UI.Dropdown(f, S.WIDTH - 16, function()
-        local items = {}
-        for i, l in ipairs(ns.Buy.Lists()) do items[#items + 1] = { i, l.name or "?" } end
-        return items
-    end, function() return tonumber(mod.char.listSel) or 1 end, function(i)
-        mod.char.listSel = i
-        if ns.Buy.view then mod:Call("Einkaufsliste", ns.Buy.Refresh) end
-        S.Refresh()
-    end)
-    S.listDrop:SetPoint("TOPLEFT", f, "TOPLEFT", 8, S.DROP_Y)
-    -- ab 0.177: Auswahl der Liste Beobachten (nur unter Beobachten)
-    S.watchDrop = UI.Dropdown(f, S.WIDTH - 16, { { "limit", L.QUICK_TAB_LIMIT }, { "direct", L.QUICK_TAB_DIRECT } },
-        S.WatchList, function(v)
-            mod.db.sideWatchList = v
-            S.Refresh()
-        end)
-    S.watchDrop:SetPoint("TOPLEFT", f, "TOPLEFT", 8, S.DROP_Y)
+    S.list = S.MakeList(f, false)
+    S.boList = S.MakeList(f, true)   -- ab 0.199: Aufkauf mit hoeheren Zeilen
+    S.empty = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    S.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 10, S.LIST_TOP - 6)
+    S.empty:SetPoint("RIGHT", f, "RIGHT", -10, 0)
+    if S.empty.SetWordWrap then S.empty:SetWordWrap(true) end
+    S.empty:Hide()
+    return f
+end
 
-    S.list = UI.ScrollList(f, {
-        extent = S.ROW_H,
+-- Liste der Leiste. bo = Aufkauf: erste Zeile Name und Gewinn, zweite Kaufen bis und Zielpreis
+function S.MakeList(f, bo)
+    local UI = Peon.UI
+    local function Text(row)
+        local t = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        t:SetJustifyH("LEFT")
+        if t.SetWordWrap then t:SetWordWrap(false) end
+        return t
+    end
+    local list = UI.ScrollList(f, {
+        extent = bo and S.BO_ROW_H or S.ROW_H,
         create = function(row)
             row.hl = row:CreateTexture(nil, "BACKGROUND")
             row.hl:SetAllPoints()
@@ -186,13 +167,25 @@ function S.Build()
             row.hl:Hide()
             row.icon = UI.ItemIcon(row)
             row.icon:SetPoint("LEFT", row, "LEFT", 4, 0)
-            row.text = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-            row.text:SetPoint("LEFT", row, "LEFT", 26, 0)
-            row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
-            row.text:SetJustifyH("LEFT")
-            if row.text.SetWordWrap then row.text:SetWordWrap(false) end
+            row.text = Text(row)
+            if bo then
+                row.gain = Text(row)
+                row.gain:SetJustifyH("RIGHT")
+                row.gain:SetPoint("TOPRIGHT", row, "TOPRIGHT", -4, -4)
+                row.text:SetPoint("TOPLEFT", row, "TOPLEFT", 26, -4)
+                row.text:SetPoint("RIGHT", row.gain, "LEFT", -6, 0)
+                row.sub = Text(row)
+                row.sub:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 26, 4)
+                row.sub:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            else
+                row.text:SetPoint("LEFT", row, "LEFT", 26, 0)
+                row.text:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            end
             row:SetScript("OnEnter", function(self)
-                if self.data and ns.Window.ShowItemTooltip then ns.Window.ShowItemTooltip(self, self.data.key) end
+                local r = self.data
+                if r and ns.Window.ShowItemTooltip then
+                    ns.Window.ShowItemTooltip(self, r.key, r.bo and function(GT) ns.Focus.BoListLines(GT, r.bo) end or nil)
+                end
             end)
             row:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
         end,
@@ -201,23 +194,41 @@ function S.Build()
             if row.SetWidth then row:SetWidth(S.WIDTH - 26) end
             row.icon:Set(r.icon, r.quality)
             row.text:SetText(r.name or "")
-            if r.done then row.text:SetTextColor(0.5, 0.5, 0.5)
-            else row.text:SetTextColor(Peon.UI.QualityColor(r.quality or 1)) end
+            row.text:SetTextColor(Peon.UI.QualityColor(r.quality or 1))
+            if bo then
+                row.gain:SetText(ns.Focus.BoGainText(r.bo))
+                row.sub:SetText(S.PriceLine(r.bo))
+            end
             row.hl:SetShown(S.IsCurrent(r))
         end,
         onClick = function(r, button) S.OnClick(r, button) end,
     })
-    S.list.box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -20, 6)
-    if S.list.bar then
-        S.list.bar:SetPoint("TOPLEFT", S.list.box, "TOPRIGHT", 4, 0)
-        S.list.bar:SetPoint("BOTTOMLEFT", S.list.box, "BOTTOMRIGHT", 4, 0)
+    list.box:SetPoint("TOPLEFT", f, "TOPLEFT", 6, S.LIST_TOP)
+    list.box:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -20, 6)
+    if list.bar then
+        list.bar:SetPoint("TOPLEFT", list.box, "TOPRIGHT", 4, 0)
+        list.bar:SetPoint("BOTTOMLEFT", list.box, "BOTTOMRIGHT", 4, 0)
     end
-    S.empty = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    S.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 10, S.LIST_TOP_DROP - 6)
-    S.empty:SetPoint("RIGHT", f, "RIGHT", -10, 0)
-    if S.empty.SetWordWrap then S.empty:SetWordWrap(true) end
-    S.empty:Hide()
-    return f
+    return list
+end
+
+-- ab 0.199: zweite Zeile im Aufkauf
+function S.PriceLine(b)
+    local function P(v) return Num(v) and Money(v) or "-" end
+    return L.SIDE_BO_LINE:format(P(b and b.limit), P(b and b.target))
+end
+
+-- ab 0.199: Preise und Gewinn eines Eintrags neu rechnen, ohne die Zeilen zu tauschen (sonst ginge ein Klick verloren)
+function S.UpdateValues(key)
+    if not S.Shown() or S.WatchList() ~= "buyout" then return false end
+    for _, r in ipairs(S.rows or {}) do
+        if r.key == key then
+            r.bo = ns.Quick.BoList(key)
+            S.boList:Refresh()
+            return true
+        end
+    end
+    return false
 end
 
 -- 0.145 hatte eine hellere Bildlaufleiste (WowClassicScrollBar). Forever kennt deren Bilder nicht (Warnung beim Laden,
@@ -472,7 +483,7 @@ function S.Shown() return S.frame ~= nil and S.frame:IsShown() end
 function S.Refresh()
     if not S.frame then return end
     if not S.Shown() then return end
-    local tab = S.Tab()
+    local tab = S.WatchList()
     if S.tabs and S.tabs.selected ~= tab then
         S.tabs.selected = tab   -- ohne erneuten Aufruf von onSelect
         for _, t in ipairs(S.tabs) do
@@ -480,33 +491,16 @@ function S.Refresh()
             elseif t.key ~= tab and PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, t) end
         end
     end
-    local isList = tab == "list"
-    S.listDrop:SetShown(isList)
-    S.watchDrop:SetShown(not isList)   -- ab 0.177
-    if S.watchDrop.fallback then
-        S.watchDrop:SetText(S.WatchList() == "direct" and L.QUICK_TAB_DIRECT or L.QUICK_TAB_LIMIT)
-    elseif S.watchDrop.GenerateMenu then
-        pcall(S.watchDrop.GenerateMenu, S.watchDrop)
+    local bo = tab == "buyout"
+    for list, on in pairs({ [S.list] = not bo, [S.boList] = bo }) do
+        list.box:SetShown(on)
+        if list.bar then list.bar:SetShown(on) end
     end
-    if S.listDrop.fallback then
-        local cur = ns.Buy.CurrentList()
-        S.listDrop:SetText(cur and cur.name or L.BUY_NO_LISTS)
-    elseif S.listDrop.GenerateMenu then
-        pcall(S.listDrop.GenerateMenu, S.listDrop)
-    end
-    S.list.box:ClearAllPoints()
-    S.list.box:SetPoint("TOPLEFT", S.frame, "TOPLEFT", 6, S.LIST_TOP_DROP)   -- ab 0.177 beide mit Auswahlliste
-    S.list.box:SetPoint("BOTTOMRIGHT", S.frame, "BOTTOMRIGHT", -20, 6)
-    local rows = S.Rows()
+    local rows = S.WatchRows()
     S.rows = rows
-    S.list:SetData(rows)
-    local empty
-    if #rows == 0 then
-        if isList then empty = #ns.Buy.Lists() == 0 and L.BUY_NO_LISTS or L.BUY_LIST_EMPTY
-        else empty = L.SIDE_WATCH_EMPTY end
-    end
-    S.empty:SetText(empty and (GREY .. empty .. "|r") or "")
-    S.empty:SetShown(empty ~= nil)
+    if bo then S.boList:SetData(rows) else S.list:SetData(rows) end
+    S.empty:SetText(#rows == 0 and (GREY .. (bo and L.WATCH_EMPTY_BO or L.SIDE_WATCH_EMPTY) .. "|r") or "")
+    S.empty:SetShown(#rows == 0)
 end
 
 ---------------------------------------------------------------------------

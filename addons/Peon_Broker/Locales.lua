@@ -1826,8 +1826,16 @@ L.BUY_TIP_DOUBLE    = "Double click: open in shopping with the quantity still mi
 
 -- ab 0.137 (U5): Seitenleiste
 L.SIDE_TITLE        = "Side bar"
-L.SIDE_TAB_LIST     = "List"
-L.SIDE_GRIP_OPEN    = "Click: open the side bar with watch and shopping list."
+L.SIDE_TAB_LIMIT    = "Limit"
+L.SIDE_TAB_DIRECT   = "Direct"
+L.SIDE_BO_LINE      = "up to %s, target %s"
+L.SIDE_GRIP_OPEN    = "Click: open the side bar with your watch lists."
+L.WATCH_COL_GAIN    = "Possible profit"
+L.WATCH_BO_EACH     = "each"
+L.WATCH_BO_NONE     = "Nothing offered up to buy up to right now, so the profit is per item."
+L.WATCH_EMPTY_BO    = "Nothing watched for buyout yet. Click the star in shopping, tab Buyout."
+L.BUY_CELL_OVER     = "too expensive"
+L.BUY_ALL_TIP       = "Each click buys the next item of this list that is still missing, never above its max. price."
 L.SIDE_GRIP_CLOSE   = "Click: close the side bar."
 L.SIDE_WATCH_EMPTY  = "Nothing watched yet."
 
@@ -3630,8 +3638,16 @@ if GetLocale() == "deDE" then
     L.BUY_TIP_DOUBLE    = "Doppelklick: im Einkaufen öffnen, mit der Menge, die noch fehlt."
     -- ab 0.137 (U5): Seitenleiste
     L.SIDE_TITLE        = "Seitenleiste"
-    L.SIDE_TAB_LIST     = "Liste"
-    L.SIDE_GRIP_OPEN    = "Klick: Seitenleiste mit Beobachten und Einkaufsliste aufklappen."
+    L.SIDE_TAB_LIMIT    = "Limit"
+    L.SIDE_TAB_DIRECT   = "Direkt"
+    L.SIDE_BO_LINE      = "bis %s, Ziel %s"
+    L.SIDE_GRIP_OPEN    = "Klick: Seitenleiste mit deinen Beobachtungslisten aufklappen."
+    L.WATCH_COL_GAIN    = "Möglicher Gewinn"
+    L.WATCH_BO_EACH     = "je Stück"
+    L.WATCH_BO_NONE     = "Gerade wird nichts bis Kaufen bis angeboten, der Gewinn gilt je Stück."
+    L.WATCH_EMPTY_BO    = "Noch nichts für den Aufkauf beobachtet. Im Einkaufen im Tab Aufkauf den Stern klicken."
+    L.BUY_CELL_OVER     = "zu teuer"
+    L.BUY_ALL_TIP       = "Jeder Klick kauft den nächsten Gegenstand dieser Liste, der noch fehlt, nie über seinem Höchstpreis."
     L.SIDE_GRIP_CLOSE   = "Klick: Seitenleiste zuklappen."
     L.SIDE_WATCH_EMPTY  = "Noch nichts beobachtet."
     -- ab 0.138 (U6): Chancen nur Schnellkauf, Weitere Chancen, Pakete je Zeile

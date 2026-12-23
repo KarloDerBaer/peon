@@ -410,7 +410,28 @@ function Q.BoStart(key)
     local rows = ns.Focus.LiveRows()
     local info = Q.BuyoutInfo(key, rows)
     Q.boSug[key] = info and { limit = info.limit, target = info.target } or nil
-    if rows then Q.pendingAufkauf = nil end
+    if rows then
+        Q.pendingAufkauf = nil
+        Q.BoKeep(key)
+    end
+end
+
+-- ab 0.199: Steht der Gegenstand in der Liste Aufkauf, werden Kaufen bis und Zielpreis dort festgehalten, auch wenn sie
+-- vom Vorschlag kommen. So zeigt die Liste, womit man beim Oeffnen weitermacht, auch nach dem Neuladen.
+-- force = Klick auf den Stern: die Preise, die gerade gelten, ersetzen gespeicherte
+function Q.BoKeep(key, force)
+    local Wt = ns.Watch
+    if not (Wt and Wt.In(key, "buyout")) then return false end
+    local b = Q.bo[key] or {}
+    if not force and (b.limit == false or Q.BoOwnLimit(key)) then return false end
+    local rows = ns.Focus.key == key and ns.Focus.LiveRows() or nil
+    local limit, target = Q.BoLimit(key), Q.BoTarget(key, rows)
+    if not limit then return false end
+    b.limit, b.target = limit, target or b.target or nil
+    Q.bo[key] = b
+    Wt.SetQuickSplit(key, nil, limit, target, b.qty)
+    if ns.Side then ns.Side.UpdateValues(key) end
+    return true
 end
 
 -- Rechnung des Aufkaufs fuer das, was ein Klick kauft: { limit, target, qty, cost, gross, gain, pct, even, hours }
@@ -419,9 +440,19 @@ function Q.BoCalc(key, rows)
     local limit = Q.BoLimit(key)
     if not limit then return nil end
     local target, src = Q.BoTarget(key, rows)
-    local r = { limit = limit, target = target, targetSrc = src, qty = 0, cost = 0 }
-    local n = Q.GoldQty(rows, limit, Q.Budget(key) or math.huge)
-    local want = Q.QtyWant(key)
+    local r = Q.BoSum({ limit = limit, target = target, targetSrc = src }, rows, Q.QtyWant(key), Q.Budget(key))
+    if r.qty < 1 then return r end
+    local ok, ctx = pcall(ns.Buyout.Context, nil, key)
+    local per = ok and type(ctx) == "table" and ctx.perHour or nil
+    if Num(per) and per > 0 then r.hours = r.qty / per end
+    return r
+end
+
+-- Reine Rechnung (ab 0.199 auch fuer die Liste Aufkauf): r = { limit, target }, want = Hoechstmenge oder nil
+function Q.BoSum(r, rows, want, gold)
+    local limit, target = r.limit, r.target
+    r.qty, r.cost = 0, 0
+    local n = Q.GoldQty(rows, limit, gold or math.huge)
     if want and want < n then n = want end
     if n < 1 then return r end
     r.cost, r.qty = ns.Data.CostOf(rows, n)
@@ -433,9 +464,32 @@ function Q.BoCalc(key, rows)
         r.gain = r.gross - r.cost
         r.pct = r.gain / r.cost * 100
     end
-    local ok, ctx = pcall(ns.Buyout.Context, nil, key)
-    local per = ok and type(ctx) == "table" and ctx.perHour or nil
-    if Num(per) and per > 0 then r.hours = r.qty / per end
+    return r
+end
+
+-- ab 0.199: Werte eines Eintrags der Liste Aufkauf (Beobachten, Seitenleiste), egal was gerade im Einkaufen offen ist.
+-- Preise aus der letzten Abfrage, sonst aus dem letzten Scan. Rueckgabe { limit, target, targetSrc, qty, cost, gain,
+-- unit }, unit = Gewinn je Stueck, wenn man zum Kaufen bis einkauft
+function Q.BoList(key)
+    local w = ns.Watch and ns.Watch.Store()[key]
+    if not w then return nil end
+    local D = ns.Data
+    local live = ns.Buy.live[key]
+    local e = D.Lookup(key)
+    local rows = type(live) == "table" and live.rows or (type(e) == "table" and not e.gone and D.ParseLevels(e.lv)) or {}
+    local r = { qty = 0, cost = 0 }
+    r.limit = Num(w.qbolim) and w.qbolim or Q.BoLimit(key)
+    if Num(w.qboup) then r.target, r.targetSrc = w.qboup, "own"
+    elseif Num(w.qbolim) then
+        for _, l in ipairs(D.Available(rows)) do
+            if l.price > w.qbolim then r.target, r.targetSrc = l.price, "next"; break end
+        end
+    else r.target, r.targetSrc = Q.BoTarget(key, rows) end
+    if not Num(r.limit) then return r end
+    local want = Num(w.qboqty) and w.qboqty >= 1 and w.qboqty or nil
+    if not D.IsCommodity(key) then want = 1 end
+    Q.BoSum(r, rows, want, ns.Radar.Money())
+    if Num(r.target) then r.unit = math.floor(r.target * (1 - D.Cut())) - r.limit end
     return r
 end
 
@@ -477,6 +531,8 @@ function Q.ApplyAufkauf(key)
     if key == nil then return end
     Q.tab[key] = "limit"
     Q.aufkauf[key] = true
+    -- ab 0.199: der Tab bleibt auch, wenn das Einkaufen danach die Werte aus Beobachten laedt (F.LoadWatch leert Q.tab)
+    Q.openTab[key] = "limit"
     Q.armed[key] = nil
     Q.pendingAufkauf = key
 end
@@ -1101,8 +1157,14 @@ function Q.OpenIn(key, tab, item)
         if type(item) == "table" and Num(item.limit) and item.limit > 0 then
             Q.aufkaufRow[key] = { limit = item.limit, target = item.target, qty = item.qty, gain = item.gain }
         end
-        Q.openTab[key] = nil
-        Q.bo[key] = { limit = false, target = false, qty = Q.bo[key] and Q.bo[key].qty }
+        -- ab 0.199: aus der Liste Aufkauf mit den eigenen Preisen
+        if type(item) == "table" and item.own then
+            local b = Q.bo[key]
+            if b and b.limit == false then b.limit = nil end
+            if b and b.target == false then b.target = nil end
+        else
+            Q.bo[key] = { limit = false, target = false, qty = Q.bo[key] and Q.bo[key].qty }
+        end
         Q.boSug[key] = nil
         Q.ApplyAufkauf(key)
         Q.pick[key] = nil

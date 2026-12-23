@@ -39,6 +39,7 @@ Wt.SKIP = { u = true, t = true, lim = true, pct = true, up = true, hit = true, u
             qbait = true, qbaitPct = true, qbaitFix = true,   -- ab 0.174: Lockpreis, nur im Spiel
             lon = true, don = true,   -- ab 0.177: Listen Limitkauf und Direktkauf, nur im Spiel
             qdqty = true, qbolim = true, qboup = true, qboqty = true,   -- ab 0.198: Menge Direktkauf, Werte des Aufkaufs, nur im Spiel
+            aon = true,   -- ab 0.199: Liste Aufkauf, nur im Spiel
             qcap = true }   -- ab 0.181: Hoechstens fuer das gleitende Limit, nur im Spiel
 -- ab 0.91 (Fehlerberichte 20 und 21): Warnton je Richtung, einstellbar fuer alle (watchSoundDown, watchSoundUp, dazu
 -- Chatnachricht watchChatDown, watchChatUp) und je Gegenstand (sDown, sUp: Ton oder "off", nil = wie eingestellt).
@@ -94,13 +95,32 @@ function Wt.Is(key) return key ~= nil and Wt.Store()[key] ~= nil end
 -- ab 0.177 (Obsidian KarloDerBaer 01.12.2026): eigene Liste fuer den Direktkauf. Ein Eintrag gehoert zu Limitkauf
 -- (lon, nil = ja, so bleiben alle bisherigen dort) und/oder zu Direktkauf (don = true). Der Stern im Einkaufen schaltet
 -- die Liste des offenen Tabs. Gehoert er zu keiner mehr, faellt er ganz weg (Wt.Remove, Abgleich mit dem Manager).
-Wt.LISTS = { "limit", "direct" }
-function Wt.ListOf(v) return v == "direct" and "direct" or "limit" end
+-- ab 0.199 (KarloDerBaer 23.12.2026): dritte Liste fuer den Tab Aufkauf (aon = true). Sie hat nichts mit den alten Listen
+-- der Modi zu tun (bon, qon) und bleibt im Spiel.
+Wt.LISTS = { "limit", "direct", "buyout" }
+function Wt.ListOf(v) return (v == "direct" or v == "buyout") and v or "limit" end
 function Wt.In(key, list)
     local w = key ~= nil and Wt.Store()[key]
     if not w then return false end
-    if Wt.ListOf(list) == "direct" then return w.don == true end
+    list = Wt.ListOf(list)
+    if list == "direct" then return w.don == true end
+    if list == "buyout" then return w.aon == true end
     return w.lon ~= false
+end
+
+-- ab 0.199: nur im Aufkauf beobachtet. Dann gelten Limit und Ausloeser des Limitkaufs nicht (keine Warnung, kein Rat).
+function Wt.OnlyBuyout(key)
+    return Wt.In(key, "buyout") and not Wt.In(key, "limit") and not Wt.In(key, "direct")
+end
+
+-- Vorhandenen Eintrag in die Liste stellen. fresh = gerade neu angelegt, dann steht er nur dort
+function Wt.Mark(key, list, fresh)
+    local w = key ~= nil and Wt.Store()[key]
+    if not w then return false end
+    list = Wt.ListOf(list)
+    if list == "direct" then w.don = true elseif list == "buyout" then w.aon = true else w.lon = nil end
+    if fresh and list ~= "limit" then w.lon = false end
+    return true
 end
 
 -- In die Liste aufnehmen (neu: nur in diese Liste)
@@ -109,13 +129,7 @@ function Wt.AddTo(key, list, info)
     list = Wt.ListOf(list)
     local fresh = not Wt.Is(key)
     if fresh and not Wt.Add(key, info) then return false end
-    local w = Wt.Store()[key]
-    if list == "direct" then
-        w.don = true
-        if fresh then w.lon = false end
-    else
-        w.lon = nil
-    end
+    Wt.Mark(key, list, fresh)
     if ns.Side then ns.Side.Refresh() end
     return true
 end
@@ -124,8 +138,9 @@ end
 function Wt.RemoveFrom(key, list)
     local w = key ~= nil and Wt.Store()[key]
     if not w then return false end
-    if Wt.ListOf(list) == "direct" then w.don = nil else w.lon = false end
-    if w.don ~= true and w.lon == false then Wt.Remove(key); return true end
+    list = Wt.ListOf(list)
+    if list == "direct" then w.don = nil elseif list == "buyout" then w.aon = nil else w.lon = false end
+    if w.don ~= true and w.aon ~= true and w.lon == false then Wt.Remove(key); return true end
     if ns.Side then ns.Side.Refresh() end
     return false
 end
@@ -430,7 +445,7 @@ end
 -- ab 0.106: Kaufen bis des gespeicherten Modus (fuer Liste und Alarm)
 function Wt.ActiveLimit(key, e)
     local w = Wt.Store()[key]
-    if not w then return nil end
+    if not w or Wt.OnlyBuyout(key) then return nil end   -- ab 0.199
     -- ab 0.169: im Einkaufen der Ausloeser (ohne Ausloeser das Limit, fest oder gleitend), im Direktkauf keiner
     if w.mode == "quick" then
         local Q = ns.Quick

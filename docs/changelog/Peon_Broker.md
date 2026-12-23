@@ -2,6 +2,24 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.199.0
+
+Kurz: Die Seitenleiste hat jetzt drei Reiter: Limit, Direkt und Aufkauf. Der Reiter Liste entfällt.
+Kurz: Der Aufkauf hat eine eigene Beobachtungsliste. Der Stern im Tab Aufkauf setzt den Gegenstand dorthin, die Liste zeigt Kaufen bis, Zielpreis und den möglichen Gewinn.
+Kurz: In den normalen Einkaufslisten kaufst du jetzt direkt in der Zeile oder mit „Alle kaufen“ nacheinander, wie bei den Rezepten.
+Kurz: Ein Klick in Beobachten oder in der Seitenleiste öffnet den Gegenstand immer im Tab dieser Liste.
+
+- 0.199.0 (23.12.2026, KarloDerBaer):
+  - **Geändert, Seitenleiste:** Reiter Limit, Direkt und Aufkauf statt Beobachten mit Auswahlliste und Liste. Breite 260 statt 180. Der offene Reiter steht in `sideWatchList`, `sideTab` ruht.
+  - **Neu, Liste Aufkauf** (`aon` je Eintrag in Beobachten, nur im Spiel, `Watch.In`, `Watch.Mark`): Stern im Tab Aufkauf, dritter Unterreiter in Beobachten mit eigener Tabelle (`WatchPage.BoColumns`) und Reiter in der Seitenleiste mit zwei Zeilen je Gegenstand.
+  - **Neu, möglicher Gewinn** (`Quick.BoList`): gerechnet nach Gebühr aus der letzten Abfrage, sonst aus dem letzten Scan, für alles bis Kaufen bis (höchstens Max. Menge und das eigene Gold). Gibt es gerade nichts bis Kaufen bis, steht dort grau der Gewinn je Stück.
+  - **Neu, Preise festhalten** (`Quick.BoKeep`): Der Stern speichert Kaufen bis und Zielpreis, die gerade gelten, auch wenn sie vom Vorschlag kommen. Aus der Liste geöffnet gelten genau diese Preise.
+  - **Geändert, keine Warnung aus der Liste Aufkauf:** Wer einen Gegenstand nur dort beobachtet, bekommt keinen Preisalarm und keinen Rat, beides gehört zum Limitkauf.
+  - **Neu, Kaufen in den normalen Listen** (`Buy.ListPlan`, `Buy.ListCell`, `Buy.BuyAll`): Knopf Kaufen oder Abfragen je Zeile, oben rechts Alle kaufen. Gekauft wird, was fehlt, ohne Brauche 1 Stück, und nie über dem Höchstpreis (dann steht dort „zu teuer“). Die Rückfrage mit dem Preis bleibt.
+  - **Geändert, Spalten der Listen:** Brauche und Fehlt stehen zusammen als „3 von 5“ unter Fehlt, damit der Knopf Platz hat.
+  - **Behoben:** Der Tab Aufkauf ging verloren, wenn ein beobachteter Gegenstand aus Chancen geöffnet wurde und zuletzt im Direktkauf stand.
+  - Tests: `test_broker.lua` (Seitenleiste, Liste Aufkauf, Gewinn, Öffnen aus der Liste, Kaufen und Alle kaufen in den Listen).
+
 ## 0.198.0
 
 Kurz: Limitkauf, Direktkauf und Aufkauf haben jetzt jeweils eigene Werte. Eine Änderung in einem Tab ändert die anderen nicht mehr.

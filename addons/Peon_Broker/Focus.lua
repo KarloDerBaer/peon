@@ -538,8 +538,8 @@ function F.BuildStar(header)
     return b
 end
 
--- ab 0.177: Stern gilt fuer die Liste Beobachten des offenen Tabs (Limitkauf oder Direktkauf)
-function F.StarList(key) return ns.Quick and ns.Quick.Tab(key or F.key) == "direct" and "direct" or "limit" end
+-- ab 0.177: Stern gilt fuer die Liste Beobachten des offenen Tabs, ab 0.199 auch Aufkauf mit eigener Liste
+function F.StarList(key) return ns.Quick and ns.Quick.Slot(key or F.key) or "limit" end
 function F.StarOn()
     local key = F.key
     return key ~= nil and ns.Watch ~= nil and ns.Watch.In(key, F.StarList(key)) or false
@@ -566,13 +566,13 @@ function F.ToggleWatch()
         local tab = ns.Quick and ns.Quick.Tab(key)
         F.Save(true)
         if Wt.Is(key) then
-            local w = Wt.Store()[key]
-            if list == "direct" then w.don = true; if fresh then w.lon = false end else w.lon = nil end
+            Wt.Mark(key, list, fresh)
+            if list == "buyout" then ns.Quick.BoKeep(key, true) end   -- ab 0.199: die Preise, die gerade gelten
             if tab and ns.Quick.tab then ns.Quick.tab[key] = tab end   -- Tab bleibt, wie er war
         end
         F.loaded = { key = key, mode = ns.Quick and ns.Quick.Mode() or mod.db.focusMode }
-        if ns.Side then ns.Side.Refresh() end
     end
+    if ns.Side then ns.Side.Refresh() end
     if ns.WatchPage then ns.WatchPage.Refresh() end
     F.Update()
     return Wt.In(key, list)
@@ -2470,6 +2470,33 @@ function F.BandTip()
     return { L.QUICK_BAND_L, L.QUICK_BAND_TIP }
 end
 
+-- ab 0.199: Gewinn eines Eintrags der Liste Aufkauf (Quick.BoList): gesamt, wenn gerade etwas bis Kaufen bis zu haben
+-- ist, sonst grau je Stueck
+function F.BoGainText(b)
+    if not (b and Num(b.gain or b.unit)) then return GREY .. "-|r" end
+    local v = b.gain or b.unit
+    local color = b.gain and (v > 0 and GREEN or v < 0 and F.RED or GREY) or GREY
+    local text = color .. (v < 0 and "-" or "+") .. "|r" .. Money(math.abs(v))
+    if not b.gain then text = text .. " " .. GREY .. L.WATCH_BO_EACH .. "|r" end
+    return text
+end
+
+-- Dieselben Werte fuer Tooltips (Beobachten, Seitenleiste)
+function F.BoListLines(GT, b)
+    if not b then return end
+    GT:AddLine(L.QUICK_TAB_BUYOUT, 1, 0.82, 0)
+    GT:AddLine(L.QUICK_BUYOUT_T_LIMIT:format(Num(b.limit) and Money(b.limit) or "-"), 0.85, 0.85, 0.85)
+    GT:AddLine(L.QUICK_BUYOUT_T_TARGET:format(Num(b.target) and Money(b.target) or "-"), 0.85, 0.85, 0.85)
+    if b.targetSrc == "next" then GT:AddLine(L.QUICK_BO_NEXT, 0.6, 0.6, 0.6, true) end
+    if Num(b.gain) then
+        GT:AddLine(L.QUICK_BUYOUT_T_QTY:format(b.qty, Money(b.cost)), 0.85, 0.85, 0.85)
+        GT:AddLine(L.QUICK_BUYOUT_T_GAIN:format(F.BoGainText(b)), 0.85, 0.85, 0.85)
+    elseif Num(b.unit) then
+        GT:AddLine(L.WATCH_BO_NONE, 0.6, 0.6, 0.6, true)
+        GT:AddLine(L.QUICK_BUYOUT_T_GAIN:format(F.BoGainText(b)), 0.85, 0.85, 0.85)
+    end
+end
+
 -- ab 0.198: Rechnung des Aufkaufs (Quick.BoCalc) als Texte je Zeile
 F.RED = "|cffff5555"
 local function Percent(p) return (p >= 0 and "+" or "-") .. ns.Settings.Dec(math.abs(p)) .. " %" end
@@ -2497,6 +2524,7 @@ function F.UpdateBuyout(live)
     end
     local t = F.BuyoutTexts(Q.BoCalc(key, rows))
     for _, r in ipairs(q.boRows) do r.value:SetText(t[r.key] or "") end
+    if ns.Side then ns.Side.UpdateValues(key) end   -- ab 0.199: Gewinn in der Seitenleiste laeuft mit
 end
 
 function F.BuyoutTip()

@@ -3544,7 +3544,7 @@ end)()
     local B = ns.Buy
     local cols = {}
     for _, col in ipairs(B.itemList.o.columns) do cols[#cols + 1] = col.title end
-    check(table.concat(cols, ",") == "Gegenstand,Brauche,Fehlt,Höchstpreis,Günstigstes,", "0.136: Spalten der Einkaufsliste: " .. table.concat(cols, ","))
+    check(table.concat(cols, ",") == "Gegenstand,Fehlt,Höchstpreis,Günstigstes,,", "0.199: Spalten der Einkaufsliste: " .. table.concat(cols, ","))
     check(B.buyButton == nil and B.goMarketButton == nil and B.wishSlider and B.allChars and B.nameBox.template == "LargeInputBoxTemplate",
       "0.136: ohne Kaufzeile, Regler fuer Brauche, Bausteine aus Peon.UI")
     local jumped, menu, picked = nil, nil, 0
@@ -6969,11 +6969,11 @@ end)()
 -- ===== 0.137 (U5): Seitenleiste mit Beobachten und Liste =====
 ;(function()
   local S, B, Wt = ns.Side, ns.Buy, ns.Watch
-  local keepOpen, keepTab, keepSel, keepLists = mod.db.sideOpen, mod.db.sideTab, mod.char.listSel, mod.acc.lists
+  local keepOpen, keepTab, keepSel, keepLists = mod.db.sideOpen, mod.db.sideWatchList, mod.char.listSel, mod.acc.lists
   local keepAH, keepFocusKey, keepAHOpen = rawget(_G, "AuctionHouseFrame"), ns.Focus.key, ns.Scan.ahOpen
   local keepCounts = ns.Stock.Counts
   ns.Stock.Counts = function() return 0, 0, 0, 0 end
-  check(mod.db.sideOpen == true and mod.db.sideTab == "watch", "0.137: Vorgabe Leiste offen, Reiter Beobachten")
+  check(mod.db.sideOpen == true and S.WatchList() == "limit", "0.199: Vorgabe Leiste offen, Reiter Limit")
   ns.Scan.ahOpen = false
   Wt.Add(7811, { name = "Zeta-Erz" })
   Wt.Add(7812, { name = "Alpha-Erz" })
@@ -6996,21 +6996,24 @@ end)()
   ns.Go.Focus = function(item) went = item; return true end
   ns.Go.Menu = function(item) menu = item; return true end
   S.OnClick({ key = 7811, name = "Zeta-Erz" }, "LeftButton")
-  check(went and went.key == 7811 and went.from == "watch", "0.137: Klick setzt den Gegenstand ins Einkaufen")
+  check(went and went.key == 7811 and went.from == "watch" and went.tab == "limit" and went.own, "0.137: Klick setzt den Gegenstand ins Einkaufen")
   S.OnClick({ key = 7811, name = "Zeta-Erz" }, "RightButton")
   check(menu and menu.key == 7811, "0.137: Rechtsklick oeffnet das Menue")
-  -- Reiter Liste: gewaehlte Einkaufsliste, Erledigtes grau, Klick mit der fehlenden Menge
-  mod.acc.lists = { { id = "sL", name = "Seitenliste", pct = 10, u = 1, items = {
-      [7813] = { wish = 5, name = "Offenes Erz", u = 1 }, [7814] = { wish = 5, name = "Fertiges Erz", u = 1, way = { q = 5, base = 0, t = time() } } } } }
-  mod.char.listSel = 1
-  S.tabs:Select("list")
-  check(mod.db.sideTab == "list" and S.listDrop:IsShown() and #S.rows == 2, "0.137: Reiter Liste mit Auswahl der Einkaufsliste")
-  local done = {}
-  for _, r in ipairs(S.rows) do done[r.key] = r.done end
-  check(done[7814] == true and done[7813] == false, "0.137: Erledigtes grau")
+  -- ab 0.199: Reiter Limit, Direkt, Aufkauf statt Beobachten und Liste
+  local tkeys = {}
+  for _, t in ipairs(S.tabs) do tkeys[#tkeys + 1] = t.key end
+  check(table.concat(tkeys, ",") == "limit,direct,buyout" and S.ListRows == nil, "0.199: drei Reiter, keine Einkaufsliste mehr")
+  Wt.AddTo(7815, "buyout", { name = "Aufkauferz" })
+  Wt.SetQuickSplit(7815, nil, 1000, 2000)
+  S.tabs:Select("buyout")
+  check(mod.db.sideWatchList == "buyout" and #S.rows == 1 and S.rows[1].key == 7815 and S.boList.box:IsShown() and not S.list.box:IsShown(),
+    "0.199: Reiter Aufkauf zeigt nur seine Liste")
+  check(plain(S.PriceLine(S.rows[1].bo)) == "bis 10s, Ziel 20s", "0.199: Kaufen bis und Zielpreis: " .. plain(S.PriceLine(S.rows[1].bo)))
   went = nil
   S.OnClick(S.rows[1], "LeftButton")
-  check(went and went.from == "list" and went.list == "sL", "0.137: Klick aus der Liste mit der fehlenden Menge (wie Doppelklick in Listen)")
+  check(went and went.tab == "buyout" and went.own == true, "0.199: Klick oeffnet den Tab Aufkauf mit den eigenen Preisen")
+  Wt.Remove(7815)
+  S.tabs:Select("limit")
   ns.Go.Focus, ns.Go.Menu = keepFocus, keepMenu
   -- Auktionshaus: Leiste wandert dorthin, beim Schliessen zurueck ans Fenster
   local ah = CreateFrame("Frame", "PeonTestAH")
@@ -7028,7 +7031,7 @@ end)()
   Wt.Remove(7811); Wt.Remove(7812)
   AuctionHouseFrame = keepAH
   ns.Focus.key, ns.Scan.ahOpen, ns.Stock.Counts = keepFocusKey, keepAHOpen, keepCounts
-  mod.db.sideOpen, mod.db.sideTab, mod.char.listSel, mod.acc.lists = keepOpen, keepTab, keepSel, keepLists
+  mod.db.sideOpen, mod.db.sideWatchList, mod.char.listSel, mod.acc.lists = keepOpen, keepTab, keepSel, keepLists
 end)()
 
 -- ===== 0.138 (U6), ab 0.140 je Unterreiter ein Schalter =====
@@ -8651,7 +8654,7 @@ end)()
   -- zurueck zu einer Liste: Spalten wie bisher
   mod.char.listOrders = nil
   B.Refresh()
-  check(B.itemList == B.listTable and B.itemList.heads[B.BUY_COL].text == ns.L.BUY_COL_BEST and B.itemList.heads[B.LIMIT_COL].text == ns.L.BUY_COL_LIMIT, "0.189: Listen wie bisher")
+  check(B.itemList == B.listTable and B.itemList.heads[B.BEST_COL].text == ns.L.BUY_COL_BEST and B.itemList.heads[B.LIMIT_COL].text == ns.L.BUY_COL_LIMIT, "0.189: Listen wie bisher")
   ns.Stock.Counts, mod.char.orders, mod.char.orderWays, mod.char.listOrders = keepCounts, keepOrders, keepWays, keepFlag
   O.RecipeFor, B.selected = keepRec, keepSel
   C_AuctionHouse, ns.Scan.ahOpen, B.buying, ns.Merchant = keepAH, keepOpen, keepBuying, keepMerchant
@@ -9159,6 +9162,113 @@ end)()
   ns.SellFrameBlocks()
   ns.Auctions.queryWait = nil
   AuctionHouseFrame, GetTime, C_AuctionHouse.QueryOwnedAuctions, ns.Scan.ahOpen = keepAHF, keepGT, keepOwn, keepOpen
+end)()
+
+-- ===== 0.199.0 (KarloDerBaer 23.12.2026): Liste Aufkauf, Kaufen in den normalen Listen =====
+;(function()
+  local F, Q, B, Wt, WP, L = ns.Focus, ns.Quick, ns.Buyout, ns.Watch, ns.WatchPage, ns.L
+  local keepOpen, keepFind, keepMoney, keepCut, keepAtAH = ns.Scan.ahOpen, B.Find, GetMoney, ns.Data.Cut, ns.Window.AtAH
+  local keepList = mod.db.watchList
+  GetMoney = function() return 100000000 end
+  ns.Data.Cut = function() return 0.05 end
+  B.Find = function() return { limit = 1000, target = 1500, qty = 10, cost = 10000, gain = 4250 } end
+  ns.Scan.ahOpen = true
+  ns.Window.AtAH = function() return true end
+  local K = 7899
+  mod.acc.commodity[K] = true
+  market.items[K] = { m = 1000, md = 1100, q = 60, n = 2, t = clock, nm = "Listenstein", ql = 1 }
+  ns.Buy.live[K] = { rows = { { price = 1000, qty = 10, own = 0 }, { price = 1500, qty = 50, own = 0 } }, t = clock, commodity = true }
+  Q.SetMode("quick")
+  F.Set(K)
+  Q.SetTab("buyout")
+  check(F.StarList(K) == "buyout" and not F.StarOn(), "0.199.0: Stern im Aufkauf gehoert zur Liste Aufkauf")
+  check(F.ToggleWatch() == true, "0.199.0: Stern nimmt auf")
+  local w = Wt.Store()[K]
+  check(Wt.In(K, "buyout") and not Wt.In(K, "limit") and not Wt.In(K, "direct") and Wt.OnlyBuyout(K), "0.199.0: steht nur in der Liste Aufkauf")
+  check(w.qbolim == 1000 and w.qboup == 1500, "0.199.0: Vorschlag wird mit dem Stern festgehalten")
+  check(Q.IsAufkauf(K) and F.StarOn(), "0.199.0: Tab bleibt Aufkauf, Stern leuchtet")
+  local b = Q.BoList(K)
+  check(b.qty == 10 and b.gain == math.floor(10 * 1500 * 0.95) - 10000, "0.199.0: moeglicher Gewinn aus den Angeboten: " .. tostring(b.gain))
+  w.qlim, w.mode = 5000, "quick"
+  check(Wt.ActiveLimit(K) == nil and WP.Row(K, w).advice == nil, "0.199.0: Limit des Limitkaufs warnt hier nicht")
+  w.qlim = nil
+  -- Reiter Beobachten
+  mod.db.watchList = "buyout"
+  local rows = WP.Rows()
+  check(#rows == 1 and rows[1].boLimit == 1000 and rows[1].boTarget == 1500 and rows[1].boGain == b.gain, "0.199.0: Unterreiter Aufkauf mit drei Werten")
+  if WP.list then
+    WP.Refresh()
+    check(WP.Table() == WP.boTable and WP.boPanel:IsShown() and not WP.panel:IsShown() and WP.boTable.o.columns[WP.BO_DEL_COL].key == "del",
+      "0.199.0: eigene Tabelle fuer Aufkauf")
+  end
+  -- gerade nichts unter Kaufen bis: Gewinn je Stueck
+  ns.Buy.live[K].rows = { { price = 1400, qty = 5, own = 0 } }
+  b = Q.BoList(K)
+  check(b.gain == nil and b.unit == 425 and plain(F.BoGainText(b)):find("je Stück", 1, true), "0.199.0: ohne Angebot Gewinn je Stueck: " .. plain(F.BoGainText(b)))
+  -- aus der Liste mit eigenen Preisen, auch nach dem Neuladen und mit gemerktem Tab Direktkauf
+  Q.tab[K], Q.aufkauf[K], Q.openTab[K], Q.bo[K], Q.boSug[K] = nil, nil, nil, nil, nil
+  w.qtab = "direct"
+  F.loaded = nil
+  ns.Go.Focus({ key = K, name = "Listenstein", from = "watch", tab = "buyout", own = true, mode = "quick" })
+  F.Update()
+  check(Q.IsAufkauf(K) and F.ManualLimit(K) == 1000 and Q.BoTarget(K) == 1500, "0.199.0: aus der Liste im Tab Aufkauf mit den eigenen Preisen")
+  Q.SetBo("limit", 900)
+  check(w.qbolim == 900 and Q.BoList(K).limit == 900, "0.199.0: neue Preise stehen gleich in der Liste")
+  ns.Go.Focus({ key = K, name = "Listenstein", from = "watch", tab = "limit", own = true, mode = "quick" })
+  F.Update()
+  check(not Q.IsAufkauf(K) and Q.Tab(K) == "limit" and not F.StarOn(), "0.199.0: aus der Liste Limitkauf im Limitkauf, dort ohne Stern")
+  Wt.AddTo(K, "limit")
+  check(Wt.RemoveFrom(K, "limit") == false and Wt.In(K, "buyout"), "0.199.0: aus Limitkauf genommen, bleibt im Aufkauf")
+  check(Wt.RemoveFrom(K, "buyout") == true and not Wt.Is(K), "0.199.0: aus der letzten Liste: ganz weg")
+  mod.db.watchList = keepList
+  if WP.list then WP.Refresh() end
+  Q.tab[K], Q.aufkauf[K], Q.openTab[K], Q.bo[K], Q.boSug[K] = nil, nil, nil, nil, nil
+  B.Find, ns.Window.AtAH = keepFind, keepAtAH
+
+  -- Kaufen in den normalen Listen
+  local Buy = ns.Buy
+  local keepLists, keepSel, keepOrd = mod.acc.lists, mod.char.listSel, mod.char.listOrders
+  local keepCounts, keepAH, keepMerch, keepSelected, keepBuying = ns.Stock.Counts, C_AuctionHouse, ns.Merchant, Buy.selected, Buy.buying
+  ns.Stock.Counts = function() return 0, 0, 0, 0 end
+  ns.Merchant = nil
+  mod.char.listSel, mod.char.listOrders, Buy.selected, Buy.buying = 1, nil, nil, nil
+  local it = { wish = 12, name = "Listenstein", u = 1 }
+  mod.acc.lists = { { id = "kL", name = "Kaufliste", pct = 10, u = 1, items = { [K] = it } } }
+  ns.Buy.live[K] = nil
+  local function Row() return Buy.ListRows(mod.acc.lists[1])[1] end
+  local r = Row()
+  check(r.act == "ask" and r.btn == L.ORD_CELL_ASK, "0.199.0: ohne Abfrage Knopf Abfragen")
+  ns.Buy.live[K] = { rows = { { price = 1000, qty = 10, own = 0 }, { price = 1500, qty = 50, own = 0 } }, t = clock, commodity = true }
+  r = Row()
+  check(r.act == "buy" and r.btn == L.ORD_BTN_BUY_S and r.plan.qty == 12 and r.plan.cost == 13000, "0.199.0: Knopf Kaufen fuer das, was fehlt")
+  it.max = 1200
+  r = Row()
+  check(r.plan.qty == 10 and r.plan.cost == 10000 and r.plan.limit == 1200, "0.199.0: nie ueber dem Hoechstpreis")
+  it.max = 500
+  r = Row()
+  check(r.act == nil and r.btn == nil and plain(r.cell) == L.BUY_CELL_OVER, "0.199.0: alles teurer: kein Knopf, zu teuer")
+  it.max, it.wish = nil, nil
+  check(Row().plan.qty == 1, "0.199.0: ohne Brauche 1 Stueck")
+  it.wish = 0
+  check(Row().act == nil and plain(Row().cell) == L.ORD_CELL_DONE, "0.199.0: erledigt ohne Knopf")
+  it.wish = 12
+  local started
+  C_AuctionHouse = { StartCommoditiesPurchase = function(id, n) started = { id, n } end }
+  check(Buy.OrderAct(Row()) == true and started[1] == K and started[2] == 12 and Buy.buying.name == "Listenstein", "0.199.0: Klick startet den Kauf")
+  Buy.buying, started = nil, nil
+  if Buy.listTable then
+    Buy.Refresh()
+    check(Buy.BuyAll() == true and started and started[2] == 12, "0.199.0: Alle kaufen nimmt den naechsten Gegenstand")
+    Buy.buying, it.wish = nil, 0
+    Buy.Refresh()
+    started = nil
+    check(Buy.BuyAll() == false and started == nil, "0.199.0: nichts mehr offen")
+  end
+  C_AuctionHouse, ns.Merchant, ns.Stock.Counts = keepAH, keepMerch, keepCounts
+  mod.acc.lists, mod.char.listSel, mod.char.listOrders, Buy.selected, Buy.buying = keepLists, keepSel, keepOrd, keepSelected, keepBuying
+  if Buy.view then Buy.Refresh() end
+  ns.Buy.live[K], mod.acc.commodity[K], market.items[K] = nil, nil, nil
+  ns.Scan.ahOpen, GetMoney, ns.Data.Cut = keepOpen, keepMoney, keepCut
 end)()
 
 print("ALLE TESTS OK")
