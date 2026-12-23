@@ -16,6 +16,7 @@ const LOG_DAYS = 45;
 const compare = require('./compare');
 const proof = require('./proof');
 const { parseKey, marketLabel } = require('./markets');
+const { lightMarkets } = require('./light');
 
 const methods = {
   // Paare Heimat und Neutral desselben internen Namens: [{ home: { id, key }, neutral: { id, key }, enemy }]
@@ -28,11 +29,12 @@ const methods = {
       if (k.faction === 'Neutral') neutral.set(k.realm, m);
       else if (k.faction) faction.set(`${k.realm}|${k.faction}`, m);
     }
+    const light = lightMarkets(this.db);   // ab 0.66.0: Gegenseite ist nie Heimat, ihr Absatz fehlt
     const OTHER = { Alliance: 'Horde', Horde: 'Alliance' };
     const out = [];
     for (const m of ms) {
       const k = parseKey(m.key);
-      if (!k.faction || k.faction === 'Neutral') continue;
+      if (!k.faction || k.faction === 'Neutral' || light.has(m.id)) continue;
       const n = neutral.get(k.realm);
       if (n) out.push({ home: m, neutral: n, enemy: faction.get(`${k.realm}|${OTHER[k.faction]}`) || null });
     }

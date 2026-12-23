@@ -73,7 +73,7 @@ test('Live: Umstellung auf Schema 16 fasst vorhandene Abfragen einmal zusammen',
   put(db, live('a', H + 100, 120));
   put(db, live('b', H + 200, 80));
   put(db, live('c', H + 300, 100));
-  db.prepare('UPDATE item_snap SET low = NULL').run();   // wie vor Schema 16
+  db.prepare('UPDATE item_snap_n SET low = NULL').run();   // wie vor Schema 16
   db.prepare("DELETE FROM meta WHERE key = 'liveHourly'").run();
   assert.equal(migrateLiveHourly(db, NOW), true);
   const rows = liveRows(db);

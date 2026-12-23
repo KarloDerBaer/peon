@@ -2,6 +2,30 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.66.0
+
+Kurz: Die Datenbank des Managers braucht viel weniger Platz, im Beispiel rund 2 statt 6,1 GB. Nach dem Update wird sie einmal umgebaut. Das kann einige Minuten dauern, danach ist alles wie gewohnt da.
+Kurz: Vom Auktionshaus der anderen Fraktion merkt sich der Manager nur noch die Preise der letzten 14 Tage. Mehr braucht der Markttausch nicht.
+
+- 0.66.0 (23.12.2026, KarloDerBaer):
+  - **Geändert, Gegenseite** (`core/light.js`): Ein Markt, aus dem das Spiel nie etwas geschickt hat, während die andere Fraktion desselben Namens gespielt wird, behält nur den neuesten Stand mit Angeboten, die Kennzahlen seit Beginn des Vortags und einen Wert je Tag für 14 Tage (Tage in Ortszeit). Absatz, Verkaufspreise, Standzeiten, Angebotsnummern, Vorschläge, Prognosen, Muster und Stabilität entfallen dort, vorhandene Werte werden gelöscht. Rückmeldungen bleiben. Spekulation, Marktvergleich, Markt, Erfolg und Steckbrief zeigen dafür einen Hinweis. Kommt ein Scan von dort, zählt der Markt wieder voll. Wer nur die Blizzard-API nutzt, behält alles.
+  - **Geändert, Schema 17**: `item_snap`, `item_hour`, `item_day`, `sales_day`, `sale_px` und `sale_life` speichern je Gegenstand eine Zahl (`item_ids`) statt des Textes und liegen nur noch einmal in der Datei (`WITHOUT ROWID`). Die Tabellen heißen jetzt mit Endung `_n`, unter den alten Namen stehen Ansichten zum Lesen. Geschrieben wird auf die Tabellen (`keyIds`).
+  - **Geändert, Fristen**: Absatz je Tag 90 statt 365 Tage, Beinahe-Vorschläge 16 statt 45 Tage, nachgeprüfte Prognosen 32 statt 60 Tage.
+  - **Entfernt**: die unbenutzten Tabellen `opp_snap` und `opp_scan`.
+  - Die Umstellung läuft einmalig beim ersten Start in einer Transaktion, bricht sie ab, bleibt die alte Datei gültig. Sie braucht für die Dauer freien Platz von etwa 70 % der Dateigröße. Danach wird die Datei einmal neu geschrieben und ist sofort klein. Eine ältere Version des Managers kann die Datei danach nicht mehr öffnen.
+  - Messung an einer Kopie mit drei Märkten: 6,1 GB vorher, 2,0 GB nachher, Dauer 2 bis 5 Minuten (davon 30 Sekunden für das Neuschreiben). Markttausch (756 Chancen) und alle 657.247 Tagespreise der Gegenseite sind vorher und nachher gleich.
+  - Tests: Umstellung mit Vergleich aller Werte, Markttausch vorher und nachher gleich, Aufräumen, Erkennung der Gegenseite, Ansichten mit Suchhilfe, Fristen (`test/gegenseite.test.js`).
+
+## 0.65.0
+
+Kurz: Spekulation schlägt weniger, aber bessere Käufe vor: nur noch, was sich voraussichtlich innerhalb eines Tages verkauft und deutlich unter dem Preis der letzten 7 Tage liegt.
+
+- 0.65.0 (23.12.2026, Bericht 43, KarloDerBaer):
+  - **Geändert, Verkaufsdauer** (`spec.DEFAULTS.s.maxDays`): Vorgabe höchstens 1 Tag statt 3. Der Regler bleibt. Wer noch die alte Vorgabe gespeichert hat, bekommt einmal die neue, andere eigene Werte bleiben (`RULES_VER` 3).
+  - **Neu, Preis der letzten 7 Tage** (`spec.weekPrice`, `WEEK_MAX`): Kaufen bis darf höchstens 70 % des mittleren Preises der letzten 7 Tage sein. Die Regel steht in der Prüfliste („Warum nicht?“) und gilt nicht, wenn für den Gegenstand ein eigener Zielpreis oder ein eigenes Kaufen bis gesetzt ist. Mit dem Regler „So viel günstiger als verkauft“ unter 30 % greift sie oft zuerst.
+  - Messung an 2.660 nachgeprüften Vorschlägen seit 02.12.: gelohnt 76 % statt 68 %, daneben 12 % statt 19 %, bei Rezepten 80 % statt 65 % (61 Fälle). Es bleiben etwa 116 statt 156 Vorschläge am Tag. Eine schärfere Regel für fallende Preise brachte kaum etwas, die Stufe von Rezepten ist in den Daten fast immer 0 oder 1.
+  - Tests: neue Vorgabe und Übernahme, lange Verkaufsdauer, Grenze 70 %, eigene Preise, Probe (`test/chancen.test.js`).
+
 ## 0.64.0
 
 Kurz: Markttausch zur Gegenseite: Ist die Ware bei der anderen Fraktion gerade günstiger als sonst, rechnet der Verkauf im neutralen Haus jetzt mit diesem Preis.

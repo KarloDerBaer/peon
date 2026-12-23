@@ -8,13 +8,14 @@
 //   meta chanceOverrides Uebersteuerungen je Gegenstand: { [key]: { never, off: { s, l, b, v }, target, limit, t } }
 
 const { dayOf } = require('./broker');
+const { NEAR_KEEP_DAYS } = require('./db');
 const spec = require('./spec');
 const proof = require('./proof');
 
 const REASONS = ['Scherzpreis', 'verkauft sich nicht', 'Zielpreis zu hoch', 'zu riskant', 'schon bekannt', 'lief gut', 'gekauft'];
 const NOTE_MAX = 1000;   // ab 0.36.0, vorher 250 (Rueckmeldung: zu kurz)
 const WINDOW = { s: 3, b: 1, m: 3 };   // Tage bis zur Nachpruefung (l: Zeitraum der Prognose); Haendler ab 0.38.0 nur im Radar
-const KEEP = 45;                        // Tage, die D5 aufgehoben wird
+const KEEP = 45;                        // Tage, die D5 aufgehoben wird, Beinahe-Vorschlaege ab 0.66.0 nur NEAR_KEEP_DAYS
 
 function log(db, mid, now, chances, near) {
   const ins = db.prepare(`INSERT OR IGNORE INTO chance_log(market_id, item_key, kind, day, t, shown, buy, target, gain, until, data)
@@ -70,7 +71,9 @@ function check(db, mid, now) {
     up.run(out, now, x.id);
     n++;
   }
-  db.prepare('DELETE FROM chance_log WHERE t < ?').run(now - KEEP * 86400);
+  // je Markt, dann hilft die Suchhilfe chance_log_t
+  db.prepare('DELETE FROM chance_log WHERE market_id = ? AND t < ?').run(mid, now - KEEP * 86400);
+  db.prepare('DELETE FROM chance_log WHERE market_id = ? AND t < ? AND shown = 0').run(mid, now - NEAR_KEEP_DAYS * 86400);
   return n;
 }
 

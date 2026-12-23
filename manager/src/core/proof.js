@@ -8,6 +8,8 @@
 // Aeltere Tage lassen sich nicht nachrechnen, die Zahlen beginnen mit dem Einbau (Manager 0.35.0).
 
 const STEP = Math.log(1.02);   // Preisstufen zu 2 %
+const { keyIds } = require('./db');
+
 const KEEP = 30;               // Tage, die D1 und D2 aufgehoben werden
 const FIRST_KEEP = 3 * 86400;  // so lange werden Angebotsnummern gemerkt
 const DAYS = 14;               // Zeitraum fuer F56 und F58
@@ -30,25 +32,27 @@ function startOf(db, marketId) {
 }
 
 // Verkaeufe eines Vergleichs speichern. sold = [{ p, q, id }] aus sales.compare, tA/tB = Zeiten der beiden Staende
-function record(db, marketId, key, day, sold, tA, tB, start) {
+// kidOf: keyIds der laufenden Transaktion (ab Schema 17)
+function record(db, marketId, key, day, sold, tA, tB, start, kidOf = keyIds(db)) {
   if (!sold || !sold.length) return 0;
-  const px = db.prepare(`INSERT INTO sale_px(market_id, item_key, day, b, qty) VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(market_id, item_key, day, b) DO UPDATE SET qty = qty + excluded.qty`);
-  const life = db.prepare(`INSERT INTO sale_life(market_id, item_key, day, b, h, qty) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(market_id, item_key, day, b, h) DO UPDATE SET qty = qty + excluded.qty`);
+  const px = db.prepare(`INSERT INTO sale_px_n(market_id, kid, day, b, qty) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(market_id, kid, day, b) DO UPDATE SET qty = qty + excluded.qty`);
+  const life = db.prepare(`INSERT INTO sale_life_n(market_id, kid, day, b, h, qty) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(market_id, kid, day, b, h) DO UPDATE SET qty = qty + excluded.qty`);
   const first = db.prepare('SELECT t FROM auc_first WHERE market_id = ? AND id = ?');
   const mid = (tA + tB) / 2;
+  const kid = kidOf(key);
   let n = 0;
   for (const s of sold) {
     if (!(s.q > 0) || !(s.p > 0)) continue;
     const b = bucket(s.p);
-    px.run(marketId, key, day, b, s.q);
+    px.run(marketId, kid, day, b, s.q);
     n++;
     if (!s.id) continue;
     const f = first.get(marketId, s.id);
     if (!f || (start != null && f.t <= start)) continue;   // seit dem ersten Stand da: Standzeit unbekannt
     const h = Math.max(0, Math.min(MAX_H, Math.round((mid - f.t) / 3600)));
-    life.run(marketId, key, day, b, h, s.q);
+    life.run(marketId, kid, day, b, h, s.q);
   }
   return n;
 }
@@ -155,8 +159,8 @@ function covered(db, marketId, from, to) {
 
 function prune(db, now, today) {
   db.prepare('DELETE FROM auc_first WHERE t < ?').run(now - FIRST_KEEP);
-  db.prepare('DELETE FROM sale_px WHERE day < ?').run(today - KEEP);
-  db.prepare('DELETE FROM sale_life WHERE day < ?').run(today - KEEP);
+  db.prepare('DELETE FROM sale_px_n WHERE day < ?').run(today - KEEP);
+  db.prepare('DELETE FROM sale_life_n WHERE day < ?').run(today - KEEP);
 }
 
 module.exports = { noteSeen, startOf, record, soldPrices, durability, durabilityAll, salesOf, lifeOf, prune, wMedian, bucket, priceOf, strictDay, soldQty, soldMax, covered, DAYS, KEEP };

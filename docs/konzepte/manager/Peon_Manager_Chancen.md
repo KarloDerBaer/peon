@@ -81,7 +81,7 @@ Für Einzelstücke und wenig Angebotenes (alles, was nicht Aufkauf ist). Kaufen 
 |---|---|---|
 | Kaufpreis mindestens ABSTAND unter dem belegten Verkaufspreis (F56) | 30 % | „So viel günstiger als verkauft“ |
 | Belegte Verkäufe in 14 Tagen mindestens N_BELEG | 5 | „Mindestens so viele Verkäufe gesehen“ |
-| Verkaufsdauer (F57) höchstens | 3 Tage | „Höchstens so lange bis zum Verkauf“ |
+| Verkaufsdauer (F57) höchstens | 1 Tag (bis 0.64.0 3 Tage) | „Höchstens so lange bis zum Verkauf“ |
 | Erwarteter Gewinn (F59) mindestens | 1g | „Mindestgewinn“ |
 | Kein neues Preisniveau nach unten (F54) | fest | |
 

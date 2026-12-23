@@ -5,7 +5,8 @@
 // Momentaufnahmen bleiben (Zeit, Angebote, Gegenstaende).
 // Verdichtet wird in kleinen Zeitscheiben, damit das Programm dazwischen weiterarbeiten kann (pruneSteps).
 
-const { tx, slotHour, mergeLiveHours } = require('./db');
+const { tx, slotHour, mergeLiveHours, clearLight } = require('./db');
+const { lightMarkets, lightSnapCut, lightDayCut, dayHour } = require('./light');
 
 // Der uebliche Bereich fuer Broker rechnet ueber 14 Tage, die Muster ueber 28 Tage, beide lesen keine Tageswerte
 const MIN_HOUR_DAYS = 28;
@@ -36,19 +37,20 @@ function wavg(a, na, b, nb) {
 
 const FIELDS = ['min', 'median', 'p25', 'p75', 'qty', 'auctions'];
 
+// Ab Schema 17 arbeitet alles hier mit den Tabellen hinter den Ansichten (Endung _n, kid = Zahl je Gegenstand)
 // Zeilen (je Gegenstand und Quelle) in eine Zieltabelle einrechnen
 function mergeInto(db, table, unitCol, rows) {
-  const get = db.prepare(`SELECT * FROM ${table} WHERE market_id = ? AND item_key = ? AND source = ? AND ${unitCol} = ?`);
-  const put = db.prepare(`INSERT OR REPLACE INTO ${table}(market_id, item_key, source, ${unitCol}, t, min, median, p25, p75, qty, auctions, n)
+  const get = db.prepare(`SELECT * FROM ${table} WHERE market_id = ? AND kid = ? AND source = ? AND ${unitCol} = ?`);
+  const put = db.prepare(`INSERT OR REPLACE INTO ${table}(market_id, kid, source, ${unitCol}, t, min, median, p25, p75, qty, auctions, n)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const r of rows) {
-    const old = get.get(r.market_id, r.item_key, r.source, r.unit);
+    const old = get.get(r.market_id, r.kid, r.source, r.unit);
     let v = r;
     if (old) {
       v = { ...r, n: old.n + r.n, t: Math.round(wavg(old.t, old.n, r.t, r.n)) };
       for (const f of FIELDS) v[f] = wavg(old[f], old.n, r[f], r.n);
     }
-    put.run(v.market_id, v.item_key, v.source, v.unit, v.t, v.min, v.median, v.p25, v.p75, v.qty, v.auctions, v.n);
+    put.run(v.market_id, v.kid, v.source, v.unit, v.t, v.min, v.median, v.p25, v.p75, v.qty, v.auctions, v.n);
   }
 }
 
@@ -64,11 +66,11 @@ function* slices(first, cut) {
 
 // 3-Stunden-Werte einrechnen: gewichtet nach Zahl der Staende, dazu tiefster und hoechster Median (ab Schema 14)
 function mergeSlots(db, rows) {
-  const get = db.prepare('SELECT * FROM item_hour WHERE market_id = ? AND hour = ? AND item_key = ? AND source = ?');
-  const put = db.prepare(`INSERT OR REPLACE INTO item_hour(market_id, hour, item_key, source, t, min, median, p25, p75, qty, auctions, n, med_lo, med_hi)
+  const get = db.prepare('SELECT * FROM item_hour_n WHERE market_id = ? AND hour = ? AND kid = ? AND source = ?');
+  const put = db.prepare(`INSERT OR REPLACE INTO item_hour_n(market_id, hour, kid, source, t, min, median, p25, p75, qty, auctions, n, med_lo, med_hi)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   for (const r of rows) {
-    const old = get.get(r.market_id, r.hour, r.item_key, r.source);
+    const old = get.get(r.market_id, r.hour, r.kid, r.source);
     let v = r;
     if (old) {
       v = { ...r, n: old.n + r.n, t: Math.round(wavg(old.t, old.n, r.t, r.n)) };
@@ -76,22 +78,25 @@ function mergeSlots(db, rows) {
       v.med_lo = old.med_lo == null ? r.med_lo : r.med_lo == null ? old.med_lo : Math.min(old.med_lo, r.med_lo);
       v.med_hi = old.med_hi == null ? r.med_hi : r.med_hi == null ? old.med_hi : Math.max(old.med_hi, r.med_hi);
     }
-    put.run(v.market_id, v.hour, v.item_key, v.source, v.t, v.min, v.median, v.p25, v.p75, v.qty, v.auctions, v.n, v.med_lo, v.med_hi);
+    put.run(v.market_id, v.hour, v.kid, v.source, v.t, v.min, v.median, v.p25, v.p75, v.qty, v.auctions, v.n, v.med_lo, v.med_hi);
   }
 }
 
 // Kennzahlen der Scans und API-Staende aelter als cut zu 3-Stunden-Werten (Ortszeit, wie die Muster). Ein Schritt je Markt
 // und Abschnitt. Live-Abfragen bleiben bis zum Loeschen nach LIVE_DAYS (dropOld).
-function* snapsToHours(db, cut, res) {
+// ab 0.66.0: only (Marktnummer) oder skip (Set) grenzen die Maerkte ein, slot bestimmt den Abschnitt (Gegenseite: ganzer Tag)
+function* snapsToHours(db, cut, res, { only = null, skip = new Set(), slot = slotHour } = {}) {
   const snaps = db.prepare("SELECT sid, market_id, t FROM snapshots WHERE source = 'scan' AND t < ? ORDER BY market_id, t").all(cut);
-  const has = db.prepare('SELECT 1 FROM item_snap WHERE sid = ? LIMIT 1');
-  const rowsOf = db.prepare('SELECT item_key, source, t, min, median, p25, p75, qty, auctions FROM item_snap WHERE sid = ?');
-  const del = db.prepare('DELETE FROM item_snap WHERE sid = ?');
+  const has = db.prepare('SELECT 1 FROM item_snap_n WHERE sid = ? LIMIT 1');
+  const rowsOf = db.prepare('SELECT kid, source, t, min, median, p25, p75, qty, auctions FROM item_snap_n WHERE sid = ?');
+  const del = db.prepare('DELETE FROM item_snap_n WHERE sid = ?');
   const groups = new Map();
   for (const x of snaps) {
+    if (only != null ? x.market_id !== only : skip.has(x.market_id)) continue;
     if (!has.get(x.sid)) continue;
-    const k = `${x.market_id}|${slotHour(x.t)}`;
-    if (!groups.has(k)) groups.set(k, { market_id: x.market_id, hour: slotHour(x.t), sids: [] });
+    const hour = slot(x.t);
+    const k = `${x.market_id}|${hour}`;
+    if (!groups.has(k)) groups.set(k, { market_id: x.market_id, hour, sids: [] });
     groups.get(k).sids.push(x.sid);
   }
   for (const g of groups.values()) {
@@ -99,9 +104,9 @@ function* snapsToHours(db, cut, res) {
       const acc = new Map();
       for (const sid of g.sids) {
         for (const r of rowsOf.iterate(sid)) {
-          const k = `${r.item_key}|${r.source}`;
+          const k = `${r.kid}|${r.source}`;
           let a = acc.get(k);
-          if (!a) { a = { market_id: g.market_id, hour: g.hour, item_key: r.item_key, source: r.source, ts: 0, n: 0, s: {}, c: {}, med_lo: null, med_hi: null }; acc.set(k, a); }
+          if (!a) { a = { market_id: g.market_id, hour: g.hour, kid: r.kid, source: r.source, ts: 0, n: 0, s: {}, c: {}, med_lo: null, med_hi: null }; acc.set(k, a); }
           a.ts += r.t; a.n++;
           for (const f of FIELDS) if (r[f] != null) { a.s[f] = (a.s[f] || 0) + r[f]; a.c[f] = (a.c[f] || 0) + 1; }
           if (r.median != null) {
@@ -112,7 +117,7 @@ function* snapsToHours(db, cut, res) {
         res.snaps += Number(del.run(sid).changes);
       }
       const rows = [...acc.values()].map((a) => {
-        const v = { market_id: a.market_id, hour: a.hour, item_key: a.item_key, source: a.source, t: Math.round(a.ts / a.n), n: a.n, med_lo: a.med_lo, med_hi: a.med_hi };
+        const v = { market_id: a.market_id, hour: a.hour, kid: a.kid, source: a.source, t: Math.round(a.ts / a.n), n: a.n, med_lo: a.med_lo, med_hi: a.med_hi };
         for (const f of FIELDS) v[f] = a.c[f] ? a.s[f] / a.c[f] : null;
         return v;
       });
@@ -136,7 +141,7 @@ function* dropOld(db, now, res) {
     yield;
   }
   const old = db.prepare("SELECT id FROM snapshots WHERE source = 'live' AND t < ? LIMIT 500");
-  const delRows = db.prepare('DELETE FROM item_snap WHERE sid = (SELECT sid FROM snapshots WHERE id = ?)');
+  const delRows = db.prepare('DELETE FROM item_snap_n WHERE sid = (SELECT sid FROM snapshots WHERE id = ?)');
   const delSnap = db.prepare('DELETE FROM snapshots WHERE id = ?');
   for (;;) {
     const ids = old.all(now - LIVE_DAYS * 86400);
@@ -155,21 +160,32 @@ function* dropOld(db, now, res) {
 // Alles Aeltere als cut von den 3-Stunden-Werten zu Tageswerten. Tag = Stunde / 24 (UTC), fuer Tageswerte ueber Jahre genau
 // genug. Je Markt in Scheiben ueber den Schluessel (Markt, Abschnitt).
 function* hoursToDays(db, cut, res) {
-  const select = db.prepare(`SELECT market_id, item_key, source, CAST(hour / 24 AS INTEGER) AS unit, CAST(SUM(t * n) / SUM(n) AS INTEGER) AS t,
+  const select = db.prepare(`SELECT market_id, kid, source, CAST(hour / 24 AS INTEGER) AS unit, CAST(SUM(t * n) / SUM(n) AS INTEGER) AS t,
       AVG(min) AS min, AVG(median) AS median, AVG(p25) AS p25, AVG(p75) AS p75, AVG(qty) AS qty, AVG(auctions) AS auctions, SUM(n) AS n
-      FROM item_hour WHERE market_id = ? AND hour >= ? AND hour < ? GROUP BY item_key, source, unit`);
-  const del = db.prepare('DELETE FROM item_hour WHERE market_id = ? AND hour >= ? AND hour < ?');
+      FROM item_hour_n WHERE market_id = ? AND hour >= ? AND hour < ? GROUP BY kid, source, unit`);
+  const del = db.prepare('DELETE FROM item_hour_n WHERE market_id = ? AND hour >= ? AND hour < ?');
   const cutHour = Math.floor(cut / 3600 / 24) * 24;   // nur ganze Tage
   for (const m of db.prepare('SELECT id FROM markets').all()) {
-    const f = db.prepare('SELECT MIN(hour) AS h FROM item_hour WHERE market_id = ?').get(m.id).h;
+    const f = db.prepare('SELECT MIN(hour) AS h FROM item_hour_n WHERE market_id = ?').get(m.id).h;
     if (f == null) continue;
     for (let a = Math.floor(f / 24) * 24; a < cutHour; a += 24) {
       tx(db, () => {
-        mergeInto(db, 'item_day', 'day', select.all(m.id, a, a + 24));
+        mergeInto(db, 'item_day_n', 'day', select.all(m.id, a, a + 24));
         res.hours += Number(del.run(m.id, a, a + 24).changes);
       });
       yield;
     }
+  }
+}
+
+// ab 0.66.0 (light.js): Gegenseite nur neuester Stand, ein bis zwei Tage je Stand und 14 Tageswerte
+function* lightSteps(db, now, light, res) {
+  for (const mid of light) {
+    tx(db, () => { res.light = (res.light || 0) + clearLight(db, [mid]); });
+    yield;
+    yield* snapsToHours(db, lightSnapCut(now), res, { only: mid, slot: dayHour });
+    res.hours += Number(db.prepare('DELETE FROM item_hour_n WHERE market_id = ? AND hour < ?').run(mid, lightDayCut(now) / 3600).changes);
+    yield;
   }
 }
 
@@ -193,7 +209,9 @@ function* shrink(db) {
 // Schritte der Aufbewahrung, zwischen zwei Schritten darf anderes laufen. Das Ergebnis steht am Ende in res.
 function* pruneSteps(db, { keepDays = 14, hourDays = 60, now = Math.floor(Date.now() / 1000) } = {}, res = { snaps: 0, hours: 0, blobs: 0 }) {
   yield* dropOld(db, now, res);
-  if (keepDays > 0) yield* snapsToHours(db, now - keepDays * 86400, res);
+  const light = lightMarkets(db);
+  yield* lightSteps(db, now, light, res);
+  if (keepDays > 0) yield* snapsToHours(db, now - keepDays * 86400, res, { skip: light });
   if (hourDays > 0) yield* hoursToDays(db, now - hourDays * 86400, res);
   yield* shrink(db);
   return res;
@@ -209,7 +227,9 @@ function prune(db, opts = {}) {
 function measure(db, { now = Math.floor(Date.now() / 1000), current = 0 } = {}) {
   const scan = db.prepare(`SELECT COUNT(*) AS n, AVG(LENGTH(rows)) AS blob, AVG(items) AS items
       FROM snapshots WHERE source = 'scan' AND rows IS NOT NULL`).get();
-  const week = db.prepare("SELECT COUNT(*) AS n, MIN(t) AS t0 FROM snapshots WHERE source = 'scan' AND t >= ?").get(now - 7 * 86400);
+  // ab 0.66.0: ohne die Gegenseite, von ihr bleiben nur wenige Tage
+  const light = [...lightMarkets(db)].join(',');
+  const week = db.prepare(`SELECT COUNT(*) AS n, MIN(t) AS t0 FROM snapshots WHERE source = 'scan' AND t >= ?${light ? ` AND market_id NOT IN (${light})` : ''}`).get(now - 7 * 86400);
   const api = !!db.prepare("SELECT 1 FROM snapshots WHERE art = 'api' AND t >= ? LIMIT 1").get(now - 7 * 86400);
   const span = week.n > 1 ? Math.max(1, (now - week.t0) / 86400) : 1;
   const perDay = week.n > 0 ? Math.max(1, week.n / Math.min(7, span)) : 1;
@@ -217,14 +237,14 @@ function measure(db, { now = Math.floor(Date.now() / 1000), current = 0 } = {}) 
   const items = scan.items || 3000;
   // Platz je Kennzahl-Zeile samt Suchverzeichnissen aus den eigenen Daten messen (sonst Annahme 240 Bytes)
   let ROW = 240;
-  const rowsN = db.prepare('SELECT COUNT(*) AS n FROM item_snap').get().n;
+  const rowsN = db.prepare('SELECT COUNT(*) AS n FROM item_snap_n').get().n;
   const blobs = db.prepare('SELECT COALESCE(SUM(LENGTH(rows)), 0) AS b FROM snapshots').get().b;
-  const other = db.prepare('SELECT COUNT(*) AS n FROM hist').get().n + db.prepare('SELECT COUNT(*) AS n FROM item_hour').get().n
-    + db.prepare('SELECT COUNT(*) AS n FROM item_day').get().n;
-  if (rowsN > 5000 && current > 0) ROW = Math.min(600, Math.max(80, (current - blobs - 200 * 1024) / (rowsN + other)));
-  const oldestHour = db.prepare('SELECT MIN(h) AS h FROM (SELECT (SELECT MIN(hour) FROM item_hour WHERE market_id = m.id) AS h FROM markets m)').get().h;
+  const other = db.prepare('SELECT COUNT(*) AS n FROM hist').get().n + db.prepare('SELECT COUNT(*) AS n FROM item_hour_n').get().n
+    + db.prepare('SELECT COUNT(*) AS n FROM item_day_n').get().n;
+  if (rowsN > 5000 && current > 0) ROW = Math.min(600, Math.max(50, (current - blobs - 200 * 1024) / (rowsN + other)));
+  const oldestHour = db.prepare('SELECT MIN(h) AS h FROM (SELECT (SELECT MIN(hour) FROM item_hour_n WHERE market_id = m.id) AS h FROM markets m)').get().h;
   return { current, now, perDay, items, ROW, blob, blobDays: api ? API_BLOB_DAYS : SCAN_BLOB_DAYS, perScan: blob + items * ROW, measured: scan.n > 0,
-    oldestSnap: (db.prepare("SELECT t FROM snapshots s WHERE source = 'scan' AND EXISTS (SELECT 1 FROM item_snap i WHERE i.sid = s.sid) ORDER BY t LIMIT 1").get() || {}).t ?? null,
+    oldestSnap: (db.prepare("SELECT t FROM snapshots s WHERE source = 'scan' AND EXISTS (SELECT 1 FROM item_snap_n i WHERE i.sid = s.sid) ORDER BY t LIMIT 1").get() || {}).t ?? null,
     oldestHour: oldestHour == null ? null : oldestHour * 3600 };
 }
 

@@ -98,6 +98,9 @@ const watchFocus = ref(null);   // ab 0.32.0: Zeile, die Beobachten nach einer M
 const broker = computed(() => !!(data.value && data.value.views.includes('overview')));
 // ab 0.36.0: Seiten, die ohne Marktdaten gehen, solange der Broker Client noch laedt
 const NO_MARKET = new Set(['today', 'modules', 'reports', 'help', 'settings']);
+// ab 0.66.0: Gegenseite (core/light.js), dort gibt es nur Preise, diese Seiten haetten nichts zu zeigen
+const NEEDS_FULL = new Set(['chances', 'compare', 'market', 'success', 'brief']);
+const lightNote = computed(() => !!(broker.value && current.value && current.value.light) && NEEDS_FULL.has(view.value));
 const marketWait = computed(() => !!(data.value && data.value.brokerLoading) && !NO_MARKET.has(view.value));
 
 const current = computed(() => {
@@ -324,7 +327,11 @@ function openCoffee() { window.peon.openLink(COFFEE_URL); }
       <div class="page" ref="pageEl" v-if="data && settings">
         <section v-if="marketWait" class="wait" role="status">
           <h1>Marktdaten werden geladen</h1>
-          <p class="muted">Bei einer großen Datenbank dauert das nach dem Start etwas. Einstellungen, Updates und Rückmeldungen kannst du schon öffnen.</p>
+          <p class="muted">Bei einer großen Datenbank dauert das nach dem Start etwas. Nach einem Update wird sie manchmal einmalig umgebaut, das kann einige Minuten dauern. Einstellungen, Updates und Rückmeldungen kannst du schon öffnen.</p>
+        </section>
+        <section v-else-if="lightNote" class="wait" role="status">
+          <h1>{{ current.label }}: nur Preise</h1>
+          <p class="muted">Dieses Auktionshaus gehört der anderen Fraktion. Der Manager speichert davon nur die Preise der letzten 14 Tage für den Markttausch. Vorschläge, Marktvergleich, Absatz und Prognosen gibt es für die Häuser, in denen du handeln kannst. Wähle dafür in der Leiste einen anderen Markt.</p>
         </section>
         <KeepAlive v-else :include="['Today', 'Chances', 'Shopping', 'Watch', 'Market', 'Items']">
           <Today v-if="view === 'today'" :data="data" :market="current" :now="now" :stamp="stampOf('today')" :settings="settings" :updates="updates" :broker="broker" @go="go($event)" @open="openItem" @save="saveSettings" @updates="showUpdates = true" @changed="load" />

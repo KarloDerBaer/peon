@@ -8,7 +8,7 @@
 const zlib = require('node:zlib');
 const { parseRows, itemKey, unitPrice } = require('./stats');
 const { dayOf } = require('./broker');
-const { tx } = require('./db');
+const { tx, keyIds, SALES_KEEP_DAYS } = require('./db');
 const proof = require('./proof');
 
 const MIN_GAP = 60;              // Sekunden (wie Broker S.MIN_GAP)
@@ -18,7 +18,7 @@ const CANCEL = 0.10;             // Einzelgegenstaende: Schaetzwert Abbrueche
 const DAYS = 14;                 // Zeitraum fuer Absatz je Tag
 const MID_MIN = 60, SURE_MIN = 180;   // Sicherheit nach beobachteter Zeit (Minuten, wie Broker)
 const BANDS = { 0: [0, 1800], 1: [0, 1800], 2: [1800, 7200], 3: [7200, 43200], 4: [43200, 172800] };
-const KEEP_DAYS = 365;           // Tageswerte des Absatzes so lange aufheben
+const KEEP_DAYS = SALES_KEEP_DAYS;   // Tageswerte des Absatzes so lange aufheben (ab 0.66.0 90 statt 365 Tage)
 // Einzelvergleiche nach 2 Tagen zu Tageswerten zusammenfassen. Eigene Scans kommen manchmal erst Stunden spaeter ins
 // Programm (beim naechsten /reload), ein Scan dazwischen ersetzt dann noch das alte Paar.
 // ab Manager 0.40.0: Paare der Blizzard-API schon nach 3 Std., sie werden nie ersetzt. Ihre Einzelvergleiche (930 000 Zeilen
@@ -190,6 +190,7 @@ function addPair(db, marketId, a, b, src, itemKeyOnly) {
   const A = offersByItem(ra, a.t), B = offersByItem(rb, b.t);
   const keys = itemKeyOnly ? [itemKeyOnly] : [...new Set([...A.keys(), ...B.keys()])];
   const comm = commodityOf(db, keys);
+  const kidOf = keep ? keyIds(db) : null;
   const pair = db.prepare('INSERT INTO sales_pair(market_id, a_id, b_id, ta, tb, src, item_key) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .run(marketId, a.id, b.id, a.t, b.t, src, itemKeyOnly || null);
   const pid = Number(pair.lastInsertRowid);
@@ -208,7 +209,7 @@ function addPair(db, marketId, a, b, src, itemKeyOnly) {
     const commodity = src === 'live' && a.commodity != null ? !!a.commodity : (comm.get(k) || false);
     const r = compare(la, lb, a.t, b.t, { commodity, withIds, cap, singles: keep });
     ins.run(pid, marketId, k, day, b.t, secs, r.sold, r.expired, r.cancelled, r.listed, r.value, r.maxSold);
-    if (keep) proof.record(db, marketId, k, day, r.soldList, a.t, b.t, start);
+    if (keep) proof.record(db, marketId, k, day, r.soldList, a.t, b.t, start, kidOf);
   }
   return true;
 }
@@ -256,15 +257,16 @@ function updateMarket(db, marketId, now = Math.floor(Date.now() / 1000)) {
       .all(marketId, now - FOLD_AFTER, now - FOLD_API_AFTER).map((x) => x.id);
     if (old.length) {
       const list = old.join(',');
+      const kidOf = keyIds(db);
       for (const r of db.prepare(`SELECT item_key, day, SUM(secs) AS secs, COUNT(*) AS cmp, SUM(sold) AS sold, SUM(expired) AS expired,
           SUM(cancelled) AS cancelled, SUM(listed) AS listed, SUM(value) AS value, MAX(max_sold) AS max_sold
           FROM sales_cmp WHERE pair_id IN (${list}) GROUP BY item_key, day`).all()) {
-        db.prepare(`INSERT INTO sales_day(market_id, item_key, day, secs, cmp, sold, expired, cancelled, listed, value, max_sold)
+        db.prepare(`INSERT INTO sales_day_n(market_id, kid, day, secs, cmp, sold, expired, cancelled, listed, value, max_sold)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(market_id, day, item_key) DO UPDATE SET secs = secs + excluded.secs, cmp = cmp + excluded.cmp,
+            ON CONFLICT(market_id, day, kid) DO UPDATE SET secs = secs + excluded.secs, cmp = cmp + excluded.cmp,
               sold = sold + excluded.sold, expired = expired + excluded.expired, cancelled = cancelled + excluded.cancelled,
               listed = listed + excluded.listed, value = value + excluded.value, max_sold = MAX(COALESCE(max_sold, 0), COALESCE(excluded.max_sold, 0))`)
-          .run(marketId, r.item_key, r.day, r.secs, r.cmp, r.sold, r.expired, r.cancelled, r.listed, r.value, r.max_sold);
+          .run(marketId, kidOf(r.item_key), r.day, r.secs, r.cmp, r.sold, r.expired, r.cancelled, r.listed, r.value, r.max_sold);
       }
       db.prepare(`DELETE FROM sales_cmp WHERE pair_id IN (${list})`).run();
       db.prepare(`UPDATE sales_pair SET folded = 1 WHERE id IN (${list})`).run();
@@ -312,7 +314,7 @@ function encode(s) {
 
 function prune(db, now) {
   const cut = now - KEEP_DAYS * 86400;
-  db.prepare('DELETE FROM sales_day WHERE day < ?').run(dayOf(cut));
+  db.prepare('DELETE FROM sales_day_n WHERE day < ?').run(dayOf(cut));
   const ids = db.prepare('SELECT id FROM sales_pair WHERE tb < ?').all(cut).map((x) => x.id);
   for (const id of ids) {
     db.prepare('DELETE FROM sales_cmp WHERE pair_id = ?').run(id);

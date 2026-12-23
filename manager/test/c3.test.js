@@ -343,18 +343,19 @@ test('Aufbewahrung: Die Datei schrumpft, auch wenn nur Stundenwerte wegfallen', 
   const { svc, day } = setup();
   const db = svc.broker.db;
   assert.equal(db.prepare('PRAGMA auto_vacuum').get().auto_vacuum, 2, 'neue Datenbank laesst sich schrittweise verkleinern');
-  const pad = 'x'.repeat(400);
+  const t = at(day - 100, 12), hour = require('../src/core/db').slotHour(t), n = 250000;
+  const ins = db.prepare("INSERT INTO item_hour_n(market_id, hour, kid, source, t, min, median, p25, p75, qty, auctions, n) VALUES (1, ?, ?, 'scan', ?, 10.5, 10.5, 10.5, 10.5, 1.5, 1.5, 1)");
   db.exec('BEGIN');
-  for (let i = 0; i < 80000; i++) addHour(db, `${pad}${i}`, at(day - 100, 12));
+  for (let i = 0; i < n; i++) ins.run(hour, 1000 + i, t);
   db.exec('COMMIT');
   db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
   const before = fs.statSync(db.file).size;
-  assert.ok(before > 30 * 1024 * 1024);
+  assert.ok(before > 20 * 1024 * 1024);
   const r = svc.broker.prune();
   assert.equal(r.snaps, 0);
-  assert.equal(r.hours, 80000);
-  // Die Tageswerte haben die gleichen langen Schluessel, also einmal ganz weg, damit der Platz wirklich frei wird
-  db.exec('DELETE FROM item_day');
+  assert.equal(r.hours, n);
+  // Es bleiben gleich viele Tageswerte, also einmal ganz weg, damit der Platz wirklich frei wird
+  db.exec('DELETE FROM item_day_n');
   svc.broker.prune();
   assert.ok(fs.statSync(db.file).size < before / 2, 'Platz ist zurueck bei Windows');
   svc.close();

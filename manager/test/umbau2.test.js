@@ -88,7 +88,7 @@ test('Liste kommt aus dem Zwischenspeicher, neue Daten rechnen neu, auch nach de
   assert.equal(second.items.find((x) => x.key === '100').min, 700);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM list_cache').get().n, 1);
   // Nach einem Neustart ohne neue Rechnung: Der Wert kommt aus der Datenbank
-  db.prepare("UPDATE item_snap SET min = 1 WHERE item_key = '100'").run();
+  db.prepare("UPDATE item_snap_n SET min = 1 WHERE kid = (SELECT id FROM item_ids WHERE key = '100')").run();
   svc.close();
   const again = new Service({ enable: ['broker-client'], dbDir: dir, version: '0.17.0', now: () => NOW });
   assert.equal(again.broker.itemList(M).items.find((x) => x.key === '100').min, 700);

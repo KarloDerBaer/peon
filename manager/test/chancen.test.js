@@ -100,6 +100,25 @@ test('ab 0.60.0: Spekulation nur Einzelstuecke, Mindestgewinn Aufkauf im Manager
   assert.ok(spec.passes('b', { gain: 30000 }, spec.rulesOf(null)) && !spec.passes('b', { gain: 10000 }, spec.rulesOf(null)), 'Probe Aufkauf');
 });
 
+test('ab 0.65.0: Verkaufsdauer hoechstens 1 Tag, Kaufen bis hoechstens 70 % des 7-Tage-Preises (Bericht 43)', () => {
+  assert.equal(spec.rulesOf(null).s.maxDays, 1);
+  assert.equal(spec.rulesOf({ ver: 2, s: { maxDays: 3 } }).s.maxDays, 1, 'alte Vorgabe 3 Tage wird 1 Tag');
+  assert.equal(spec.rulesOf({ ver: 2, s: { maxDays: 2 } }).s.maxDays, 2, 'eigene Wahl bleibt');
+  assert.equal(spec.rulesOf({ ver: 3, s: { maxDays: 3 } }).s.maxDays, 3, 'danach bleiben auch 3 Tage');
+  const slow = spec.evalFast(ctx({ stats: new Map([['2589', { perDay: 1.5, level: 3 }]]) }), '2589');
+  assert.ok(!slow.ok && !slow.checks.find((k) => k.id === 'days').ok, '2 Stueck bei 1,5 am Tag dauern zu lange');
+  // Kaufen bis 7g: genau 70 % von 10g geht, bei 9g in den letzten 7 Tagen nicht mehr
+  const week = (x) => x.checks.find((k) => k.id === 'week');
+  assert.ok(week(spec.evalFast(ctx(), '2589')).ok);
+  const lower = flatDays();
+  for (let a = 0; a < 7; a++) lower.set(DAY - a, { value: 90000 });
+  const c = { days: new Map([['2589', lower]]) };
+  const x = spec.evalFast(ctx(c), '2589');
+  assert.ok(!x.ok && x.checks.filter((k) => !k.ok).map((k) => k.id).join() === 'week', x.say);
+  assert.ok(spec.moment(x).high && !spec.passes('s', spec.moment(x), spec.rulesOf(null)), 'auch die Probe laesst ihn weg');
+  assert.ok(week(spec.evalFast(ctx({ ...c, over: () => ({ limit: 70000 }) }), '2589')).ok, 'eigenes Kaufen bis geht vor');
+});
+
 test('Regler: Grenzen, Standard, Probe mit Rueckmeldungen', () => {
   const r = spec.rulesOf({ s: { gap: 5, nProof: 0 }, f: { signals: { glut: false }, minSure: 'mid' } });
   assert.equal(r.s.gap, 0.8, 'auf den Regler geklemmt');
@@ -364,7 +383,7 @@ test('0.44.0: im Spiel weg (Broker 0.101) blendet die Chance bis zum naechsten S
 
 test('0.36.0: Haendlerpreise gelten einmal wieder als unbestaetigt (Schema 11)', () => {
   const dir = tmp();
-  let db = openDb(dir);
+  let db = require('./alt-helper').open16(dir);
   db.prepare("INSERT INTO items(key, item_id, name, vendor, vendor_src) VALUES ('4390', 4390, 'Eisengranate', 500, 'game')").run();
   db.prepare("DELETE FROM meta WHERE key = 'vendorRecheck'").run();   // Stand vor 0.36.0
   db.close();
@@ -448,7 +467,7 @@ test('0.37.0: umgestellte Einzelgegenstaende zaehlen nicht als Verkauf', () => {
 
 test('0.37.0: Vergleiche der API werden im Hintergrund neu gerechnet (Schema 12)', () => {
   const dir = tmp();
-  let db = openDb(dir);
+  let db = require('./alt-helper').open16(dir);
   db.prepare("INSERT INTO sale_px(market_id, item_key, day, b, qty) VALUES (1, '3075', ?, 663, 0.9)").run(DAY);
   db.prepare("INSERT INTO sales_pair(market_id, a_id, b_id, ta, tb, src) VALUES (1, 'a', 'b', 1, 2, 'api')").run();
   db.prepare("DELETE FROM meta WHERE key IN ('singlesRecheck', 'apiRedoMax')").run();   // Stand vor 0.37.0

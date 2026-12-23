@@ -10,7 +10,7 @@
 // Jede Prognose wird gespeichert (forecast_log) und nach ihrem Zeitraum nachgeprueft (F67).
 
 const { dayOf, dayTime } = require('./broker');
-const { SNAPS_IN, hourFrom } = require('./db');
+const { SNAPS_IN, hourFrom, FORECAST_KEEP_DAYS } = require('./db');
 const { low, high } = require('./chances');
 
 const CUT = 0.05;
@@ -318,7 +318,8 @@ function checkForecasts(db, mid, now) {
     up.run(move >= (f.expect || 0.1) / 2 ? 'hit' : 'miss', now, f.id);
     n++;
   }
-  db.prepare('DELETE FROM forecast_log WHERE t < ?').run(now - 60 * 86400);
+  // ab 0.66.0: nachgeprueft nur noch FORECAST_KEEP_DAYS (signalRates liest 30 Tage), offene hoechstens 60 Tage
+  db.prepare('DELETE FROM forecast_log WHERE t < ? OR (t < ? AND checked IS NOT NULL)').run(now - 60 * 86400, now - FORECAST_KEEP_DAYS * 86400);
   return n;
 }
 

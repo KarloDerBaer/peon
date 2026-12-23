@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { openDb, openReadDb, openWorkDb, log, dbSize, pruneLogs, tx } = require('./db');
+const { lightMarkets } = require('./light');
 const pattern = require('./pattern');
 const stability = require('./stability');
 const game = require('./game');
@@ -188,13 +189,14 @@ class BrokerClient {
     let count = 0, salesCount = 0;
     const now = this.now();
     const day = broker.dayOf(now);
+    const light = lightMarkets(this.db);   // ab 0.66.0: Gegenseite ohne Absatz und Chancen
     for (const m of this.db.prepare('SELECT id, key FROM markets').all()) {
-      try { sales.updateMarket(this.db, m.id, now); } catch (e) { log(this.db, 'absatz', false, `${m.key}: ${e.message}`); }
+      if (!light.has(m.id)) try { sales.updateMarket(this.db, m.id, now); } catch (e) { log(this.db, 'absatz', false, `${m.key}: ${e.message}`); }
       const lt = this.bands(m.id);
       const st = this.statsOf(m.id);
       let ch = null;
-      try { this.chanceRun(m.id); ch = this.chancesForBroker(m.id); } catch (e) { log(this.db, 'chancen', false, `${m.key}: ${e.message}`); }
-      try { this.overviewOf(m.id); } catch (e) { log(this.db, 'chancen', false, `Marktübersicht ${m.key}: ${e.message}`); }   // ab 0.43.0 fuer den Lese-Prozess
+      if (!light.has(m.id)) try { this.chanceRun(m.id); ch = this.chancesForBroker(m.id); } catch (e) { log(this.db, 'chancen', false, `${m.key}: ${e.message}`); }
+      if (!light.has(m.id)) try { this.overviewOf(m.id); } catch (e) { log(this.db, 'chancen', false, `Marktübersicht ${m.key}: ${e.message}`); }   // ab 0.43.0 fuer den Lese-Prozess
       this.listOf(m.id, m.key, true);   // Liste fuer die Ansichten gleich mitrechnen, dann oeffnet sie sofort
       const dsig = this.dataSig(m.id);
       const last = this.db.prepare("SELECT id, t FROM snapshots WHERE market_id = ? AND source = 'scan' ORDER BY t DESC LIMIT 1").get(m.id);
@@ -386,7 +388,9 @@ class BrokerClient {
   // Bei grossen Daten etwa 15 Sek. je Markt, davon der groesste Teil eine Abfrage am Stueck.
   * patternSteps(res = {}) {
     const today = broker.dayOf(this.now());
+    const light = lightMarkets(this.db);
     for (const m of this.db.prepare('SELECT id FROM markets').all()) {
+      if (light.has(m.id)) continue;
       const k = `patterns:${m.id}`;
       const old = this.meta(k);
       if (old && old.day === today) continue;
@@ -405,7 +409,9 @@ class BrokerClient {
   // (mit echten Daten etwa 13 Sek. fuer den grossen Markt). In calc_cache 'stability', dsig = letzter Stand,
   // dazu der Verlauf des Markts in calc_cache 'stabHist'.
   * stabilitySteps(res = {}) {
+    const light = lightMarkets(this.db);
     for (const m of this.db.prepare('SELECT id FROM markets').all()) {
+      if (light.has(m.id)) continue;
       const last = this.db.prepare("SELECT MAX(t) AS t FROM snapshots WHERE market_id = ? AND source = 'scan'").get(m.id).t;
       if (last == null) continue;
       const c = this.calcGet(m.id, 'stability');
@@ -606,7 +612,7 @@ class BrokerClient {
       const s = sales.marketStats(this.db, mid, this.now(), key).get(key) || null;
       d.sales = s;
       d.depth = d.longterm ? this.itemDepth(mid, key, d.longterm) : null;
-      // Bereich und Absatz je Tag fuer das Diagramm, im gewaehlten Zeitraum (Alles: hoechstens ein Jahr)
+      // Bereich und Absatz je Tag fuer das Diagramm, im gewaehlten Zeitraum (Alles: hoechstens ein Jahr, Absatz ab 0.66.0 nur 90 Tage)
       const today = broker.dayOf(this.now());
       const first = [...d.own, ...d.hours, ...d.days, ...d.broker].reduce((m, x) => Math.min(m, x.t), this.now());
       const fromDay = Math.max(today - 365, broker.dayOf(from != null ? from : first));
@@ -669,10 +675,10 @@ class BrokerClient {
     const scans = db.prepare("SELECT COUNT(*) AS n FROM snapshots WHERE market_id = ? AND source = 'scan' AND art <> 'api'").get(m.id).n;
     const stands = db.prepare("SELECT COUNT(*) AS n FROM snapshots WHERE market_id = ? AND art = 'api'").get(m.id).n;
     const lives = db.prepare("SELECT COUNT(*) AS n FROM snapshots WHERE market_id = ? AND source = 'live'").get(m.id).n;
-    const items = db.prepare('SELECT COUNT(DISTINCT item_key) AS n FROM item_snap WHERE market_id = ?').get(m.id).n;
+    const items = db.prepare('SELECT COUNT(DISTINCT kid) AS n FROM item_snap_n WHERE market_id = ?').get(m.id).n;
     const since = (last ? last.t : this.now()) - 30 * 86400;
     const history = db.prepare("SELECT t, offers, items FROM snapshots WHERE market_id = ? AND source = 'scan' AND t >= ? ORDER BY t").all(m.id, since);
-    return { key: m.key, label: marketLabel(m.key), region: m.region, lastScan: last || null, scans, stands, lives, items, history, moves: last ? this.moves(m.id, last) : null };
+    return { key: m.key, label: marketLabel(m.key), light: lightMarkets(db).has(m.id), region: m.region, lastScan: last || null, scans, stands, lives, items, history, moves: last ? this.moves(m.id, last) : null };
   }
 
   // Marktdaten einmal je Stand, die Zaehlungen laufen sonst bei jedem Neuladen ueber alle Zeilen
@@ -1556,9 +1562,9 @@ class BrokerClient {
     let base = db.prepare("SELECT id, t FROM snapshots WHERE market_id = ? AND source = 'scan' AND t <= ? ORDER BY t DESC LIMIT 1").get(marketId, last.t - 20 * 3600);
     if (!base) base = db.prepare("SELECT id, t FROM snapshots WHERE market_id = ? AND source = 'scan' AND t < ? ORDER BY t DESC LIMIT 1").get(marketId, last.t);
     if (!base) return { mode: 'scan', base: null, up: [], down: [] };
-    const rows = db.prepare(`SELECT a.item_key AS key, a.median AS now, b.median AS before, a.qty AS qty, i.name AS name, i.quality AS quality, i.item_id AS item
-        FROM item_snap a JOIN item_snap b ON b.sid = (SELECT sid FROM snapshots WHERE id = ?) AND b.item_key = a.item_key
-        LEFT JOIN items i ON i.key = a.item_key
+    const rows = db.prepare(`SELECT k.key AS key, a.median AS now, b.median AS before, a.qty AS qty, i.name AS name, i.quality AS quality, i.item_id AS item
+        FROM item_snap_n a JOIN item_snap_n b ON b.sid = (SELECT sid FROM snapshots WHERE id = ?) AND b.kid = a.kid
+        JOIN item_ids k ON k.id = a.kid LEFT JOIN items i ON i.key = k.key
         WHERE a.sid = (SELECT sid FROM snapshots WHERE id = ?) AND a.median >= 100 AND b.median >= 100 AND a.qty >= 3 AND b.qty >= 3`).all(base.id, last.id);
     for (const r of rows) r.pct = (r.now - r.before) / r.before;
     const up = rows.filter((r) => r.pct > 0).sort((x, y) => y.pct - x.pct).slice(0, 6);

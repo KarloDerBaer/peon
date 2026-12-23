@@ -10,7 +10,8 @@ const zlib = require('node:zlib');
 const { listOf, offersOf, auctionPath, failed } = require('./blizzard');
 const { parseLua } = require('./lua');
 const { parseRows } = require('./stats');
-const { tx, log } = require('./db');
+const { tx, log, dropLightRows } = require('./db');
+const { lightMarkets } = require('./light');
 const game = require('./game');
 const { GROUPS, FACTIONS, FACTION_LABEL, groupOf, regionOfRealm, rulesetOf, marketLabel } = require('./markets');
 const { fetchItem, QUALITY, classOf } = require('./item-info');
@@ -329,7 +330,13 @@ class BlizzardImport {
     const realmPart = sel.market.replace(/ \/ [^/]*$/, '');
     const entry = { id: `api-${client.region}-${house}-${t}`, kind: 'scan', art: 'api', market: sel.market, realm: realmPart, faction, region: REGION_ID[client.region],
       t, total: rows.length, offers: rows.length, lines: rows.length, partial: false, names, rows: rows.join('\n') };
-    const done = tx(this.db, () => game.importEntry(this.db, entry, null));
+    const done = tx(this.db, () => {
+      const r = game.importEntry(this.db, entry, null);
+      // ab 0.66.0: Von der Gegenseite nur die Angebote des neuesten Stands behalten
+      const m = r && this.db.prepare('SELECT id FROM markets WHERE key = ?').get(sel.market);
+      if (m && lightMarkets(this.db).has(m.id)) dropLightRows(this.db, m.id);
+      return r;
+    });
     st.stamp = mass.lastModified || single.lastModified;
     st.t = t;
     st.offers = rows.length;

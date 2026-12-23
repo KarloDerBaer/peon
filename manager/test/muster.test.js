@@ -106,7 +106,7 @@ test('Muster gehen mit Zeitfenstern an Broker, Haendler nicht', () => {
 
 test('Schema 13: gespeicherte Haendler-Vorschlaege fallen weg', () => {
   const dir = tmp();
-  let db = openDb(dir);
+  let db = require('./alt-helper').open16(dir);
   db.prepare("INSERT INTO chance_log(market_id, item_key, kind, day, t, shown, data) VALUES (1, '4306', 'v', 1, 1, 1, '{}')").run();
   db.prepare("INSERT INTO chance_log(market_id, item_key, kind, day, t, shown, data) VALUES (1, '2589', 's', 1, 1, 1, '{}')").run();
   db.prepare("DELETE FROM meta WHERE key = 'vendorKindGone'").run();

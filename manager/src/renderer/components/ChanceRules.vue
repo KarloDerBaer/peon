@@ -52,7 +52,7 @@ async function apply(k) { await api.setChanceRules({ [k]: { ...draft[k] } }); pr
 async function reset(k) { await api.resetChanceRules(k); probes[k] = null; await load(); }
 async function setSignal(id, v) { await api.setChanceRules({ f: { signals: { [id]: v } } }); await load(); }
 async function setMinSure(v) { await api.setChanceRules({ f: { minSure: v } }); await load(); }
-const show = (s, v) => (s.unit === '%' ? `${Math.round(v * 100)} %` : s.unit === 'Tage' ? `${String(v).replace('.', ',')} Tage` : `${v} Stück`);
+const show = (s, v) => (s.unit === '%' ? `${Math.round(v * 100)} %` : s.unit === 'Tage' ? `${String(v).replace('.', ',')} ${v === 1 ? 'Tag' : 'Tage'}` : `${v} Stück`);
 const rateText = (x) => (x.rate == null ? 'noch nicht nachgeprüft' : `${Math.round(x.rate * 100)} % gelohnt`);
 const ratingText = (o) => Object.entries(o || {}).map(([k, n]) => `${n} als „${k}“`).join(', ');
 

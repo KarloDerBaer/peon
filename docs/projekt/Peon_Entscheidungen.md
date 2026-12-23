@@ -3,6 +3,17 @@
 Kurzes Protokoll wichtiger Entscheidungen. Neue Einträge oben anfügen (Datum, Entscheidung, Grund).
 Ältere Einträge (September und Oktober 2026): `docs/archiv/Peon_Entscheidungen_bis_2026-10.md`.
 
+## 23.12.2026: Kleinere Datenbank, Gegenseite nur kurz (Manager 0.66.0)
+
+- **Haus der anderen Fraktion nur 14 Tage Preise** (KarloDerBaer): Der Markttausch braucht nur frische Zahlen. Gemessen wurde vorher, ob lange Preise der Horde das neutrale Haus ankündigen. Sie sagen nicht mehr voraus als die der Allianz, deshalb keine eigene Anzeige.
+- **Zahl statt Text je Gegenstand in den sechs größten Tabellen** (Vorschlag Claude, zugestimmt): Der Text stand je Zeile bis zu viermal in der Datei. Ansichten unter den alten Namen halten die Abfragen unverändert (Claude).
+- **Absatz je Tag 90 Tage** (KarloDerBaer): Gerechnet wird mit höchstens 30 Tagen, länger zurück ging nur das Diagramm.
+
+## 23.12.2026: Strengere Spekulation nach der Erfolgskontrolle (Manager 0.65.0)
+
+- **Verkaufsdauer höchstens 1 Tag, Kaufen bis höchstens 70 % des 7-Tage-Preises** (Vorschlag Claude, zugestimmt): Beides trennt in der Erfolgskontrolle gute von schlechten Vorschlägen am deutlichsten. Weniger Vorschläge sind dafür in Ordnung.
+- **Keine Sonderregel für Rezepte oder niedrige Stufen** (Claude): Die Stufe fehlt bei Rezepten in den Daten, und die beiden Regeln heben Rezepte auf dieselbe Quote wie alles andere.
+
 ## 23.12.2026: Eigene Werte je Einkaufstab, Aufkauf mit Zielpreis (Broker 0.198.0, Ledger 0.23.1)
 
 - **Jeder Tab hat eigene Werte** (KarloDerBaer): Limitkauf, Direktkauf und Aufkauf überschreiben sich nicht mehr. Beobachten, Glocke und Lockpreis rechnen mit dem Limitkauf (Claude).

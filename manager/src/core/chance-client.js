@@ -10,6 +10,7 @@ const zlib = require('node:zlib');
 const { parseRows, itemKey, unitPrice } = require('./stats');
 const { parseLua } = require('./lua');
 const { log } = require('./db');
+const { lightMarkets } = require('./light');
 const broker = require('./broker');
 const chances = require('./chances');
 const spec = require('./spec');
@@ -165,7 +166,7 @@ const methods = {
   chanceRun(mid) {
     const ctx = this.chanceCtx(mid);
     const res = spec.marketChances(ctx);
-    if (ctx.t) {
+    if (ctx.t && !lightMarkets(this.db).has(mid)) {   // ab 0.66.0: zur Gegenseite nichts merken
       book.log(this.db, mid, ctx.now, res.list, res.near);
       book.check(this.db, mid, ctx.now);
       forecast.logForecasts(this.db, mid, ctx.forecasts, ctx.now);
@@ -306,7 +307,7 @@ const methods = {
   // ---------- Ansichten ----------
   chanceView(marketKey) {
     const mid = this.marketId(marketKey);
-    if (mid == null) return null;
+    if (mid == null || lightMarkets(this.db).has(mid)) return null;   // ab 0.66.0: Gegenseite ohne Chancen
     let sum;
     if (this.readOnly) sum = this.storedCalc(mid, 'chances');
     else { const ctx = this.chanceCtx(mid); sum = this.chanceSummary(ctx, this.chanceResult(mid)); }
@@ -384,7 +385,7 @@ const methods = {
   // Marktuebersicht (8): Fallend, Steigend, Lohnend, groesste Aenderungen, Stufenbereiche, Feste, Prognosen
   marketOverview(marketKey) {
     const mid = this.marketId(marketKey);
-    if (mid == null) return null;
+    if (mid == null || lightMarkets(this.db).has(mid)) return null;
     const v = this.readOnly ? this.storedCalc(mid, 'overview') : this.overviewOf(mid);
     return { ...v, market: marketKey, levelsKnown: this.db.prepare('SELECT COUNT(*) AS n FROM item_level').get().n };
   },

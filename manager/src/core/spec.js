@@ -22,7 +22,9 @@ const NEAR = 0.1;   // innerhalb 10 % der Grenze: knapp (gelb)
 
 // Startwerte (Abschnitt 4, KarloDerBaer 13.11.2026: wie im Konzept). Je Art hoechstens 5 Regler.
 const DEFAULTS = {
-  s: { gap: 0.30, nProof: 5, maxDays: 3, minGain: 20000, minDays: 7, share: 0.25 },   // ab 0.37.0: minDays fest, share als Regler, ab 0.60.0 Mindestgewinn 2 Gold
+  // ab 0.65.0 (Bericht 43, KarloDerBaer 23.12.2026): maxDays 1 statt 3. Von 2.660 geprueften Vorschlaegen gingen bis 1 Tag 74 %
+  // auf, mit 1 bis 2 Tagen 42 %, mit 2 bis 3 Tagen 12 %.
+  s: { gap: 0.30, nProof: 5, maxDays: 1, minGain: 20000, minDays: 7, share: 0.25 },   // ab 0.37.0: minDays fest, share als Regler, ab 0.60.0 Mindestgewinn 2 Gold
   l: { rise: 0.25, maxDays: 14 },
   b: { minGain: 20000 },   // ab 0.60.0 (Obsidian KarloDerBaer 01.12.2026): Mindestgewinn des Aufkaufs im Manager, vorher aus Broker (dealMinMarket)
   f: { signals: { scarce: true, glut: true, level: true, fest: true, week: true }, minSure: 'low' },
@@ -43,15 +45,17 @@ const SLIDERS = {
     { key: 'minGain', label: 'Mindestgewinn', unit: 'gold', min: 0, max: 10000000, step: 1000 },
   ],
 };
-const RULES_VER = 2;   // ab 0.60.0: alte Vorgabe Mindestgewinn 1 Gold (Spekulation schnell) einmal auf die neue heben
+// Alte Vorgaben einmal auf die neuen heben: Stand 2 (0.60.0) Mindestgewinn 1 Gold, Stand 3 (0.65.0) Verkaufsdauer 3 Tage
+const RULES_VER = 3;
+const OLD_DEFAULTS = [{ ver: 2, key: 'minGain', value: 10000 }, { ver: 3, key: 'maxDays', value: 3 }];
 
 function rulesOf(saved) {
   const out = JSON.parse(JSON.stringify(DEFAULTS));
-  const old = saved && saved.ver !== RULES_VER;
+  const ver = (saved && saved.ver) || 1;
   for (const k of ['s', 'l', 'b']) {
     for (const sl of SLIDERS[k]) {
       const v = saved && saved[k] && saved[k][sl.key];
-      if (old && k === 's' && sl.key === 'minGain' && v === 10000) continue;   // alte Vorgabe: neue nehmen
+      if (k === 's' && OLD_DEFAULTS.some((o) => ver < o.ver && o.key === sl.key && o.value === v)) continue;   // alte Vorgabe: neue nehmen
       if (typeof v === 'number' && Number.isFinite(v)) out[k][sl.key] = Math.max(sl.min, Math.min(sl.max, v));
     }
   }
@@ -148,6 +152,18 @@ function trendOf(c, key) {
   return null;
 }
 
+// ab 0.65.0 (Bericht 43): mittlerer Preis der letzten 7 Tage (Median der Tageswerte). Kaufen bis darf hoechstens WEEK_MAX
+// davon sein. Liegt der belegte Verkaufspreis ueber dem, was zuletzt verlangt wurde, ist er meist veraltet: Vorschlaege
+// mit Kaufen bis bei 70 bis 90 % gingen nur zu 49 % auf, darunter zu etwa 70 %.
+const WEEK_MAX = 0.70;
+function weekPrice(c, key) {
+  const d = c.days && c.days.get(key);
+  if (!d || c.today == null) return null;
+  const v = [];
+  for (const [day, x] of d) if (x && x.value > 0 && c.today - day >= 0 && c.today - day < 7) v.push(x.value);
+  return v.length ? med(v) : null;
+}
+
 // Tage mit Preisverlauf in den letzten 14 Tagen (ab 0.37.0)
 function daysOf(c, key) {
   const d = c.days && c.days.get(key);
@@ -228,6 +244,10 @@ function evalFast(c, key) {
   const mass = c.isCommodity(key);
   const hold = c.hold(key, ref);
   const trend = trendOf(c, key);
+  // eigene Preise (Uebersteuerung) gehen vor
+  const own = ov.limit != null || ov.target != null;
+  const week = weekPrice(c, key);
+  const weekShare = week && limit != null ? limit / week : null;
   const checks = [
     check('mass', 'Nur Einzelstücke', total, null, !mass,
       mass ? `Massenware (${total.toLocaleString('de-DE')} Stück im Angebot), dafür sind Limitkauf und Aufkauf da` : 'Einzelstück', { fixed: true }),
@@ -238,7 +258,7 @@ function evalFast(c, key) {
     check('proof', 'Mindestens so viele Verkäufe gesehen', n, R.nProof, n >= R.nProof,
       `Belegte Verkäufe in 14 Tagen: ${dec(n)} (nötig ${R.nProof})`, { weight: 2, say: `${dec(n)} Verkäufe in 14 Tagen belegt.` }),
     check('days', 'Höchstens so lange bis zum Verkauf', days, R.maxDays, days != null && days <= R.maxDays,
-      days == null ? 'Absatz unbekannt' : `Verkaufsdauer ${daysText(days)}: ${ahead.toLocaleString('de-DE')} Stück vor dir, Absatz ${dec(pd)} am Tag (höchstens ${dec(R.maxDays)} Tage)`,
+      days == null ? 'Absatz unbekannt' : `Verkaufsdauer ${daysText(days)}: ${ahead.toLocaleString('de-DE')} Stück vor dir, Absatz ${dec(pd)} am Tag (höchstens ${dec(R.maxDays)} ${R.maxDays === 1 ? 'Tag' : 'Tage'})`,
       { weight: 1, say: pd ? `Verkauft sich etwa ${dec(pd)} Mal am Tag.` : null }),
     check('gain', 'Mindestgewinn', gain, R.minGain, gain != null && gain >= R.minGain,
       gain == null ? 'Kein Gewinn zu rechnen' : `Erwarteter Gewinn ${gold(gain)} (mindestens ${gold(R.minGain)})`, { weight: 1, say: gain > 0 ? `Bringt etwa ${gold(gain)}.` : null }),
@@ -247,6 +267,9 @@ function evalFast(c, key) {
         : trend ? trend.text : 'Preis stabil oder steigend', { fixed: true }),
     check('band', 'Verlässlicher üblicher Preis', b ? b.schw : null, UNSURE, !unsure,
       !b ? 'Noch kein üblicher Bereich' : unsure ? `Der Preis schwankt um ${pctText(b.schw)} (höchstens ${pctText(UNSURE)})` : `Schwankung ${pctText(b.schw)}`, { fixed: true }),
+    check('week', 'Deutlich unter dem Preis der letzten 7 Tage', weekShare, WEEK_MAX, own || weekShare == null || limit <= week * WEEK_MAX + 1e-6,
+      week == null ? 'Kein Preis der letzten 7 Tage' : limit == null ? 'Kein Kaufen bis zu rechnen'
+        : `Kaufen bis ${gold(limit)} ist ${pctText(weekShare)} des mittleren Preises der letzten 7 Tage (${gold(week)}, höchstens ${pctText(WEEK_MAX)}${own ? ', gilt nicht bei deinen eigenen Preisen' : ''})`, { fixed: true, user: own }),
     check('hist', 'Mindestens so viele Tage Preisverlauf', histDays, R.minDays, histDays >= R.minDays,
       `Preisverlauf an ${histDays} ${histDays === 1 ? 'Tag' : 'Tagen'} (nötig ${R.minDays}, bis dahin pendelt sich der Markt erst ein)`, { fixed: true }),
     check('budget', 'Einsatz passt zu deinem Gold', cost, budget, budget == null || qty > 0,
@@ -437,7 +460,7 @@ function itemChecks(c, key) {
 function passes(kind, d, R) {
   if (kind === 's') {
     const gain = d.gain != null && d.gain > 0 ? d.gain : d.gainCheapest;
-    return d.disc != null && d.disc >= R.s.gap && d.n >= R.s.nProof && d.days != null && d.days <= R.s.maxDays && gain != null && gain >= R.s.minGain && !d.shift && !d.mass;
+    return d.disc != null && d.disc >= R.s.gap && d.n >= R.s.nProof && d.days != null && d.days <= R.s.maxDays && gain != null && gain >= R.s.minGain && !d.shift && !d.mass && !d.high;
   }
   if (kind === 'l') return d.rise != null && d.rise >= R.l.rise && d.fcDays != null && d.fcDays <= R.l.maxDays && d.sure;
   if (kind === 'b') return d.gain == null || !R.b || d.gain >= R.b.minGain;   // ab 0.60.0
@@ -448,7 +471,7 @@ function passes(kind, d, R) {
 function moment(x) {
   const v = (id) => { const k = x.checks.find((y) => y.id === id); return k ? k.value : null; };
   const ok = (id) => { const k = x.checks.find((y) => y.id === id); return k ? k.ok : null; };
-  return { disc: v('gap'), n: v('proof'), days: x.days ?? null, gain: x.gain ?? null, gainCheapest: x.gainCheapest ?? null, shift: ok('shift') === false, mass: ok('mass') === false && x.kind === 's',
+  return { disc: v('gap'), n: v('proof'), days: x.days ?? null, gain: x.gain ?? null, gainCheapest: x.gainCheapest ?? null, shift: ok('shift') === false, mass: ok('mass') === false && x.kind === 's', high: ok('week') === false,
     rise: v('rise'), fcDays: x.outlook ? x.outlook.days : null, sure: ok('fc'), qty: x.qty, cost: x.cost, ref: x.ref ?? null, hold: x.hold ? x.hold.hours : null, risk: x.risk, say: x.say };
 }
 

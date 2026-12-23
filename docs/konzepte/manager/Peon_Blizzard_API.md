@@ -63,6 +63,7 @@ Vermutung: 5 Märkte mit je einem Allianz-, Horde- und Neutral-Haus. Angebote ge
 
 - Die Liste der Häuser enthält auch die Horde-Häuser. Für unseren Markt (Gruppe 2) ist 111 Allianz durch ein Testangebot bestätigt, 117 Neutral durch den Vergleich mit einem Scan. 114 ist damit sehr wahrscheinlich die Horde. Ein eigener Abruf war außerhalb des Managers nicht möglich, weil der Zugang nur für den Manager entschlüsselbar ist. Test: unter Einstellungen, Quellen Haus 114 wählen.
 - Vorhaben (KarloDerBaer 25.11.2026, erst Daten sammeln): Steht ein Gegenstand bei der Horde nach Abzug des Anteils von 15 % deutlich teurer als im neutralen Haus, kaufen Hordler dort, der neutrale Preis steigt bald. Ist er bei der Horde billiger, bringen Hordler Ware ins neutrale Haus, der Preis fällt. Nach 1 bis 2 Wochen Stände der Horde messen, ob das Signal trägt, erst dann eine Anzeige vorschlagen.
+- Gemessen am 23.12.2026 (rund 108.000 Beobachtungen, 6.769 Gegenstände): Der Preis der Horde hilft bei der Vorhersage des neutralen Preises genauso viel wie der der Allianz (erklärt 25,7 % gegen 25,9 %, beide zusammen 26,9 %, nur der eigene Preis 20,8 %). Ab dem Folgetag sind es noch etwa 3 %. Keine eigene Anzeige. Der Manager hebt vom Haus der anderen Fraktion ab 0.66.0 nur noch 14 Tage Preise für den Markttausch auf.
 - Restzeit `time_left` je Stand: Übergänge in 2 Tagen (Allianz) lang zu mittel 1,1 Mio., mittel zu kurz 0,75 Mio., kurz zu kurz nur 2. Kurz verschwindet also immer bis zum nächsten Stand. Siehe `Peon_Manager_Chancen.md` 8.1.
 
 ## Offene Fragen

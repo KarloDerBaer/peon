@@ -147,7 +147,7 @@ const levelsTop = computed(() => (d.value && d.value.levels ? d.value.levels.lis
         </p>
 
         <!-- ab 0.35.0 (Peon_Manager_Chancen.md 6.2): warum (nicht) vorgeschlagen, mit Uebersteuerung je Gegenstand -->
-        <details class="block why" v-if="market">
+        <details class="block why" v-if="market && !market.light">
           <summary>Chancen: Warum (nicht)?</summary>
           <WhyNot :market="market.key" :item-key="itemKey" :stamp="stamp" @brief="emit('brief', $event)" />
         </details>
