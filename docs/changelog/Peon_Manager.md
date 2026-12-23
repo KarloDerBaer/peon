@@ -2,6 +2,14 @@
 
 Neueste Version oben. Den aktuellen Stand (Dateien, Einstellungen, Befehle) zeigt `docs/projekt/Peon_Stand.md`. Übernommen aus dem bisherigen `Peon_Stand.md` am 31.10.2026, Notizen zu Tests stehen bei der Version, zu der sie gehören.
 
+## 0.66.1
+
+Kurz: Warten Rückmeldungen aufs Senden, steht ihre Zahl jetzt auch in der Seitenleiste an „Mehr“.
+
+- 0.66.1 (23.12.2026, KarloDerBaer):
+  - **Geändert, Seitenleiste** (`App.vue`, `badgeOf`): Die Zahl nicht gesendeter Rückmeldungen stand seit 0.56.0 nur am Unterreiter unter Mehr und fiel nicht auf. Jetzt trägt auch der Eintrag Mehr die Zahl, so wie Addons bei Updates.
+  - Tests: Zahl an Addons und Mehr, Einzahl, ohne Daten (`test/schlank.test.js`).
+
 ## 0.66.0
 
 Kurz: Die Datenbank des Managers braucht viel weniger Platz, im Beispiel rund 2 statt 6,1 GB. Nach dem Update wird sie einmal umgebaut. Das kann einige Minuten dauern, danach ist alles wie gewohnt da.

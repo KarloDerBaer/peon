@@ -76,6 +76,14 @@ function hasView(v, o = data.value) {
 const sections = computed(() => SECTIONS.map((s) => ({ ...s, subs: ALL.filter((n) => s.views.includes(n.key) && hasView(n.key)) })).filter((s) => s.subs.length));
 const topSections = computed(() => sections.value.filter((s) => !s.bottom));
 const bottomSections = computed(() => sections.value.filter((s) => s.bottom));
+// Zahl am Eintrag der Seitenleiste: Updates an Addons, ab 0.66.1 nicht gesendete Rueckmeldungen an Mehr
+function badgeOf(key) {
+  const up = (updates.value && updates.value.count) || 0;
+  const rep = (data.value && data.value.reportCount) || 0;
+  if (key === 'addons' && up) return { n: up, tip: `${up} verfügbar` };
+  if (key === 'mehr' && rep) return { n: rep, tip: `${rep === 1 ? '1 Rückmeldung' : `${rep} Rückmeldungen`} noch nicht gesendet` };
+  return null;
+}
 const sectionOf = (v) => SECTIONS.find((s) => s.views.includes(v)) || null;
 // Abschnitt der offenen Seite. Ein offener Gegenstand gehoert zum Abschnitt, aus dem er geoeffnet wurde.
 const curSection = computed(() => {
@@ -295,7 +303,7 @@ function openCoffee() { window.peon.openLink(COFFEE_URL); }
         </button>
         <!-- ab 0.58.0: Addons und Mehr unten, ohne offene Gegenstaende darunter (beide oeffnen keine) -->
         <button v-for="sec in bottomSections" :key="sec.key" class="nav" :class="{ on: curSection && curSection.key === sec.key }" @click="openSection(sec)">
-          {{ sec.label }}<span v-if="sec.key === 'addons' && updates && updates.count" class="count" :title="`${updates.count} verfügbar`">{{ updates.count }}</span>
+          {{ sec.label }}<span v-if="badgeOf(sec.key)" class="count" :title="badgeOf(sec.key).tip">{{ badgeOf(sec.key).n }}</span>
         </button>
         <!-- ab 0.49.0: Peon unterstuetzen, klein unter den Eintraegen -->
         <button class="nav coffee" title="Öffnet die Seite von KarloDerBaer bei Buy Me a Coffee im Browser" @click="openCoffee">☕ Peon unterstützen</button>

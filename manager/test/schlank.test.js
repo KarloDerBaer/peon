@@ -11,6 +11,20 @@ const read = (...p) => fs.readFileSync(path.join(SRC, ...p), 'utf8');
 const APP = read('App.vue');
 const block = (src, start) => { const i = src.indexOf(start); assert.ok(i >= 0, start); return src.slice(i, src.indexOf('];', i)); };
 
+test('Seitenleiste: Zahl an Addons fuer Updates, an Mehr fuer nicht gesendete Rueckmeldungen', () => {
+  const start = APP.indexOf('function badgeOf(key)');
+  assert.ok(start >= 0);
+  const src = APP.slice(start, APP.indexOf('\n}', start) + 2);
+  const make = (updates, data) => new Function('updates', 'data', `${src}; return badgeOf;`)({ value: updates }, { value: data });
+  const b = make({ count: 2 }, { reportCount: 3 });
+  assert.deepEqual(b('addons'), { n: 2, tip: '2 verfügbar' });
+  assert.deepEqual(b('mehr'), { n: 3, tip: '3 Rückmeldungen noch nicht gesendet' });
+  assert.equal(make(null, { reportCount: 1 })('mehr').tip, '1 Rückmeldung noch nicht gesendet');
+  assert.equal(make(null, null)('mehr'), null);
+  assert.equal(make({ count: 0 }, { reportCount: 0 })('addons'), null);
+  assert.match(APP, /v-if="badgeOf\(sec\.key\)" class="count"/);
+});
+
 test('Seitenleiste: sechs Eintraege in fester Reihenfolge mit den Unterreitern aus dem Konzept', () => {
   const sec = block(APP, 'const SECTIONS = [');
   const rows = [...sec.matchAll(/label: '([^']+)', views: \[([^\]]*)\]/g)].map((m) => [m[1], m[2].split(',').map((x) => x.trim().replace(/'/g, ''))]);
